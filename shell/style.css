@@ -2292,6 +2292,26 @@ body {
   padding: 4px 16px 16px;
 }
 
+.hof-body-room {
+  /* sala del Hall of Fame del juego, ×4, sin suavizado; los paneles van encima, sólidos */
+  background-color: var(--hof-bg);
+  background-repeat: no-repeat;
+  background-position: center top;
+  image-rendering: pixelated;
+}
+
+.hof-body-room .hof-detail-bar {
+  padding: 6px 8px;
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+}
+
+.hof-trainer {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
 .hof-list {
   display: flex;
   flex-direction: column;

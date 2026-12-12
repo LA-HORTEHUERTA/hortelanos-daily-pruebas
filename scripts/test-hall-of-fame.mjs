@@ -6,7 +6,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const { hallOfFame } = await import('../runner/hall-of-fame.js');
 const { normalizeHistory } = await import('../runner/history.js');
-const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL } = await import('../runner/share-card.js');
+const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
+const { hofRoomFor, HOF_ROOMS } = await import('../runner/hof-backgrounds.js');
+const { trainerPicFor } = await import('../runner/trainer-pics.js');
+const { existsSync } = await import('node:fs');
 const { teamReaderFor } = await import('../runner/history-team.js');
 const { HISTORY_VERSION } = await import('../runner/history.js');
 
@@ -151,6 +154,97 @@ await test('fuente de píxeles: glifos de 9 filas del mismo ancho, y todos los n
   // El nombre más largo cabe en su celda de la rejilla (121 px).
   const longest = Math.max(...species.map((n) => font.textWidth(n)));
   assert.ok(longest <= 116, `nombre demasiado ancho: ${longest}`);
+});
+
+// --- Ampliaciones del paso 10: sala de fondo, entrenador derrotado y sello.
+
+/** Ancho, alto y tipo de color de un PNG (cabecera IHDR). */
+function pngInfo(path) {
+  const b = readFileSync(new URL(`../runner/${path}`, import.meta.url));
+  assert.equal(b.subarray(1, 4).toString('ascii'), 'PNG', path);
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20), colorType: b[25], bytes: b };
+}
+const runnerFile = (path) => existsSync(new URL(`../runner/${path}`, import.meta.url));
+const roomSource = JSON.parse(readFileSync(new URL('../runner/backgrounds/hall-of-fame/SOURCE.json', import.meta.url), 'utf8'));
+const trainerSource = JSON.parse(readFileSync(new URL('../runner/sprites/trainers/SOURCE.json', import.meta.url), 'utf8'));
+
+for (const manifest of games) {
+  const g = manifest.id;
+  await test(`[${g}] imagen del entrenador: extraída, 64×64 con transparencia y con su origen registrado`, () => {
+    const pic = trainerPicFor(g);
+    assert.ok(pic, 'cada daily del catálogo tiene la imagen de su jefe');
+    assert.ok(runnerFile(pic), pic);
+    const info = pngInfo(pic);
+    assert.deepEqual([info.width, info.height], [64, 64]);
+    assert.equal(info.colorType, 6, 'RGBA: el color 0 del juego va transparente');
+    const src = trainerSource.files[`${g}.png`];
+    assert.ok(src?.pic && src?.source && src?.rom, 'SOURCE.json: qué imagen, de dónde y cómo se comprobó con la ROM');
+  });
+
+  await test(`[${g}] sala de fondo: la de la ROM, o anotada como pendiente; nunca otra inventada`, () => {
+    const room = hofRoomFor(g);
+    if (room) {
+      assert.ok(runnerFile(room.path), room.path);
+      const info = pngInfo(room.path);
+      assert.deepEqual([info.width, info.height], [room.width, room.height]);
+      assert.ok(roomSource.files[room.path.split('/').pop()], 'SOURCE.json registra la sala');
+    } else {
+      assert.ok(roomSource.missing[g], 'sin sala: SOURCE.json dice qué falta');
+    }
+  });
+
+  await test(`[${g}] la tarjeta lleva entrenador, sala (si la hay) y sello con desgaste fijo por fecha`, () => {
+    const model = cardModel({ date: '2026-12-12', firstWin: true, streak: 3, dayNumber: 5, team: [{ species: 'X', level: 50, sprite: null }] }, { game: { id: g, name: g, boss: 'B' } });
+    assert.equal(model.trainer, trainerPicFor(g));
+    assert.deepEqual(model.room, hofRoomFor(g));
+    assert.equal(model.stamp.path, STAMP.path);
+    assert.equal(model.stamp.seed, 20261212);
+  });
+}
+
+await test('daily nuevo sin imágenes extraídas: sin entrenador ni sala (fondo liso)', () => {
+  assert.equal(trainerPicFor('dailynuevo'), null);
+  assert.equal(hofRoomFor('dailynuevo'), null);
+});
+
+await test('Red usa la sala de Rojo Fuego; Gold, Steven y Cintia esperan captura', () => {
+  assert.equal(hofRoomFor('dailyred')?.key, 'firered');
+  for (const g of ['dailygold', 'dailysteven', 'dailycintia']) assert.equal(hofRoomFor(g), null, g);
+  assert.ok(HOF_ROOMS.firered.path.includes('pokefirered'));
+});
+
+await test('oscurecido de la sala: colores de 5 bits y siempre más cerca del azul de la tarjeta', () => {
+  for (const c of [[0, 0, 0], [248, 248, 248], [104, 168, 144], [255, 255, 255]]) {
+    const d = darkenColor(c);
+    for (const v of d) assert.equal(v % 8, 0, `${c} → ${d}`);
+    const base = [0x20, 0x30, 0x50];
+    const dist = (a) => a.reduce((sum, v, i) => sum + Math.abs(v - base[i]), 0);
+    assert.ok(dist(d) <= dist(c), `${c} → ${d}`);
+  }
+});
+
+await test('sello: el logo reducido está en el repo, con pocos colores', () => {
+  assert.ok(runnerFile(STAMP.path));
+  const info = pngInfo(STAMP.path);
+  assert.ok(info.width <= 80 && info.height <= 80, `${info.width}×${info.height}`);
+});
+
+await test('sello: sin giro ni desgaste es el mismo dibujo; el desgaste quita píxeles, es fijo por fecha y no añade colores', () => {
+  const w = 20; const h = 20;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i += 1) { data.set(i % 3 ? [248, 208, 48, 255] : [16, 24, 32, 255], i * 4); }
+  const src = { width: w, height: h, data };
+  const count = (px) => { let n = 0; for (let i = 3; i < px.data.length; i += 4) if (px.data[i]) n += 1; return n; };
+  const flat = stampPixels(src, 0, 1, 0);
+  assert.equal(count(flat), w * h, 'sin giro ni desgaste no se pierde nada');
+  const worn = stampPixels(src, 7, 20261212, 0.2);
+  assert.ok(count(worn) < count(stampPixels(src, 7, 20261212, 0)), 'el desgaste quita píxeles');
+  assert.deepEqual(worn.data, stampPixels(src, 7, 20261212, 0.2).data, 'mismo día, mismo desgaste');
+  assert.notDeepEqual(worn.data, stampPixels(src, 7, 20261213, 0.2).data, 'otro día, otro desgaste');
+  const colors = new Set();
+  for (let i = 0; i < worn.data.length; i += 4) if (worn.data[i + 3]) colors.add(`${worn.data[i]},${worn.data[i + 1]},${worn.data[i + 2]}`);
+  assert.deepEqual([...colors].sort(), ['16,24,32', '248,208,48'], 'solo colores del logo (vecino más próximo)');
+  for (let i = 0; i < 100; i += 1) { const n = wearNoise(i, i * 3, 7); assert.ok(n >= 0 && n < 1); }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

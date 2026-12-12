@@ -1,0 +1,26 @@
+{
+  "what": "Imagen del entrenador derrotado (la que sale al empezar el combate), para la tarjeta y el Hall of Fame. 64×64, color 0 transparente, colores de 5 bits.",
+  "script": "python -I scripts/extract-trainer-pics.py <pokefirered> <pokeemerald-expansion> dailygold-es-reference/patches/pokefirered-dailyred.patch <dailycintia patches/hall-of-legends.patch> runner/sprites/trainers --rom juego=ruta.gba.gz ...",
+  "files": {
+    "dailyred.png": {
+      "pic": "TRAINER_PIC_RED (src/data/trainers.h del parche de Daily Red: TRAINER_DAILYRED_RED)",
+      "source": "pret/pokefirered 037335f: graphics/trainers/front_pics/red_front_pic.png + graphics/trainers/palettes/red.pal",
+      "rom": "Daily Red 0.2.2: imagen y paleta idénticas a las de la ROM (tabla de imágenes en 0x0821C97C, índice 135, LZ77)"
+    },
+    "dailygold.png": {
+      "pic": "TRAINER_PIC_ELITE_FOUR_LANCE, que el parche de Daily Gold cambia por ethan_front_pic (ORO)",
+      "source": "unaisdev/dailygold patches/pokefirered-dailyred.patch (copia en dailygold-es-reference, commit 70538d4): ethan_front_pic.png + ethan_front_pic.pal",
+      "rom": "Daily Gold 0.1.17: imagen y paleta idénticas a las de la ROM (tabla en 0x082227F4, índice 115, LZ77)"
+    },
+    "dailysteven.png": {
+      "pic": "TRAINER_PIC_STEVEN (overlay/data/dailymax_rivals.party: TRAINER_HOL_STEVEN). Solo el jefe principal, no MAY ni WALLY.",
+      "source": "rh-hideout/pokeemerald-expansion 8fb02c6 (scripts/get-expansion.sh de dailysteven): graphics/trainers/front_pics/steven.png",
+      "rom": "Daily Steven 0.1.11: la paleta está byte a byte en la ROM; los píxeles no se han comprobado (la expansión los comprime con «smol»)"
+    },
+    "dailycintia.png": {
+      "pic": "TRAINER_PIC_HOL_CYNTHIA (overlay/data/dailymax_rivals.party: TRAINER_HOL_CYNTHIA)",
+      "source": "elhortelanoo/dailycintia patches/hall-of-legends.patch (main): graphics/trainers/front_pics/hol_cynthia.png, aplicado sobre pokeemerald-expansion 8fb02c6",
+      "rom": "Daily Cintia 0.1.3: la paleta está byte a byte en la ROM; los píxeles no se han comprobado (compresión «smol»). El evento especial (dailymax_special) no se usa: la tarjeta muestra siempre a CINTIA."
+    }
+  }
+}

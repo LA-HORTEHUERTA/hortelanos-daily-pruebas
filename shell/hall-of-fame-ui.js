@@ -6,7 +6,9 @@
 import { isDesktop, whenDesktopReady, loadPlayerStats, savePlayerStats, errorText } from './desktop.js';
 import { loadInstagram } from '../shared/player-profile.js';
 import { hallOfFame } from '../runner/hall-of-fame.js';
-import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from '../runner/share-card.js';
+import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
+import { hofRoomFor } from '../runner/hof-backgrounds.js';
+import { trainerPicFor } from '../runner/trainer-pics.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
 import { createProgressStore, gamesFromCatalog } from './progress-store.js';
 
@@ -131,6 +133,15 @@ function renderDetail(game, entry) {
   back.addEventListener('click', () => { state.entry = null; render(); });
   bar.append(back);
   const title = el('div', 'hof-detail-title');
+  const pic = trainerPicFor(game.id);
+  if (pic) {
+    const img = el('img', 'hof-trainer');
+    img.src = spriteUrl(pic);
+    img.alt = boss(game);
+    img.width = 64;
+    img.height = 64;
+    title.append(img);
+  }
   title.append(el('span', 'hof-entry-date', prettyDate(entry.date)));
   if (entry.firstWin) title.append(el('span', 'hof-badge', `1.ª VICTORIA CONTRA ${boss(game)}`));
   bar.append(title);
@@ -194,9 +205,48 @@ async function showCard(game, entry, preview, status, button) {
   }
 }
 
+// Sala del Hall of Fame del juego, oscurecida igual que en la tarjeta (colores de 5 bits).
+const roomUrls = new Map();
+function roomUrl(room) {
+  if (!roomUrls.has(room.key)) {
+    roomUrls.set(room.key, new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, c.width, c.height);
+        for (let i = 0; i < data.data.length; i += 4) {
+          const [r, g, b] = darkenColor([data.data[i], data.data[i + 1], data.data[i + 2]]);
+          data.data[i] = r; data.data[i + 1] = g; data.data[i + 2] = b;
+        }
+        ctx.putImageData(data, 0, 0);
+        resolve(c.toDataURL('image/png'));
+      };
+      img.onerror = () => resolve(null);
+      img.src = spriteUrl(room.path);
+    }));
+  }
+  return roomUrls.get(room.key);
+}
+
+async function renderBackground(game) {
+  const body = ui.list.closest('.hof-body');
+  if (!body) return;
+  const room = game ? hofRoomFor(game.id) : null;
+  const url = room ? await roomUrl(room) : null;
+  if (state.tab !== game?.id) return; // cambió de pestaña mientras cargaba
+  body.classList.toggle('hof-body-room', Boolean(url));
+  body.style.backgroundImage = url ? `url("${url}")` : '';
+  body.style.backgroundSize = room ? `${room.width * 4}px ${room.height * 4}px` : '';
+}
+
 function render() {
   renderTabs();
   const game = state.games.find((g) => g.id === state.tab);
+  renderBackground(game);
   if (!game) { ui.list.replaceChildren(el('p', 'hof-empty', 'No hay dailies en el catálogo.')); return; }
   const data = state.data[game.id];
   const hof = hallOfFame(data.history, game.manifest, data.stats);

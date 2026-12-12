@@ -7,6 +7,8 @@
 
 import { spindaPixels } from './sprite-variant.js';
 import { drawText, textWidth, GLYPH_H } from './pixel-font.js';
+import { hofRoomFor } from './hof-backgrounds.js';
+import { trainerPicFor } from './trainer-pics.js';
 
 export const CARD_W = 270;
 export const CARD_H = 480;
@@ -31,6 +33,61 @@ export const PAL = {
   blueDark: '#183070',
   muted: '#a8b8d8',
 };
+
+// Oscurecido del fondo: cada color de la sala se mezcla con el azul de la tarjeta y se redondea
+// a 5 bits. Sale una paleta igual de corta que la sala (≤16 colores), sin degradados.
+export const ROOM_DARKEN = 0.6;
+
+// Sello con el logo (scripts/make-logo-stamp.py lo deja a 64 px y en la paleta de la tarjeta).
+export const STAMP = { path: 'brand/logo-stamp.png', cx: 226, cy: 434, angle: -7, wear: 0.07 };
+
+/** Número pseudoaleatorio fijo en [0, 1) para un bloque del sello (mismo día, mismo desgaste). */
+export function wearNoise(x, y, seed) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 2246822519)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Píxeles del sello girado `angle` grados (vecino más próximo, sin suavizado) y desgastado:
+ * se pierden bloques de 2×2 al azar (fijo por `seed`) y más en los bordes de la tinta.
+ * `src`: { width, height, data } RGBA. Devuelve { width, height, data }.
+ */
+export function stampPixels(src, angle, seed, wear = STAMP.wear) {
+  const a = (angle * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const size = Math.ceil(Math.abs(src.width * cos) + Math.abs(src.height * sin)) + 2;
+  const out = new Uint8ClampedArray(size * size * 4);
+  const c0 = size / 2;
+  const sx0 = src.width / 2;
+  const sy0 = src.height / 2;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = x + 0.5 - c0;
+      const dy = y + 0.5 - c0;
+      const sx = Math.floor(dx * cos + dy * sin + sx0);
+      const sy = Math.floor(-dx * sin + dy * cos + sy0);
+      if (sx < 0 || sy < 0 || sx >= src.width || sy >= src.height) continue;
+      const i = (sy * src.width + sx) * 4;
+      if (src.data[i + 3] < 128) continue;
+      // Desgaste: bloques de 2×2, más probable cerca del borde del sello.
+      const edge = Math.hypot(dx, dy) / c0;
+      if (wearNoise(x >> 1, y >> 1, seed) < wear * (0.4 + edge * edge)) continue;
+      const o = (y * size + x) * 4;
+      out[o] = src.data[i];
+      out[o + 1] = src.data[i + 1];
+      out[o + 2] = src.data[i + 2];
+      out[o + 3] = 255;
+    }
+  }
+  return { width: size, height: size, data: out };
+}
+
+export function darkenColor([r, g, b], amount = ROOM_DARKEN, base = [0x20, 0x30, 0x50]) {
+  const mix = (c, k) => Math.round((c * (1 - amount) + k * amount) / 8) * 8;
+  return [mix(r, base[0]), mix(g, base[1]), mix(b, base[2])];
+}
 
 const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 
@@ -69,6 +126,9 @@ export function cardModel(entry, { game, instagram = null }) {
       spinda: m.spinda,
       reader: m.reader,
     })),
+    room: hofRoomFor(game.id),
+    trainer: trainerPicFor(game.id),
+    stamp: { ...STAMP, seed: Number(entry.date.replaceAll('-', '')) },
     filename: cardFileName(game.id, entry.date),
   };
 }
@@ -88,7 +148,7 @@ function rect(ctx, x, y, w, h, color) {
 }
 
 /** Ventana de diálogo estilo GBA: borde oscuro, banda media, filete claro, esquinas en escalón. */
-function gbaWindow(ctx, x, y, w, h) {
+function gbaWindow(ctx, x, y, w, h, backdrop = null) {
   // contorno exterior con esquinas recortadas
   rect(ctx, x + 2, y, w - 4, h, PAL.ink);
   rect(ctx, x, y + 2, w, h - 4, PAL.ink);
@@ -99,8 +159,17 @@ function gbaWindow(ctx, x, y, w, h) {
   // filete oscuro interior y claro
   rect(ctx, x + 4, y + 4, w - 8, h - 8, PAL.frameDark);
   rect(ctx, x + 5, y + 5, w - 10, h - 10, PAL.frameLight);
-  // papel
-  rect(ctx, x + 6, y + 6, w - 12, h - 12, PAL.paper);
+  // papel, o la sala del fondo vista a través de la ventana
+  if (backdrop) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 6, y + 6, w - 12, h - 12);
+    ctx.clip();
+    ctx.drawImage(backdrop, 0, 0);
+    ctx.restore();
+  } else {
+    rect(ctx, x + 6, y + 6, w - 12, h - 12, PAL.paper);
+  }
   // remaches de las esquinas
   for (const [cx, cy] of [[x + 2, y + 2], [x + w - 4, y + 2], [x + 2, y + h - 4], [x + w - 4, y + h - 4]]) {
     rect(ctx, cx, cy, 2, 2, PAL.frameLight);
@@ -124,6 +193,48 @@ function banner(ctx, text, cx, y) {
   drawText(ctx, text, cx, ty + 1, { scale, color: PAL.yellowDark, outline: [PAL.blueDark, 2], align: 'center' });
   drawText(ctx, text, cx, ty, { scale, color: PAL.yellow, align: 'center' });
   return h;
+}
+
+/** Panel sólido de 1 px de borde (sin brillo). */
+function plate(ctx, x, y, w, h, fill = PAL.ink) {
+  rect(ctx, x, y, w, h, PAL.frameDark);
+  rect(ctx, x + 1, y + 1, w - 2, h - 2, fill);
+}
+
+function drawRoom(ctx, doc, img, W, H) {
+  const c = canvasOf(doc, img.width, img.height);
+  const rctx = c.getContext('2d');
+  rctx.drawImage(img, 0, 0);
+  const data = rctx.getImageData(0, 0, img.width, img.height);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const [r, g, b] = darkenColor([px[i], px[i + 1], px[i + 2]]);
+    px[i] = r; px[i + 1] = g; px[i + 2] = b;
+  }
+  rctx.putImageData(data, 0, 0);
+  const w = img.width * 2;
+  const h = img.height * 2;
+  ctx.drawImage(c, Math.floor((W - w) / 2), Math.floor((H - h) / 2), w, h);
+  // Copia del fondo ya pintado (sala incluida), para verla dentro de la ventana del equipo.
+  const full = canvasOf(doc, W, H);
+  full.getContext('2d').drawImage(ctx.canvas, 0, 0);
+  return full;
+}
+
+async function drawStamp(ctx, doc, stamp, resolveUrl) {
+  const img = await loadImage(doc, resolveUrl(stamp.path));
+  if (!img) return;
+  const c = canvasOf(doc, img.width, img.height);
+  const sctx = c.getContext('2d');
+  sctx.drawImage(img, 0, 0);
+  const src = sctx.getImageData(0, 0, img.width, img.height);
+  const px = stampPixels(src, stamp.angle, stamp.seed, stamp.wear);
+  const out = canvasOf(doc, px.width, px.height);
+  const octx = out.getContext('2d');
+  const data = octx.createImageData(px.width, px.height);
+  data.data.set(px.data);
+  octx.putImageData(data, 0, 0);
+  ctx.drawImage(out, Math.round(stamp.cx - px.width / 2), Math.round(stamp.cy - px.height / 2));
 }
 
 function loadImage(doc, url) {
@@ -156,6 +267,7 @@ async function monImage(doc, mon, resolveUrl) {
  */
 export async function renderShareCard(model, { doc = globalThis.document, resolveUrl }) {
   const images = await Promise.all(model.team.map((m) => monImage(doc, m, resolveUrl)));
+  const trainer = model.trainer ? await loadImage(doc, resolveUrl(model.trainer)) : null;
 
   const low = canvasOf(doc, CARD_W, CARD_H);
   const ctx = low.getContext('2d');
@@ -166,16 +278,28 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   // Fondo liso con una trama de puntos de 2 colores (sin degradado).
   rect(ctx, 0, 0, W, CARD_H, PAL.bg);
   for (let y = 2; y < CARD_H; y += 8) for (let x = (y / 8) % 2 ? 6 : 2; x < W; x += 8) rect(ctx, x, y, 1, 1, PAL.bgDot);
+  // Sala del Hall of Fame del juego, ×2, centrada y oscurecida (si la hay).
+  const room = model.room ? await loadImage(doc, resolveUrl(model.room.path)) : null;
+  const backdrop = room ? drawRoom(ctx, doc, room, W, CARD_H) : null;
+  // Paneles sólidos detrás del texto, para que se lea sobre la sala.
+  const plates = Boolean(room);
 
   // Cabecera: cartel, juego, contra quién y fecha.
   let y = 12;
   y += banner(ctx, model.banner, W / 2, y) + 6;
-  text(model.title, W / 2, y, { scale: 2, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
+  const headTop = y - 4;
+  const headH = GLYPH_H * 4 + 14;
+  if (plates || trainer) plate(ctx, 30, headTop, W - 60, headH);
+  // Con el entrenador a la izquierda, el texto se corre a la derecha para no pisarlo.
+  const tx = trainer ? W / 2 + 18 : W / 2;
+  text(model.title, tx, y, { scale: 2, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
   y += GLYPH_H * 2 + 4;
-  text(model.boss ? `VICTORIA CONTRA ${model.boss}` : 'VICTORIA', W / 2, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
+  text(model.boss ? `VICTORIA CONTRA ${model.boss}` : 'VICTORIA', tx, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
   y += GLYPH_H + 2;
-  text(model.date, W / 2, y, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
+  text(model.date, tx, y, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
   y += GLYPH_H + 8;
+  // El entrenador derrotado, de pie sobre el borde inferior del panel de la cabecera.
+  if (trainer) ctx.drawImage(trainer, 14, headTop + headH - 64, 64, 64);
 
   // Ventana con el equipo en rejilla 2×3.
   const winX = 9;
@@ -183,7 +307,7 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   const cellW = Math.floor((winW - 16) / 2);
   const cellH = 98;
   const winH = 16 + cellH * 3;
-  gbaWindow(ctx, winX, y, winW, winH);
+  gbaWindow(ctx, winX, y, winW, winH, backdrop);
   model.team.forEach((mon, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
@@ -191,21 +315,34 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
     const top = y + 8 + row * cellH;
     const img = images[i];
     if (img) ctx.drawImage(img, cx - 32, top + 4, 64, 64);
+    if (backdrop) {
+      // Panel sólido bajo el nombre y el nivel, para leerlos sobre la sala.
+      const pw = Math.max(textWidth(mon.name), mon.level ? textWidth(mon.level.toUpperCase()) : 0) + 10;
+      plate(ctx, cx - Math.ceil(pw / 2), top + 65, pw, mon.level ? 26 : 14, PAL.paper);
+    }
     text(mon.name, cx, top + 68, { color: PAL.text, shadow: PAL.textShadow, align: 'center' });
     if (mon.level) text(mon.level.toUpperCase(), cx, top + 80, { color: PAL.frameDark, align: 'center' });
   });
-  // separadores de la rejilla (1 px)
-  rect(ctx, winX + 8 + cellW, y + 10, 1, winH - 20, PAL.textShadow);
-  for (let r = 1; r < 3; r += 1) rect(ctx, winX + 10, y + 8 + r * cellH, winW - 20, 1, PAL.textShadow);
+  if (!backdrop) {
+    // separadores de la rejilla (1 px)
+    rect(ctx, winX + 8 + cellW, y + 10, 1, winH - 20, PAL.textShadow);
+    for (let r = 1; r < 3; r += 1) rect(ctx, winX + 10, y + 8 + r * cellH, winW - 20, 1, PAL.textShadow);
+  }
   y += winH + 10;
 
-  // Pie: @, racha y la marca.
+  // Pie: @, racha y la marca. Con sello (abajo a la derecha), el @ y la racha van a su izquierda.
+  const fx = model.stamp ? 104 : W / 2;
+  const footH = (model.instagram ? GLYPH_H * 2 + 2 : 0) + (model.streak ? GLYPH_H : 0) + 8;
+  if (plates && footH > 8) plate(ctx, fx - 96, y - 4, 192, footH);
   if (model.instagram) {
-    text(model.instagram, W / 2, y, { scale: 2, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
+    text(model.instagram, fx, y, { scale: 2, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
     y += GLYPH_H * 2 + 2;
   }
-  if (model.streak) text(model.streak, W / 2, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
-  text("HORTELANO'S DAILY", W / 2, CARD_H - 14, { color: PAL.muted, align: 'center' });
+  if (model.streak) text(model.streak, fx, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
+  text("HORTELANO'S DAILY", fx, CARD_H - 14, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
+
+  // Sello del logo, estampado encima de todo.
+  if (model.stamp) await drawStamp(ctx, doc, model.stamp, resolveUrl);
 
   const out = canvasOf(doc, W * CARD_SCALE, CARD_H * CARD_SCALE);
   const octx = out.getContext('2d');
