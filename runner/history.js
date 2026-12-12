@@ -3,7 +3,9 @@
 //   { v: 1, game: "<manifest.id>", days: { "YYYY-MM-DD": Day } }
 //   Day = { result: "won"|"lost", end: "battle"|"left"|"abandoned"|"migrated"|null,
 //           at: <ms epoch>|null, content: "<contentVersion>"|null,
-//           team: [{ id, name, icon }]|null, teamSource: "preview"|"rom"|null }
+//           team: [Mon]|null, teamSource: "preview"|"rom"|null }
+//   Mon = { id, name, icon, level|null, item: { id, name }|false|null, moves: [{ id, name }]|null }
+//     (false = sin objeto; null = no se pudo leer)
 //   pending = { date, at, content, team, teamSource } | null
 //     combate empezado sin resultado; guarda el equipo leído al empezar para que
 //     salir a medias o abandonar la partida también deje equipo.
@@ -52,6 +54,30 @@ export function emptyHistory(game) {
   return { v: HISTORY_VERSION, game, days: {}, pending: null };
 }
 
+const MAX_MOVES = 4;
+
+function namedRef(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = Number(raw.id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  return { id, name: typeof raw.name === 'string' && raw.name ? raw.name : `#${id}` };
+}
+
+// Objeto: { id, name } si lleva uno, false si se sabe que no lleva, null si no se pudo leer.
+function normalizeItem(raw) {
+  if (raw === false) return false;
+  return namedRef(raw);
+}
+
+// Movimientos: 1–4 { id, name }, o null si no se pudieron leer. No se guardan a medias.
+function normalizeMoves(raw) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_MOVES) return null;
+  const moves = raw.map(namedRef);
+  return moves.every(Boolean) ? moves : null;
+}
+
+// Especie obligatoria; nivel, objeto y movimientos se guardan si se pudieron leer
+// y quedan en null si no (nunca se rellenan).
 function normalizeMon(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = Number(raw.id);
@@ -59,7 +85,8 @@ function normalizeMon(raw) {
   const name = typeof raw.name === 'string' && raw.name ? raw.name : `#${id}`;
   const icon = raw.icon === undefined || raw.icon === null ? null : raw.icon;
   if (icon !== null && !Number.isInteger(icon) && typeof icon !== 'string') return null;
-  return { id, name, icon };
+  const level = Number.isInteger(raw.level) && raw.level >= 1 && raw.level <= 255 ? raw.level : null;
+  return { id, name, icon, level, item: normalizeItem(raw.item), moves: normalizeMoves(raw.moves) };
 }
 
 /** Equipo válido (1–6 Pokémon bien formados) o null. Nunca se rellena a medias. */

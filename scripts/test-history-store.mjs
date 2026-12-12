@@ -82,10 +82,11 @@ const manifests = readdirSync(gamesDir, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => JSON.parse(readFileSync(new URL(`${d.name}/game.manifest.json`, gamesDir), 'utf8')));
 
-const teamA = [
-  { id: 1, name: 'Uno', icon: 1 }, { id: 2, name: 'Dos', icon: 2 }, { id: 3, name: 'Tres', icon: 3 },
-  { id: 4, name: 'Cuatro', icon: 4 }, { id: 5, name: 'Cinco', icon: 5 }, { id: 6, name: 'Seis', icon: 6 },
-];
+const teamA = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'].map((name, i) => ({
+  id: i + 1, name, icon: i + 1, level: 100,
+  item: i % 2 ? false : { id: 100 + i, name: `Objeto ${i}` },
+  moves: [{ id: 10 + i, name: `Movimiento ${i}` }],
+}));
 const day = (overrides = {}) => ({
   result: 'won', end: 'battle', at: 1_000, content: '0.1.0', team: null, teamSource: null, ...overrides,
 });

@@ -53,17 +53,25 @@ const EXPECTED_GAMES = ['dailycintia', 'dailygold', 'dailyred', 'dailysteven'];
 function sampleTeam(manifest, date) {
   if (manifest.protocolId === 'dailyred-conf-v2+status-v1') {
     configureDaily({ statsKey: manifest.client.statsKey, seedPrefix: manifest.client.seedPrefix });
-    const team = previewTeamForSeed(dailySeed(date)).map((m) => ({ id: m.id, name: m.name, icon: m.id }));
+    // Datos parciales a propósito: nivel y "sin objeto" conocidos, movimientos no leídos.
+    const team = previewTeamForSeed(dailySeed(date)).map((m) => ({
+      id: m.id, name: m.name, icon: m.id, level: 100, item: false, moves: null,
+    }));
     return { team, teamSource: 'preview' };
   }
   // Steven / Cintia: especies de pokeemerald-expansion (otra numeración) e icono propio.
+  const mon = (id, name, icon, item) => ({
+    id, name, icon, level: 100,
+    item: item ? { id: 200 + id, name: item } : false,
+    moves: [{ id: 89, name: 'Terremoto' }, { id: 94, name: 'Psíquico' }],
+  });
   const team = [
-    { id: 1003, name: 'Metagross', icon: 'a91' },
-    { id: 1004, name: 'Skarmory', icon: 'a12' },
-    { id: 1005, name: 'Aggron', icon: 'a40' },
-    { id: 1006, name: 'Cradily', icon: 'a33' },
-    { id: 1007, name: 'Armaldo', icon: 'a34' },
-    { id: 1008, name: 'Claydol', icon: 'a29' },
+    mon(1003, 'Metagross', 'a91', 'Restos'),
+    mon(1004, 'Skarmory', 'a12', null),
+    mon(1005, 'Aggron', 'a40', 'Cinta Elegida'),
+    mon(1006, 'Cradily', 'a33', null),
+    mon(1007, 'Armaldo', 'a34', 'Baya Zidra'),
+    mon(1008, 'Claydol', 'a29', null),
   ];
   return { team, teamSource: 'rom' };
 }
@@ -99,7 +107,25 @@ await test('normalizeTeam: rechaza equipos mal formados en vez de recortarlos', 
   assert.equal(normalizeTeam([]), null);
   assert.equal(normalizeTeam(new Array(7).fill({ id: 1, name: 'A' })), null);
   assert.equal(normalizeTeam([{ id: 1, name: 'A' }, { id: 0, name: 'B' }]), null);
-  assert.deepEqual(normalizeTeam([{ id: 25 }]), [{ id: 25, name: '#25', icon: null }]);
+  assert.deepEqual(normalizeTeam([{ id: 25 }]), [{ id: 25, name: '#25', icon: null, level: null, item: null, moves: null }]);
+});
+
+await test('normalizeTeam: guarda lo que se pudo leer y deja en null lo demás, sin rellenar', () => {
+  const [mon] = normalizeTeam([{
+    id: 6, name: 'Charizard', icon: 6, level: 100,
+    item: { id: 0, name: 'Nada' },               // id 0 no es un objeto: no se sabe
+    moves: [{ id: 53, name: 'Lanzallamas' }, { id: 0 }], // un movimiento roto: no se guardan a medias
+  }]);
+  assert.equal(mon.level, 100);
+  assert.equal(mon.item, null);
+  assert.equal(mon.moves, null);
+  const [other] = normalizeTeam([{ id: 6, level: 0, item: false, moves: new Array(5).fill({ id: 1, name: 'x' }) }]);
+  assert.equal(other.level, null);
+  assert.equal(other.item, false);
+  assert.equal(other.moves, null);
+  const [full] = normalizeTeam([{ id: 6, item: { id: 168, name: 'Restos' }, moves: [{ id: 53 }] }]);
+  assert.deepEqual(full.item, { id: 168, name: 'Restos' });
+  assert.deepEqual(full.moves, [{ id: 53, name: '#53' }]);
 });
 
 await test('normalizeHistory: versión más nueva lanza (no se sobrescribe)', () => {

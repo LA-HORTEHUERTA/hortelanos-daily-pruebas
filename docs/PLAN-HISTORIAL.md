@@ -1,7 +1,7 @@
 # Plan: historial por día (fase 1 del brief de funciones locales)
 
 Rama: `launcher-local/historial`. Sin cambios en `services/`, Worker, `games/*`, ROMs ni content packs.
-Estado: decisiones de Javier recogidas (sección 7). Hecho: pasos 1–3 (`runner/history.js`, `runner/history-store.js` y sus tests, en `npm test`). Hecha la comparación semilla ↔ ROM (sección 4).
+Estado: decisiones de Javier recogidas (sección 7). Hecho: pasos 1–4 (`runner/history.js`, `runner/history-store.js`, `runner/history-team.js` y sus tests, en `npm test`; lector comprobado con partidas reales en los cuatro juegos). Hecha la comparación semilla ↔ ROM (sección 4).
 
 ## 1. Lo que he comprobado en el código (y corrige el brief)
 
@@ -36,7 +36,12 @@ Una clave por juego en localStorage y en `app_data/stats/` (vía `save_player_st
       "at": 1765540000000,      // ms epoch del momento en que se registró
       "content": "0.1.17",      // manifest.contentVersion: el equipo depende de la versión de la ROM
       "team": [                 // null si no se pudo obtener; nunca se rellena con suposiciones
-        { "id": 152, "name": "Chikorita", "icon": 152 }
+        {
+          "id": 152, "name": "Chikorita", "icon": 152,
+          "level": 100,                              // null si no se pudo leer
+          "item": { "id": 200, "name": "Restos" },   // false = sin objeto; null = no se pudo leer
+          "moves": [{ "id": 89, "name": "Terremoto" }] // 1–4; null si no se pudieron leer
+        }
       ],
       "teamSource": "rom"       // "rom" (leído de la RAM) | "preview" (semilla; admitido, hoy no se usa) | null
     }
@@ -55,8 +60,9 @@ Por qué así y no el objeto plano del brief:
 - `v` y `game` permiten migrar y detectar un import cruzado (pegar el historial de Red en Gold).
 - `end` distingue una derrota real de un abandono, que hoy cuentan igual en `stats`; útil para logros y para no mentir en la tarjeta.
 - `content` deja claro con qué ROM se generó el equipo; si un content pack cambia el generador, los días antiguos no se recalculan con la ROM nueva.
+- **Nivel, objeto y movimientos** (decisión de Javier del 12/12/2026, ampliación del esquema aprobado, que solo tenía especie): se guardan si se pudieron leer y quedan en `null` si no. Un movimiento o equipo mal formado no se guarda a medias. Como la v1 aún no se ha publicado, se amplía sin subir de versión.
 - `name` e `icon` se guardan porque en Steven/Cintia salen de la RAM (charmap y `archiveIconId`): sin ellos la Pokédex necesitaría arrancar la ROM.
-- Tamaño: ~6 × 40 B por día ≈ 100 KB por juego y año. Cabe de sobra en localStorage.
+- Tamaño: con movimientos, ~6 × 200 B por día ≈ 450 KB por juego y año. Cabe de sobra en localStorage.
 
 `pending` del historial es aparte del `pending` de `stats` (que solo guarda la fecha): lleva el equipo leído al empezar el combate, para que una derrota por salir a medias o una partida abandonada (que se resuelve en el siguiente arranque, ya sin emulador) también tengan equipo.
 
@@ -93,7 +99,27 @@ Por tanto el equipo del historial **se lee siempre de la RAM del emulador en mar
 
 Motivos: es igual en los cuatro, lee el equipo que de verdad se jugó (con la configuración del daily inyectada) y no depende de que un content pack nuevo mantenga el generador. `team-preview.js` no se usa para el historial.
 
-Módulo `runner/history-team.js`: elige el lector a partir de `archive.format` y de que haya símbolos. Un daily nuevo con uno de estos formatos entra sin código; si trae otro, se añade un lector.
+Módulo `runner/history-team.js` (hecho): `teamReaderFor(manifest)` elige el lector por `archive.format` y `protocolId`, sin casos por id de juego; `readTeamFromEmulator` hace un save state en memoria (no toca la partida) y lee el equipo. Un daily nuevo con uno de estos formatos entra sin código; si trae otro, se añade un lector.
+
+### Prueba con partidas reales (12/12/2026)
+
+En un Chrome sin ventana y con perfil propio (sin tocar el localStorage ni las stats de `AppData` del jugador, y con el dominio del ranking bloqueado), con el runner del repo y copias de los packs instalados, se jugó el daily del día en cada juego. Un observador leía el equipo con `readTeamFromEmulator` en cada cambio de fase; después se comparó con lo que muestra el juego en el combate (pantalla de equipo y fichas).
+
+| Juego | Pack | Equipo legible desde | Al empezar el combate | Comparado en el juego |
+|---|---|---|---|---|
+| Daily Cintia | 0.1.3 | ~6 s tras arrancar (explorando) | igual que explorando | 6 nombres, orden y nivel; movimientos de SHUCKLE y NINETALES; objeto de NINETALES (GAFAS ELECCIÓN) |
+| Daily Steven (combate doble) | 0.1.11 | ~6 s | igual | 6 nombres, orden y nivel; los dos que salen (PIDGEOTTO, DEOXYS); objeto y movimientos de LAPRAS (ROCA DEL REY) |
+| Daily Red | 0.2.2 | ~6 s | igual | 6 nombres, orden y nivel; objeto y movimientos de WHISCASH (POLVO BRILLO) |
+| Daily Gold | 0.1.17 | ~6 s | igual | 6 nombres, orden y nivel; objeto y movimientos de CLAYDOL (RESTOS) |
+
+Todo coincidió. El equipo ya está en memoria mientras se explora, así que leerlo al empezar el combate es seguro y, si fallara, la lectura al final sigue siendo posible.
+
+Cintia **no** tiene otra estructura de memoria: su pack usa la misma ROM base que Steven (pokeemerald-expansion, `dailymaximo.gba`), el mismo protocolo y el mismo formato de archivo. Sus Pokémon pueden ser de cuarta generación, pero el lector es el mismo.
+
+### Lo que no se puede leer igual en todos (se guarda lo que hay, sin rellenar)
+
+- **Idioma de los nombres en Red y Gold**: la ROM está en español, pero sus símbolos (`archive/symbols.json`) solo traen la dirección del equipo, así que los nombres de especie, objeto y movimiento salen de las tablas del launcher, en inglés («Kings Rock», «Return»). Los ids son los mismos que en el juego (comprobado), así que la interfaz puede traducirlos más adelante. Leer los nombres de la ROM exigiría cambiar los packs (fuera de alcance). Steven y Cintia guardan los nombres en español tal como salen de la ROM.
+- **Iconos en Steven/Cintia**: dependen de que el launcher conozca la ROM. Cintia 0.1.3 no está en la lista (solo 0.1.0–0.1.2), así que hoy sus seis iconos quedan en `null`; en Steven 0.1.11, DEOXYS tampoco tiene icono. Es el mismo hueco que tiene el archivo de días pasados.
 
 **Fallo aparte que afecta hoy a Daily Red (no es del historial):** el archivo usa `previewTeamForSeed` para marcar legendarios y como respaldo de especies cuando no puede leer la ROM (`runner/app.js`, `renderArchiveTeam` y `showArchivePreview`). Con Red 0.2.1 esas marcas y ese respaldo pueden ser de otro equipo. Se arregla en una rama aparte, `launcher-local/archivo-red`, **después** de terminar el historial.
 
@@ -109,7 +135,7 @@ En vez de repetir código en los tres sitios de llamada:
 1. ✅ `runner/history.js`, lógica pura: `normalizeHistory`, `addDay`, `completeTeam`, `mergeHistory`, `migrateFromStats`, `historyKeyFor(manifest)`.
 2. ✅ `scripts/test-daily-history.mjs` al estilo de `test-daily-stats.mjs`, **parametrizado sobre los 4 juegos** (lee `games/*/game.manifest.json`; para Steven/Cintia usa una copia de su manifest con `archive.format`, porque los del repo están en `awaiting-content-pack`). Casos: idempotencia con llamadas repetidas, las tres vías de registro, fusión con conflictos, migración, import cruzado rechazado, entradas corruptas.
 3. ✅ `pending` en la lógica pura (`setPending`, `recordDay`) + persistencia con espejo en disco (`runner/history-store.js`, `hydrateHistoryFromDisk`), reutilizando `createStatsDiskMirror(historyKey)`. Tests con un espejo falso (`scripts/test-history-store.mjs`). Diferencias con `stats`, a propósito: al arrancar se **unen** las dos copias; si leer el disco falla, esa sesión no escribe en disco (para no pisar días que solo estén allí); si una copia es de una versión más nueva o de otro juego, no se escribe nada; las escrituras a disco van en cola para que no lleguen desordenadas.
-4. Lector del equipo (`runner/history-team.js`) + test de selección de lector para los 4 juegos con memoria simulada.
+4. ✅ Lector del equipo (`runner/history-team.js`) + `scripts/test-history-team.mjs` (memoria simulada, los 4 juegos) + prueba con partidas reales en los 4 (sección 4).
 5. Enganche en `daily.js`/`app.js`. Añadir el test a `npm test` y pasar `npm test` completo.
 
 Sin interfaz en esta fase: el historial se ve en la fase 3 (Pokédex, Hall of Fame, rachas).
@@ -124,7 +150,10 @@ Sin interfaz en esta fase: el historial se ve en la fase 3 (Pokédex, Hall of Fa
 6. **Equipo leído del emulador en los cuatro juegos**, al empezar el combate y guardado con `pending`; la lectura al final es el respaldo.
 7. **El fallo del archivo de Red** va en `launcher-local/archivo-red`, después del historial.
 8. **Repetir `verify-team-preview` con cada pack nuevo** de Red y Gold: apuntado en [CONTENT_RELEASES.md](CONTENT_RELEASES.md).
+9. **Nivel, objeto y movimientos también se guardan**, si se pueden leer; si no, se anota aquí y se guarda lo que haya.
+10. **Cintia primero y prueba con partidas reales en cada juego** antes de dar el lector por bueno: hecho (sección 4).
 
 ## 8. Notas del entorno
 
+- La comparación semilla ↔ ROM de la sección 4 se hizo con Red 0.2.1 (el del repo); el instalado es 0.2.2. Repetirla con 0.2.2 al empezar `launcher-local/archivo-red`.
 - `npm run verify` falla en Windows antes y después de estos cambios: npm lanza `scripts/verify-protocol.sh` con cmd, el script usa `python3` y está con finales de línea CRLF. En WSL, desde `scripts/` y quitando los `\r`, pasa en los cuatro juegos.

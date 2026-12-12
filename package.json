@@ -14,7 +14,7 @@
     "verify": "scripts/verify-protocol.sh games/dailygold && scripts/verify-protocol.sh games/dailyred && scripts/verify-protocol.sh games/dailysteven && scripts/verify-protocol.sh games/dailycintia",
     "test:protocols": "node scripts/test-protocols.mjs",
     "test:stats": "node scripts/test-daily-stats.mjs",
-    "test:history": "node scripts/test-daily-history.mjs && node scripts/test-history-store.mjs",
+    "test:history": "node scripts/test-daily-history.mjs && node scripts/test-history-store.mjs && node scripts/test-history-team.mjs",
     "test:ranking-seed": "node scripts/test-ranking-seed.mjs",
     "test:streaks": "node scripts/test-streaks.mjs",
     "test:ranking-cache": "node --test scripts/test-ranking-cache.mjs",
