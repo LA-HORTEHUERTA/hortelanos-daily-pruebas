@@ -53,6 +53,7 @@ const manifests = repoManifests.map((m) => (m.protocolId === 'dailymax-conf-v1+s
 
 const TEAM = ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => ({
   id: i + 1, name: n, icon: i + 1, level: 100, item: false, moves: [{ id: 10 + i, name: `M${i}` }],
+  personality: 1000 + i, otId: 0xFFFFFFFF,
 }));
 const DATE = '2026-12-12';
 

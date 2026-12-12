@@ -4,8 +4,10 @@
 //   Day = { result: "won"|"lost", end: "battle"|"left"|"abandoned"|"migrated"|null,
 //           at: <ms epoch>|null  (cuándo empezó el combate; si no se sabe, cuándo se registró), content: "<contentVersion>"|null,
 //           team: [Mon]|null, teamSource: "preview"|"rom"|null }
-//   Mon = { id, name, icon, level|null, item: { id, name }|false|null, moves: [{ id, name }]|null }
-//     (false = sin objeto; null = no se pudo leer)
+//   Mon = { id, name, icon, level|null, item: { id, name }|false|null, moves: [{ id, name }]|null,
+//           personality: u32|null, otId: u32|null }
+//     (false = sin objeto; null = no se pudo leer. personality y otId salen de gPlayerParty con la
+//      suma de control comprobada; sirven para sexo, manchas de Spinda, letra de Unown y shiny.)
 //   pending = { date, at, content, team, teamSource } | null
 //     combate empezado sin resultado; guarda el equipo leído al empezar para que
 //     salir a medias o abandonar la partida también deje equipo.
@@ -76,6 +78,11 @@ function normalizeMoves(raw) {
   return moves.every(Boolean) ? moves : null;
 }
 
+// Entero sin signo de 32 bits, o null si falta o está mal formado (nunca se inventa).
+function u32OrNull(raw) {
+  return Number.isInteger(raw) && raw >= 0 && raw <= 0xffffffff ? raw : null;
+}
+
 // Especie obligatoria; nivel, objeto y movimientos se guardan si se pudieron leer
 // y quedan en null si no (nunca se rellenan).
 function normalizeMon(raw) {
@@ -86,7 +93,10 @@ function normalizeMon(raw) {
   const icon = raw.icon === undefined || raw.icon === null ? null : raw.icon;
   if (icon !== null && !Number.isInteger(icon) && typeof icon !== 'string') return null;
   const level = Number.isInteger(raw.level) && raw.level >= 1 && raw.level <= 255 ? raw.level : null;
-  return { id, name, icon, level, item: normalizeItem(raw.item), moves: normalizeMoves(raw.moves) };
+  return {
+    id, name, icon, level, item: normalizeItem(raw.item), moves: normalizeMoves(raw.moves),
+    personality: u32OrNull(raw.personality), otId: u32OrNull(raw.otId),
+  };
 }
 
 // Hora en ms epoch. Mal formada → null (se conserva el resto del día; no se inventa la hora).

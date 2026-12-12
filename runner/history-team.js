@@ -9,10 +9,10 @@ import { unwrapSaveState } from './archive-party.js';
 import { decodeParty } from './party-decode.js';
 import { STEVEN_ARCHIVE_FORMAT, readStevenParty } from './steven-archive.js';
 import { normalizeTeam } from './history.js';
+import { MON_BYTES, partyIdentities } from './mon-identity.js';
 
 const GEN3_PROTOCOLS = new Set(['dailyred-conf-v2+status-v1']);
 const PARTY_SIZE = 6;
-const GEN3_MON_BYTES = 100;
 
 /** Lector para el manifest de un juego, o null si no hay forma de leer su equipo. */
 export function teamReaderFor(manifest) {
@@ -42,7 +42,29 @@ export function toHistoryTeam(party, reader) {
     level: mon.level,
     item: itemOf(mon.heldItemId, mon.heldItem),
     moves: movesOf(mon.moves),
+    personality: mon.personality ?? null,
+    otId: mon.otId ?? null,
   })));
+}
+
+// Pega a cada Pokémon la personalidad y el id de entrenador de gPlayerParty, emparejando por
+// especie (las seis del equipo son distintas). Si no hay exactamente un hueco de la misma
+// especie con la suma de control buena, se quedan en null: no se adivina.
+export function withIdentities(party, identities) {
+  return party.map((mon) => {
+    const matches = identities.filter((id) => id && id.species === mon.species);
+    const one = matches.length === 1 ? matches[0] : null;
+    return { ...mon, personality: one ? one.personality : null, otId: one ? one.otId : null };
+  });
+}
+
+function readIdentities(mem, symbols) {
+  if (!Number.isInteger(symbols?.gPlayerParty)) return [];
+  try {
+    return partyIdentities(mem.read(symbols.gPlayerParty, PARTY_SIZE * MON_BYTES), PARTY_SIZE);
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -52,13 +74,17 @@ export function toHistoryTeam(party, reader) {
 export function readTeamFromMemory(mem, { reader, symbols, seed }) {
   if (reader === 'steven-archive') {
     const party = readStevenParty(mem, symbols, seed);
-    return party.length === PARTY_SIZE ? toHistoryTeam(party, reader) : null;
+    if (party.length !== PARTY_SIZE) return null;
+    // El bloque de archivo no lleva personalidad ni id de entrenador: salen de gPlayerParty.
+    return toHistoryTeam(withIdentities(party, readIdentities(mem, symbols)), reader);
   }
   if (reader === 'gen3-party') {
     const count = mem.read(symbols.gPlayerPartyCount, 1)[0];
     if (count !== PARTY_SIZE) return null;
-    const party = decodeParty(mem.read(symbols.gPlayerParty, PARTY_SIZE * GEN3_MON_BYTES), count);
-    return party.length === PARTY_SIZE ? toHistoryTeam(party, reader) : null;
+    const bytes = mem.read(symbols.gPlayerParty, PARTY_SIZE * MON_BYTES);
+    const party = decodeParty(bytes, count);
+    if (party.length !== PARTY_SIZE) return null;
+    return toHistoryTeam(withIdentities(party, partyIdentities(bytes, count)), reader);
   }
   return null;
 }

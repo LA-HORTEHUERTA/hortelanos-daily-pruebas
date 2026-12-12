@@ -56,6 +56,7 @@ function sampleTeam(manifest, date) {
     // Datos parciales a propósito: nivel y "sin objeto" conocidos, movimientos no leídos.
     const team = previewTeamForSeed(dailySeed(date)).map((m) => ({
       id: m.id, name: m.name, icon: m.id, level: 100, item: false, moves: null,
+      personality: null, otId: null,
     }));
     return { team, teamSource: 'preview' };
   }
@@ -64,6 +65,7 @@ function sampleTeam(manifest, date) {
     id, name, icon, level: 100,
     item: item ? { id: 200 + id, name: item } : false,
     moves: [{ id: 89, name: 'Terremoto' }, { id: 94, name: 'Psíquico' }],
+    personality: 0xDEADBEEF - id, otId: 0x0000D41D,
   });
   const team = [
     mon(1003, 'Metagross', 'a91', 'Restos'),
@@ -107,7 +109,29 @@ await test('normalizeTeam: rechaza equipos mal formados en vez de recortarlos', 
   assert.equal(normalizeTeam([]), null);
   assert.equal(normalizeTeam(new Array(7).fill({ id: 1, name: 'A' })), null);
   assert.equal(normalizeTeam([{ id: 1, name: 'A' }, { id: 0, name: 'B' }]), null);
-  assert.deepEqual(normalizeTeam([{ id: 25 }]), [{ id: 25, name: '#25', icon: null, level: null, item: null, moves: null }]);
+  assert.deepEqual(normalizeTeam([{ id: 25 }]), [{
+    id: 25, name: '#25', icon: null, level: null, item: null, moves: null, personality: null, otId: null,
+  }]);
+});
+
+await test('normalizeTeam: personalidad e id de entrenador solo si son u32 válidos (0 vale; no se inventan)', () => {
+  const [ok] = normalizeTeam([{ id: 1, personality: 0, otId: 0xFFFFFFFF }]);
+  assert.equal(ok.personality, 0);
+  assert.equal(ok.otId, 0xFFFFFFFF);
+  for (const bad of [-1, 0x100000000, 1.5, '123', NaN, null, undefined, {}]) {
+    const [mon] = normalizeTeam([{ id: 1, personality: bad, otId: bad }]);
+    assert.equal(mon.personality, null, `personality ${String(bad)}`);
+    assert.equal(mon.otId, null, `otId ${String(bad)}`);
+  }
+});
+
+await test('normalizeHistory: los días guardados antes de 6b (sin personalidad) se leen con null', () => {
+  const old = { v: 1, game: 'x', days: { '2026-12-01': { result: 'won', end: 'battle', at: 1, content: null,
+    team: [{ id: 6, name: 'Charizard', icon: 6, level: 100, item: false, moves: null }], teamSource: 'rom' } } };
+  const [mon] = normalizeHistory(old, 'x').days['2026-12-01'].team;
+  assert.equal(mon.personality, null);
+  assert.equal(mon.otId, null);
+  assert.equal(mon.name, 'Charizard');
 });
 
 await test('normalizeTeam: guarda lo que se pudo leer y deja en null lo demás, sin rellenar', () => {

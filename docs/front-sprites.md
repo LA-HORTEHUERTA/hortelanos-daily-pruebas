@@ -21,7 +21,7 @@ Cada carpeta lleva un `SOURCE.json` con el commit, las reglas y lo que falta. La
 - **Primer fotograma** si el sprite está animado (en la expansión, `anim_front.png` lleva dos).
 - **DEOXYS en Red y Gold (410): segundo fotograma.** Rojo Fuego copia el segundo encima del primero (`DuplicateDeoxysTiles`), así que en combate se ve la Forma Ataque. En la expansión (386) se ve la Forma Normal.
 - **CASTFORM en Red y Gold (385): forma normal.** El sprite es la concatenación de las cuatro formas (`spritesheet_rules.mk`) y la primera es la normal.
-- **Unown no tiene sprite:** la letra depende de la personalidad, que no se guarda.
+- **Unown no tiene sprite:** la letra depende de la personalidad. Desde el paso 6b el historial la guarda, pero todavía no se usa para elegir la letra.
 - PNG indexado de 64×64 con el índice 0 transparente.
 
 ## Comprobación contra el juego
@@ -44,9 +44,9 @@ La pantalla de datos de Rojo Fuego y la de la expansión dibujan el sprite volte
 
 ## Límites
 
-- **Sexo:** en la expansión hay 88 especies con sprite de hembra distinto (GARCHOMP, BLAZIKEN, HIPPOWDON…). La ROM no guarda el sexo en el bloque de archivo, así que se muestra el sprite por defecto. Para arreglarlo habría que leer la personalidad de `gPlayerParty` y cruzarla con la proporción de sexos de cada especie.
+- **Sexo:** en la expansión hay 88 especies con sprite de hembra distinto (GARCHOMP, BLAZIKEN, HIPPOWDON…). La ROM no guarda el sexo en el bloque de archivo, así que se muestra el sprite por defecto. Desde el paso 6b el historial guarda la personalidad leída de `gPlayerParty`; falta cruzarla con la proporción de sexos de cada especie y extraer los sprites de hembra.
 - **Shiny:** se usa siempre la paleta normal, por decisión. Los dos lectores ya saben si un Pokémon es shiny, por si algún día se quiere mostrar.
-- **SPINDA:** Rojo Fuego dibuja sus manchas según la personalidad (`DrawSpindaSpots`), así que el sprite guardado no lleva las manchas de cada ejemplar. En la expansión no lo he comprobado.
+- **SPINDA:** Rojo Fuego dibuja sus manchas según la personalidad (`DrawSpindaSpots`), así que el sprite guardado no lleva las manchas de cada ejemplar (la personalidad ya se guarda desde el paso 6b; dibujarlas está pendiente). En la expansión no lo he comprobado.
 - **Formas que cambian en combate** (Castform con el tiempo, Giratina con el Griseous Orb, Arceus con tablas): se usa la forma con la que se guarda el equipo. Si la ROM guarda un id de forma fuera de rango, no hay sprite.
 
 ## Repetirlo

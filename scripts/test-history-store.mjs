@@ -93,6 +93,7 @@ const teamA = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'].map((name, i) =>
   id: i + 1, name, icon: i + 1, level: 100,
   item: i % 2 ? false : { id: 100 + i, name: `Objeto ${i}` },
   moves: [{ id: 10 + i, name: `Movimiento ${i}` }],
+  personality: 0x80000000 + i, otId: i % 2 ? null : 0x0001E240,
 }));
 const day = (overrides = {}) => ({
   result: 'won', end: 'battle', at: 1_000, content: '0.1.0', team: null, teamSource: null, ...overrides,

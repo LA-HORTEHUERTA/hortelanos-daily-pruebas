@@ -40,7 +40,9 @@ Una clave por juego en localStorage y en `app_data/stats/` (vía `save_player_st
           "id": 152, "name": "Chikorita", "icon": 152,
           "level": 100,                              // null si no se pudo leer
           "item": { "id": 200, "name": "Restos" },   // false = sin objeto; null = no se pudo leer
-          "moves": [{ "id": 89, "name": "Terremoto" }] // 1–4; null si no se pudieron leer
+          "moves": [{ "id": 89, "name": "Terremoto" }], // 1–4; null si no se pudieron leer
+          "personality": 3949064614,                 // u32 de gPlayerParty; null si no se pudo fiar (paso 6b)
+          "otId": 2866914531                         // u32, id de entrenador original; null igual
         }
       ],
       "teamSource": "rom"       // "rom" (leído de la RAM) | "preview" (semilla; admitido, hoy no se usa) | null
@@ -147,6 +149,20 @@ En vez de repetir código en los tres sitios de llamada:
    - Comprobado contra capturas reales de los cuatro juegos: coinciden píxel a píxel con la paleta normal, y un GYARADOS shiny del juego coincide con su paleta shiny.
    - `runner/front-sprites.js` da el sprite según el lector del equipo. Tests: `scripts/test-front-sprites.mjs`.
    - La vista de días pasados sigue con sus iconos de siempre; los sprites son para el historial, la tarjeta y el Hall of Fame. Límites (sexo, SPINDA, formas de combate) en front-sprites.md.
+6b. ✅ **Personalidad e id de entrenador original de cada Pokémon** (decisión de Javier tras el paso 6). Solo se guardan; derivar de ellos el sprite de hembra, las manchas de SPINDA, la letra de UNOWN o si es shiny queda para más adelante.
+   - De dónde salen: los dos u32 del principio de `struct Pokemon` en `gPlayerParty`, igual en Rojo Fuego y en la expansión 8fb02c6 (`runner/mon-identity.js`). En Red y Gold es el mismo Pokémon que ya se decodificaba. En Steven y Cintia el bloque de archivo **no** los lleva, así que se leen de `gPlayerParty` (el símbolo ya viene en `archive/symbols.json` de los packs 0.1.11 y 0.1.3) y se emparejan con el bloque por especie.
+   - Cuándo se fía: solo si la suma de control de la caja cuadra (la calcula la propia ROM sobre los datos descifrados con esos dos números, así que un número equivocado no pasa) y, en Steven/Cintia, si hay exactamente un hueco de esa especie. Si no, `null` en ese Pokémon, y el resto del equipo se guarda igual.
+   - Prueba con partidas reales (12/12/2026, Chrome aislado con copias de los packs instalados, ranking bloqueado), los seis Pokémon de cada juego:
+     | Juego | Naturaleza (`personality % 25`) | Sexo (byte bajo frente a la proporción de la especie) | ID visible (`otId & 0xFFFF`) |
+     |---|---|---|---|
+     | Cintia 0.1.3 | 6/6 iguales a la que escribe la ROM en el bloque de archivo | 6/6 iguales a la pantalla de equipo (ELECTRODE sin sexo) | no comprobado |
+     | Steven 0.1.11 | 6/6 iguales al bloque de archivo | 6/6 (DEOXYS y ELECTRODE sin sexo) | no comprobado |
+     | Red 0.2.2 | 6/6 iguales a «Naturaleza …» de la ficha | 6/6 | 41915 en las seis fichas |
+     | Gold 0.1.17 | 6/6 iguales a la ficha | 6/6 (GRUMPIG hembra con el byte en 126, justo en el límite) | 42211 en las seis fichas |
+   - En Cintia y Steven el equipo leído al empezar el combate (con estos dos números) es idéntico al leído al arrancar. En Red y Gold no entré en combate esta vez; lo leído es la misma estructura que se lee al empezar el combate desde el paso 4.
+   - De extremo a extremo: en Cintia, salir a medias del combate y volver dejó el día como derrota `abandoned` con los seis Pokémon con su personalidad e id.
+   - Ojo para cuando se derive el shiny: en la expansión, un Pokémon puede ser shiny por `shinyModifier` (un bit de la caja) aunque `personality`/`otId` digan que no. Hoy los doce Pokémon de Steven y Cintia tienen ese bit a 0 y el bloque de archivo dice no shiny; con solo `personality` y `otId` no se podrá saber en todos los casos. El bloque de archivo sí lleva un campo `shiny` propio, que hoy no se guarda.
+   - Tests: `scripts/test-history-team.mjs` (estructura cifrada de verdad, los 24 órdenes, suma de control rota, emparejamiento por especie con `gPlayerParty` en otro orden, especie repetida o ausente, y bytes reales de Gold y Cintia). Rompiendo la suma de control o el emparejamiento, fallan los tests que deben.
 7. **Nombres en español de España en la interfaz**, a partir de los ids guardados (no se cambia lo guardado):
    - Fuente: las tablas oficiales de Rojo Fuego ES-ES que ya usa Daily Gold (`dailygold-es-reference/locale/es`: `species_names.h`, `move_names.h`, `items.json`; origen Acimut/pokefirered `pret_europe`), cruzadas por constante con las tablas del launcher (`SPECIES_NAMES`, `MOVE_NAMES`, `ITEM_NAMES`). Generar con un script una tabla id → nombre, como las demás tablas generadas.
    - Red y Gold: se traduce por id. Steven y Cintia: la ROM ya da los nombres en español; se usan tal cual, y la tabla solo sirve de respaldo para las especies de las tres primeras generaciones.
@@ -179,6 +195,10 @@ Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fa
 13. **Guardar solo ids** (sin nombres ni iconos): anotado como paso 8, previo a la tarjeta, porque depende de las tablas de los pasos 6 y 7.
 14. **Sprites frontales en vez de iconos del menú** (paso 6): los de combate, con la paleta normal y no la shiny, el primer fotograma si hay animación, y sacados de las gráficas de la propia ROM, nunca de webs ni generados.
 15. **La tarjeta y el Hall of Fame son solo de victorias.**
+16. **DEOXYS se queda en Forma Ataque en Red y Gold.**
+17. **Paso 6b**: guardar por Pokémon la personalidad y el id de entrenador original, en los cuatro juegos, ya, para que los días que se guarden desde ahora los lleven. Derivar sexo, SPINDA, UNOWN y shiny, más adelante.
+18. **Paso 7**: nombres en español de España de especies, objetos y movimientos, calculados desde los ids. Steven y Cintia, desde sus ROM; Red y Gold, desde una fuente abierta guardada como tabla estática en el repo, comprobada contra las de Steven y Cintia en lo que tengan en común.
+19. **Paso 8**: guardar solo ids, nivel, personalidad, id de entrenador y el hash de la ROM, calcular nombre e imagen al mostrar, y migrar lo guardado sin perder datos.
 
 ## 8. Revisión externa del guardado y la fusión (12/12/2026)
 
