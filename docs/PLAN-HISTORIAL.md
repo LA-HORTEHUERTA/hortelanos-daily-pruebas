@@ -33,7 +33,7 @@ Una clave por juego en localStorage y en `app_data/stats/` (vía `save_player_st
       "result": "won",          // "won" | "lost"
       "end": "battle",          // "battle" (resultado del combate) | "left" (salió sin resultado)
                                 // | "abandoned" (cerró la app a medias) | "migrated" (venía de stats)
-      "at": 1765540000000,      // ms epoch del momento en que se registró
+      "at": 1765540000000,      // ms epoch de cuando EMPEZÓ el combate (si no se sabe, de cuando se registró)
       "content": "0.1.17",      // manifest.contentVersion: el equipo depende de la versión de la ROM
       "team": [                 // null si no se pudo obtener; nunca se rellena con suposiciones
         {
@@ -72,8 +72,9 @@ Lo que **no** va en el historial: partidas de práctica/archivo (`practiceSeed`;
 
 - **Una entrada por fecha y no se sobrescribe.** Si la fecha ya existe, solo se puede *completar* (`team: null` → equipo) si el resultado coincide.
 - **Fusión** (al arrancar disco ↔ localStorage, y luego al importar): unión por fecha. Si la fecha está en las dos copias:
-  1. se queda la de `at` más antiguo (el primer intento es el que cuenta en un daily de un solo intento);
-  2. si el resultado coincide y solo una tiene equipo, se completa con ese equipo.
+  1. se queda la de `at` más antiguo (el primer intento es el que cuenta en un daily de un solo intento). `at` es la hora de **empezar** el combate (la del `pending`), no la de registrar el resultado: una partida abandonada se registra al volver a abrir el launcher, quizá días después;
+  2. si el resultado coincide y solo una tiene equipo, se completa con ese equipo **y con su versión de pack** si la que gana no la sabía.
+- Una hora mal formada no descarta el día ni el pendiente: queda `at: null`.
 - **Migración inicial**: si no hay historial y `stats.lastPlayed` existe, se crea esa única entrada con `end: "migrated"` y `at: null` (stats no guarda la hora; en un conflicto pierde frente a un intento con hora). Equipo: el de la caché del archivo si está; si no, `null`.
 - **Pendiente**: al empezar el combate se guarda `pending` con el equipo. Solo uno a la vez; no se crea si esa fecha ya tiene resultado; si ya hay uno de la misma fecha no se sustituye, solo se completa el equipo si faltaba. Al registrar el resultado de esa fecha, el día toma el equipo del pendiente (si no tiene, usa el que se le pase: la lectura al final) y el pendiente se borra. Un pendiente de una fecha igual o anterior a un día ya registrado se descarta.
 - **Pendiente al fusionar**: disco ↔ localStorage (mismo PC) se queda con el de fecha más reciente; misma fecha, el que tenga equipo. Al importar de otro PC se conserva el propio: el combate a medias de otro PC no es de este.
@@ -152,6 +153,11 @@ En vez de repetir código en los tres sitios de llamada:
    - Especies, movimientos u objetos sin traducción conocida (p. ej. de cuarta generación en Red/Gold, si los hubiera): se muestra el nombre guardado, sin inventar.
    - Tests: todos los ids de los equipos guardados tienen nombre en español; ningún nombre queda en inglés para Red y Gold.
 
+8. **Guardar solo ids, nivel, objeto y movimientos** (propuesta de Javier, 12/12/2026), y calcular nombres e iconos al mostrar. **Va antes de la tarjeta, después de los pasos 6 y 7**, porque depende de ellos:
+   - A favor: un solo origen para los nombres (paso 7) y para los iconos (paso 6); lo que se mejore en esas tablas (iconos de Cintia, nombres en español de Red/Gold) se aplica también a los días ya guardados, que hoy se quedarían con `icon: null` o con nombres en inglés para siempre. El archivo baja de ~450–560 KB a ~150 KB por juego y año, lo que también aleja el límite de localStorage.
+   - Por qué no ahora: en Steven y Cintia los nombres solo salen hoy de la ROM (texto con su charmap). El launcher no tiene tablas id → nombre de la expansión (especies de cuarta generación, sus movimientos y objetos). Quitar los nombres antes de tener esas tablas sería perder datos. Los iconos de Steven/Cintia, además, dependen del SHA-256 exacto de la ROM, que no se guarda.
+   - Cómo: cada Pokémon pasa a `{ id, level, item: id|false|null, moves: [id] }`; el día guarda también `rom` (SHA-256 de la ROM, o el que da `archive/symbols.json`) para resolver nombres e iconos de esa compilación exacta. Las tablas id → nombre/icono salen de los pasos 6 y 7 (para Steven/Cintia, generadas desde la expansión fijada 8fb02c6). Los nombres ya guardados se conservan como respaldo solo para ids que las tablas no cubran, y se dejan de escribir. Si la v1 ya se hubiera publicado, esto sería v2 con migración.
+
 Después, las fases del brief: exportar/importar → Pokédex, Hall of Fame y rachas → tarjeta y logros.
 
 Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fame y rachas.
@@ -168,8 +174,32 @@ Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fa
 8. **Repetir `verify-team-preview` con cada pack nuevo** de Red y Gold: apuntado en [CONTENT_RELEASES.md](CONTENT_RELEASES.md).
 9. **Nivel, objeto y movimientos también se guardan**, si se pueden leer; si no, se anota aquí y se guarda lo que haya.
 10. **Cintia primero y prueba con partidas reales en cada juego** antes de dar el lector por bueno: hecho (sección 4).
+11. **Pasos 6 (iconos) y 7 (nombres en español)** antes de la tarjeta.
+12. **Arreglar los cuatro fallos de la revisión externa** con tests (sección 8). **No tocar `stats.rs`**: el archivo dañado queda pendiente, con aviso claro en consola.
+13. **Guardar solo ids** (sin nombres ni iconos): anotado como paso 8, previo a la tarjeta, porque depende de las tablas de los pasos 6 y 7.
 
-## 8. Notas del entorno
+## 8. Revisión externa del guardado y la fusión (12/12/2026)
+
+Revisión con un agente sin contexto previo. Arreglado en la rama, con tests:
+
+1. **localStorage lleno perdía días y equipos, también en disco** (`history-store.js`): si `setItem` fallaba, cada cambio partía de la copia vieja de localStorage. Ahora, si guardar falla, se sigue con la copia en memoria hasta que vuelva a poder guardarse, y se avisa en consola. Test: el escenario del día 11 (`test-history-store.mjs`).
+2. **`at` era la hora de registrar el resultado**: ahora es la de empezar el combate (`recordDay` usa `pending.at`).
+3. **La lectura de respaldo podía guardar el equipo de otra partida** (p. ej. una práctica abierta entre reintentos): ahora solo se lee del mismo emulador, comprobado antes y después de cada lectura. (La demostración del revisor no llegó a reproducirlo, porque los reintentos ya se paraban si no había emulador; se arregla igualmente.)
+4. **Fusión**: al completar el equipo de un día que no sabía su versión de pack, se copia también la versión; una hora mal formada ya no descarta el día.
+
+Pendiente:
+- **Archivo de disco dañado** (no se toca `stats.rs` por decisión de Javier): si `app_data/stats/hortelano__<juego>__history.json` queda corrupto (p. ej. un corte de luz: `save_to_path` no hace `sync_all` antes del `rename`), `load` falla y el historial deja de escribirse en disco **en todas las sesiones**, porque el archivo no se arregla solo. Hoy se avisa con un `console.error` claro que nombra el archivo; el historial sigue en localStorage. Arreglo propuesto para más adelante, en Rust: apartar el archivo dañado como `.corrupt` y devolver `None`. Relacionado: entre `remove_file` y `rename` el archivo puede no existir y quedar solo el `.tmp`, que `load` ignora.
+- **Bloqueo por versión nueva**: si el launcher vuelve a una versión anterior (o un byte corrupto deja `v` ≥ 2), el historial no se guarda en ninguna sesión mientras siga así, aunque stats siga sumando. Es lo diseñado (no destruir datos que no se entienden), pero conviene avisarlo en la interfaz cuando exista.
+- **Tamaño en disco**: `to_string_pretty` en Rust ocupa ~1,4 MB por juego y año y cada partida hace 3–4 escrituras completas. Lo reduce el paso 8.
+- **Dos procesos del launcher a la vez** (no hay instancia única): las escrituras a disco de dos ventanas pueden llegar desordenadas; la siguiente fusión por fecha lo corrige mientras localStorage siga vivo.
+
+### Detalles para la fase de importar (del revisor)
+
+- `mergeHistory` **no normaliza** su segundo argumento: quien importe tiene que pasar el archivo importado por `normalizeHistory(raw, game)` antes de fusionar (eso además rechaza historiales de otro juego o de versión más nueva).
+- Con `pending: 'ours'`, si el otro PC tiene registrado hoy y este PC tiene un combate de hoy a medias, el pendiente propio se descarta sin comparar horas; después `settleAbandonedGame` suma en stats una derrota que el historial no refleja. Decidir qué hacer en ese caso al diseñar la importación (p. ej. comparar el `at` del pendiente con el del día importado).
+- Contadores de stats e historial pueden divergir tras importar (decisión de Javier: no se recalculan); la interfaz debe decir «desde …».
+
+## 9. Notas del entorno
 
 - La comparación semilla ↔ ROM de la sección 4 se hizo con Red 0.2.1 (el del repo); el instalado es 0.2.2. Repetirla con 0.2.2 al empezar `launcher-local/archivo-red`.
 - `npm run verify` falla en Windows antes y después de estos cambios: npm lanza `scripts/verify-protocol.sh` con cmd, el script usa `python3` y está con finales de línea CRLF. En WSL, desde `scripts/` y quitando los `\r`, pasa en los cuatro juegos.

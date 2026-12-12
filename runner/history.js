@@ -2,7 +2,7 @@
 // Esquema (v1), una clave por juego:
 //   { v: 1, game: "<manifest.id>", days: { "YYYY-MM-DD": Day } }
 //   Day = { result: "won"|"lost", end: "battle"|"left"|"abandoned"|"migrated"|null,
-//           at: <ms epoch>|null, content: "<contentVersion>"|null,
+//           at: <ms epoch>|null  (cuándo empezó el combate; si no se sabe, cuándo se registró), content: "<contentVersion>"|null,
 //           team: [Mon]|null, teamSource: "preview"|"rom"|null }
 //   Mon = { id, name, icon, level|null, item: { id, name }|false|null, moves: [{ id, name }]|null }
 //     (false = sin objeto; null = no se pudo leer)
@@ -89,6 +89,13 @@ function normalizeMon(raw) {
   return { id, name, icon, level, item: normalizeItem(raw.item), moves: normalizeMoves(raw.moves) };
 }
 
+// Hora en ms epoch. Mal formada → null (se conserva el resto del día; no se inventa la hora).
+function normalizeAt(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const at = Number(raw);
+  return Number.isFinite(at) && at >= 0 ? at : null;
+}
+
 /** Equipo válido (1–6 Pokémon bien formados) o null. Nunca se rellena a medias. */
 export function normalizeTeam(raw) {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_TEAM) return null;
@@ -99,8 +106,7 @@ export function normalizeTeam(raw) {
 /** Día válido o null (se descarta). */
 export function normalizeDay(raw) {
   if (!raw || typeof raw !== 'object' || !RESULTS.has(raw.result)) return null;
-  const at = raw.at === null || raw.at === undefined ? null : Number(raw.at);
-  if (at !== null && (!Number.isFinite(at) || at < 0)) return null;
+  const at = normalizeAt(raw.at);
   const team = normalizeTeam(raw.team);
   return {
     result: raw.result,
@@ -115,8 +121,7 @@ export function normalizeDay(raw) {
 /** Pendiente válido o null. */
 export function normalizePending(raw) {
   if (!raw || typeof raw !== 'object' || !isValidDate(raw.date)) return null;
-  const at = raw.at === null || raw.at === undefined ? null : Number(raw.at);
-  if (at !== null && (!Number.isFinite(at) || at < 0)) return null;
+  const at = normalizeAt(raw.at);
   const team = normalizeTeam(raw.team);
   return {
     date: raw.date,
@@ -230,7 +235,10 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
     const winner = firstAttempt(ours, theirs);
     const loser = winner === ours ? theirs : ours;
     if (!winner.team && loser.team && winner.result === loser.result && sameContent(winner, loser)) {
-      days[date] = { ...winner, team: loser.team, teamSource: loser.teamSource };
+      // El equipo es de la versión del pack del otro intento: si el ganador no la sabía, se copia.
+      days[date] = {
+        ...winner, team: loser.team, teamSource: loser.teamSource, content: winner.content ?? loser.content,
+      };
     } else {
       days[date] = winner;
     }
@@ -276,6 +284,9 @@ export function recordDay(history, date, entry) {
   const pending = history.pending?.date === date ? history.pending : null;
   const merged = {
     ...entry,
+    // «Cuenta el primer intento»: la hora es la de empezar el combate, no la de registrar el
+    // resultado (una partida abandonada se registra al volver a abrir, quizá días después).
+    at: pending?.at ?? entry?.at ?? null,
     content: pending?.content ?? entry?.content ?? null,
     ...(pending?.team ? { team: pending.team, teamSource: pending.teamSource } : {}),
   };

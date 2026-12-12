@@ -54,17 +54,21 @@ export function createHistoryRecorder({
   }
 
   async function capture(date) {
+    // Siempre el mismo emulador: si entre reintentos se cerró la partida y se abrió otra
+    // (p. ej. una práctica del archivo), no se lee: ese equipo no es el del día.
+    const emu = getEmulator();
+    if (!emu) return null;
     const syms = await symbols();
     if (!syms) return null;
     for (let attempt = 0; attempt <= retries; attempt++) {
-      const emu = getEmulator();
-      if (!emu) return null;
+      if (getEmulator() !== emu) return null;
       let team = null;
       try {
         team = await readTeam(emu, { reader, symbols: syms, seed: seedFor(date) });
       } catch (err) {
         console.warn('Historial: no se pudo leer el equipo', err);
       }
+      if (getEmulator() !== emu) return null; // cambió mientras se leía
       if (team) {
         attachTeam(date, team, 'rom');
         return team;

@@ -200,6 +200,77 @@ for (const manifest of manifests) {
   });
 }
 
+// Recorder con un lector que devuelve el equipo que «tiene» cada emulador simulado.
+function setupByEmulator(manifest, env, { onRead = null, clock = null } = {}) {
+  const recorder = createHistoryRecorder({
+    manifest,
+    getEmulator: () => env.emulator,
+    seedFor: (date) => daily.dailySeed(date),
+    loadSymbols: async () => ({ fake: true }),
+    retries: 3,
+    retryMs: 5,
+    ...(clock ? { now: clock } : {}),
+    readTeam: async (emu) => {
+      if (onRead) await onRead(emu);
+      return emu?.team ?? null;
+    },
+  });
+  daily.configureDaily({
+    statsKey: manifest.client.statsKey,
+    seedPrefix: manifest.client.seedPrefix,
+    onBattleStarted: recorder.onBattleStarted,
+    onRecorded: recorder.onRecorded,
+  });
+  return recorder;
+}
+const PRACTICE = TEAM.map((m) => ({ ...m, id: m.id + 200, name: `P${m.name}` }));
+
+for (const manifest of manifests) {
+  const game = manifest.id;
+
+  await test(`[${game}] respaldo: si la partida cambia entre reintentos (práctica del archivo), no guarda ese equipo`, async () => {
+    const env = { emulator: { team: null } }; // daily: equipo ilegible
+    const recorder = setupByEmulator(manifest, env);
+    const stats = daily.loadStats();
+    await recorder.ready(stats);
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, true); // empieza el respaldo, reintentando
+    env.emulator = { team: PRACTICE };     // se cerró el daily y se abrió una práctica
+    await recorder.idle();
+    assert.equal(loadHistory().days[DATE].team, null);
+  });
+
+  await test(`[${game}] respaldo: si la partida cambia mientras se lee, no guarda lo leído`, async () => {
+    const env = { emulator: null };
+    const daily1 = { team: TEAM };
+    let swap = false;
+    const recorder = setupByEmulator(manifest, env, {
+      onRead: async () => { if (swap) env.emulator = { team: PRACTICE }; },
+    });
+    const stats = daily.loadStats();
+    await recorder.ready(stats);
+    env.emulator = daily1;
+    swap = true;
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    assert.equal(loadHistory().pending.team, null);
+  });
+
+  await test(`[${game}] el día guarda la hora de empezar el combate, no la del resultado`, async () => {
+    const env = { emulator: { team: TEAM } };
+    let clock = 1_000;
+    const recorder = setupByEmulator(manifest, env, { clock: () => clock });
+    const stats = daily.loadStats();
+    await recorder.ready(stats);
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    clock = 2_400_000; // 40 minutos después
+    daily.recordResult(stats, DATE, false);
+    assert.equal(loadHistory().days[DATE].at, 1_000);
+  });
+}
+
 await test('pack sin formato de archivo (Steven/Cintia del repo): día sin equipo y sin lecturas', async () => {
   const manifest = repoManifests.find((m) => m.id === 'dailysteven');
   const { recorder, stats, reads } = await boot(manifest);

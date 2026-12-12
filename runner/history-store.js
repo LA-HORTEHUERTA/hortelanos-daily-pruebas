@@ -7,6 +7,9 @@
 //   que solo estén allí. Se reintenta en el siguiente arranque.
 // - Si una copia es de una versión más nueva o de otro juego, no se escribe nada
 //   (ni local ni disco) para no destruir datos que este launcher no entiende.
+// - Si guardar en localStorage falla (lleno), su copia deja de ser fiable: se sigue
+//   con la copia en memoria hasta que vuelva a poder guardarse. Si no, cada cambio
+//   partiría de la copia vieja y escribiría en disco un historial con días de menos.
 
 import {
   HistoryError,
@@ -27,6 +30,7 @@ let diskMirror = null;
 let diskWritable = false;
 let diskQueue = Promise.resolve();
 let memoryCopy = null;
+let localStale = false;
 let blocked = null;
 
 export function configureHistory({ key, game, diskMirror: mirror = null }) {
@@ -36,6 +40,7 @@ export function configureHistory({ key, game, diskMirror: mirror = null }) {
   diskWritable = Boolean(mirror);
   diskQueue = Promise.resolve();
   memoryCopy = null;
+  localStale = false;
   blocked = null;
 }
 
@@ -49,6 +54,7 @@ function requireConfigured() {
 }
 
 function readLocalRaw() {
+  if (localStale) return memoryCopy;
   try {
     const text = localStorage.getItem(activeKey);
     return text === null ? memoryCopy : JSON.parse(text);
@@ -78,9 +84,22 @@ function saveLocal(history) {
   memoryCopy = history;
   try {
     localStorage.setItem(activeKey, JSON.stringify(history));
-  } catch {
-    /* storage blocked */
+    localStale = false;
+  } catch (err) {
+    if (!localStale) {
+      console.error(
+        `Historial: no se pudo guardar en localStorage (${activeKey}); ¿está lleno? `
+        + 'Esta sesión sigue con la copia en memoria y la de disco.',
+        err,
+      );
+    }
+    localStale = true;
   }
+}
+
+/** Archivo de disco correspondiente a la clave (misma regla que src-tauri/src/stats.rs). */
+function diskFileName() {
+  return `${activeKey.replaceAll(':', '__')}.json`;
 }
 
 function saveDisk(history) {
@@ -118,7 +137,18 @@ export async function hydrateHistoryFromDisk() {
     diskRaw = await diskMirror.load();
   } catch (err) {
     diskWritable = false;
-    console.warn('No se pudo leer el historial de disco; esta sesión no escribirá en disco', err);
+    if (/corrupt/i.test(String(err?.message ?? err))) {
+      // Pendiente (docs/PLAN-HISTORIAL.md): hoy stats.rs no aparta el archivo dañado, así
+      // que la copia de disco no se actualizará mientras siga así.
+      console.error(
+        `Historial: el archivo app_data/stats/${diskFileName()} está dañado. `
+        + 'La copia en disco del historial NO se actualizará hasta que se arregle o se aparte ese archivo; '
+        + 'el historial sigue guardándose en localStorage.',
+        err,
+      );
+    } else {
+      console.warn('No se pudo leer el historial de disco; esta sesión no escribirá en disco (se reintenta al volver a abrir)', err);
+    }
   }
   const disk = diskWritable ? safeNormalize(diskRaw, 'disco') : null;
 

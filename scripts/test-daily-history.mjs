@@ -221,11 +221,16 @@ for (const manifest of manifests) {
         'ayer': day(),
         '2026-12-10': { result: 'empate', at: 1 },
         '2026-12-09': day({ at: -1 }),
+        '2026-12-07': day({ at: 'ayer' }),
         '2026-12-08': day({ end: 'raro', team: [{ id: 'x' }], teamSource: 'rom' }),
       },
     };
     const h = normalizeHistory(raw, game);
-    assert.deepEqual(Object.keys(h.days), ['2026-12-08', date]);
+    // Hora mal formada: se conserva el día con at null (no se descarta ni se inventa).
+    assert.deepEqual(Object.keys(h.days), ['2026-12-07', '2026-12-08', '2026-12-09', date]);
+    assert.equal(h.days['2026-12-09'].at, null);
+    assert.equal(h.days['2026-12-07'].at, null);
+    assert.equal(h.days['2026-12-09'].result, 'won');
     assert.equal(h.days['2026-12-08'].end, null);
     assert.equal(h.days['2026-12-08'].team, null);
     assert.equal(h.days['2026-12-08'].teamSource, null);
@@ -352,7 +357,7 @@ for (const manifest of manifests) {
       assert.equal(h.days[date].teamSource, teamSource);
       assert.equal(h.days[date].content, manifest.contentVersion);
       assert.equal(h.days[date].end, end);
-      assert.equal(h.days[date].at, 90);
+      assert.equal(h.days[date].at, 50); // hora de empezar el combate, no la del resultado
     });
   }
 
@@ -402,6 +407,43 @@ for (const manifest of manifests) {
     const merged = mergeHistory(ours, theirs, { pending: 'newest' });
     assert.equal(merged.pending, null);
     assert.equal(merged.days[date].result, 'won');
+  });
+
+  await test(`[${game}] dos PCs: gana quien EMPEZÓ antes aunque acabara después`, () => {
+    // PC A empieza a las 10:00 y acaba a las 10:40; PC B empieza a las 10:10 y acaba a las 10:20.
+    let a = setPending(emptyHistory(game), date, { at: 1000 }).history;
+    a = recordDay(a, date, day({ result: 'lost', at: 1040 })).history;
+    let b = setPending(emptyHistory(game), date, { at: 1010 }).history;
+    b = recordDay(b, date, day({ result: 'won', at: 1020 })).history;
+    for (const merged of [mergeHistory(a, b), mergeHistory(b, a)]) {
+      assert.equal(merged.days[date].result, 'lost');
+      assert.equal(merged.days[date].at, 1000);
+    }
+  });
+
+  await test(`[${game}] partida abandonada registrada días después conserva la hora de empezar`, () => {
+    let a = setPending(emptyHistory(game), '2026-12-10', { at: 1000 }).history;
+    a = recordDay(a, '2026-12-10', day({ result: 'lost', end: 'abandoned', at: 999_999 })).history;
+    const b = recordDay(emptyHistory(game), '2026-12-10', day({ result: 'won', at: 5000 })).history;
+    assert.equal(a.days['2026-12-10'].at, 1000);
+    assert.equal(mergeHistory(b, a).days['2026-12-10'].result, 'lost');
+  });
+
+  await test(`[${game}] fusión: al completar el equipo de un día sin versión, se copia la versión del equipo`, () => {
+    // Gana el primer intento (at 1), que no sabe su versión ni tiene equipo; el otro sí.
+    const first = recordDay(emptyHistory(game), date, day({ at: 1, content: null })).history;
+    const other = recordDay(emptyHistory(game), date, day({ at: 5, content: '0.9.0', team, teamSource })).history;
+    for (const merged of [mergeHistory(first, other), mergeHistory(other, first)]) {
+      assert.equal(merged.days[date].at, 1);
+      assert.deepEqual(merged.days[date].team, team);
+      assert.equal(merged.days[date].content, '0.9.0');
+    }
+  });
+
+  await test(`[${game}] pendiente con hora mal formada se conserva con at null`, () => {
+    const h = normalizeHistory({ v: 1, game, days: {}, pending: { date, at: 'x', team, teamSource } }, game);
+    assert.equal(h.pending.at, null);
+    assert.deepEqual(h.pending.team, team);
   });
 }
 

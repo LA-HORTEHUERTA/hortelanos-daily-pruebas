@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 // Minimal localStorage for Node.
 const store = new Map();
 let storageBroken = false;
+let quotaFull = false; // setItem falla por cuota, pero getItem sigue devolviendo la copia vieja
 globalThis.localStorage = {
   getItem: (k) => {
     if (storageBroken) throw new Error('blocked');
@@ -18,12 +19,14 @@ globalThis.localStorage = {
   },
   setItem: (k, v) => {
     if (storageBroken) throw new Error('blocked');
+    if (quotaFull) throw new Error('QuotaExceededError');
     store.set(k, String(v));
   },
   removeItem: (k) => { store.delete(k); },
   clear: () => { store.clear(); },
 };
 const quiet = console.warn;
+const quietError = console.error;
 
 const {
   configureHistory,
@@ -44,17 +47,21 @@ let failed = 0;
 async function test(name, fn) {
   store.clear();
   storageBroken = false;
+  quotaFull = false;
   console.warn = () => {};
+  console.error = () => {};
   try {
     await fn();
     passed += 1;
     console.log(`  ok  ${name}`);
   } catch (err) {
     failed += 1;
+    console.error = quietError;
     console.error(`  FAIL ${name}`);
     console.error(err);
   } finally {
     console.warn = quiet;
+    console.error = quietError;
   }
 }
 
@@ -232,6 +239,49 @@ for (const manifest of manifests) {
     await flushHistory();
     assert.deepEqual(loadHistory().days[date].team, teamA);
     assert.deepEqual(bag.disk.days[date].team, teamA);
+  });
+
+  await test(`[${game}] localStorage lleno: no se pierden días ni equipos (escenario del día 11)`, async () => {
+    const bag = memoryMirror();
+    // Sesión del día 10: todo bien.
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    startBattle('2026-12-10', { at: 10, team: teamA, teamSource: 'rom' });
+    recordBattleResult('2026-12-10', day({ at: 11 }));
+    await flushHistory();
+    // localStorage se llena: ya no admite escrituras, pero sigue devolviendo la copia del día 10.
+    quotaFull = true;
+    // Sesión del día 11.
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    startBattle('2026-12-11', { at: 20 });
+    attachTeam('2026-12-11', teamA, 'rom');
+    recordBattleResult('2026-12-11', day({ at: 21 }));
+    await flushHistory();
+    assert.deepEqual(Object.keys(bag.disk.days), ['2026-12-10', '2026-12-11']);
+    assert.deepEqual(bag.disk.days['2026-12-11'].team, teamA); // antes: sin equipo
+    // Sesión del día 12.
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    recordBattleResult('2026-12-12', day({ at: 30 }));
+    await flushHistory();
+    assert.deepEqual(Object.keys(bag.disk.days), ['2026-12-10', '2026-12-11', '2026-12-12']); // antes: el 11 desaparecía
+    assert.deepEqual(Object.keys(loadHistory().days), ['2026-12-10', '2026-12-11', '2026-12-12']);
+    // Se libera espacio: el siguiente guardado deja localStorage completo otra vez.
+    quotaFull = false;
+    startBattle('2026-12-13', { at: 40 });
+    assert.deepEqual(Object.keys(JSON.parse(store.get(key)).days), ['2026-12-10', '2026-12-11', '2026-12-12']);
+    assert.equal(JSON.parse(store.get(key)).pending.date, '2026-12-13');
+  });
+
+  await test(`[${game}] localStorage lleno sin disco (web): la sesión sigue completa en memoria`, () => {
+    setup();
+    recordBattleResult('2026-12-10', day());
+    quotaFull = true;
+    startBattle('2026-12-11', { at: 5, team: teamA, teamSource: 'rom' });
+    recordBattleResult('2026-12-11', day({ at: 6 }));
+    assert.deepEqual(Object.keys(loadHistory().days), ['2026-12-10', '2026-12-11']);
+    assert.deepEqual(loadHistory().days['2026-12-11'].team, teamA);
   });
 
   await test(`[${game}] migración desde stats: solo el último día`, () => {
