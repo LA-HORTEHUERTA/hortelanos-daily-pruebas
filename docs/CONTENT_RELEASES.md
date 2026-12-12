@@ -21,6 +21,18 @@ scripts/package-content.sh games/dailygold
 
 Sube el zip al Release del repo dueño (`unaisdev/dailygold` / `unaisdev/dailyred`), no al launcher, salvo fallback centralizado.
 
+## Comprobar el equipo con cada pack nuevo (Daily Red y Daily Gold)
+
+El launcher calcula en JavaScript el equipo de una fecha (`runner/team-preview.js`) para el archivo de días pasados de los juegos basados en pokefirered. Ese cálculo puede dejar de coincidir con la ROM si un pack cambia el generador de equipos, y el error no se ve a simple vista. **Con cada content pack nuevo de estos juegos, antes de darlo por bueno:**
+
+```sh
+node scripts/verify-team-preview.mjs dailygold dailyred   # necesita Google Chrome; --days N para más fechas
+```
+
+Arranca la ROM del pack en un Chrome sin ventana, lee el equipo de la memoria y lo compara con el calculado. Si sale algún `DISTINTO`, no fiarse del cálculo para ese juego.
+
+Último resultado (12/12/2026): Daily Gold 0.1.17 coincide en 10/10; **Daily Red 0.2.1 no coincide en 6/10**. El historial por día no usa este cálculo: lee el equipo del emulador ([PLAN-HISTORIAL.md](PLAN-HISTORIAL.md)).
+
 ## Orden si cambia el protocolo ROM
 
 1. Adapter nuevo en `runner/protocols/` + Release del **launcher**.

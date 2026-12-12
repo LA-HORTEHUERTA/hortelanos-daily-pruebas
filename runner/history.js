@@ -1,0 +1,193 @@
+// Historial por día de cada daily: lógica pura, sin localStorage ni disco.
+// Esquema (v1), una clave por juego:
+//   { v: 1, game: "<manifest.id>", days: { "YYYY-MM-DD": Day } }
+//   Day = { result: "won"|"lost", end: "battle"|"left"|"abandoned"|"migrated"|null,
+//           at: <ms epoch>|null, content: "<contentVersion>"|null,
+//           team: [{ id, name, icon }]|null, teamSource: "preview"|"rom"|null }
+// Ver docs/PLAN-HISTORIAL.md.
+
+export const HISTORY_VERSION = 1;
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Misma regla que validate_stats_key en src-tauri/src/stats.rs.
+const KEY_RE = /^[A-Za-z0-9:\-_.]{1,128}$/;
+const RESULTS = new Set(['won', 'lost']);
+const ENDS = new Set(['battle', 'left', 'abandoned', 'migrated']);
+const TEAM_SOURCES = new Set(['preview', 'rom']);
+const MAX_TEAM = 6;
+
+export class HistoryError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'HistoryError';
+    this.code = code;
+  }
+}
+
+/** Clave del historial: client.historyKey, o statsKey con ":history" en vez de ":stats". */
+export function historyKeyFor(manifest) {
+  const client = manifest?.client || {};
+  let key = client.historyKey;
+  if (!key && typeof client.statsKey === 'string' && client.statsKey.endsWith(':stats')) {
+    key = `${client.statsKey.slice(0, -':stats'.length)}:history`;
+  }
+  if (!key && manifest?.id) key = `hortelano:${manifest.id}:history`;
+  if (typeof key !== 'string' || !KEY_RE.test(key)) {
+    throw new HistoryError('bad-key', `Clave de historial no válida para «${manifest?.id ?? '?'}».`);
+  }
+  return key;
+}
+
+export function isValidDate(date) {
+  if (typeof date !== 'string' || !DATE_RE.test(date)) return false;
+  const d = new Date(`${date}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date;
+}
+
+export function emptyHistory(game) {
+  if (typeof game !== 'string' || !game) throw new HistoryError('bad-game', 'Falta el id del juego.');
+  return { v: HISTORY_VERSION, game, days: {} };
+}
+
+function normalizeMon(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = Number(raw.id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const name = typeof raw.name === 'string' && raw.name ? raw.name : `#${id}`;
+  const icon = raw.icon === undefined || raw.icon === null ? null : raw.icon;
+  if (icon !== null && !Number.isInteger(icon) && typeof icon !== 'string') return null;
+  return { id, name, icon };
+}
+
+/** Equipo válido (1–6 Pokémon bien formados) o null. Nunca se rellena a medias. */
+export function normalizeTeam(raw) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_TEAM) return null;
+  const team = raw.map(normalizeMon);
+  return team.every(Boolean) ? team : null;
+}
+
+/** Día válido o null (se descarta). */
+export function normalizeDay(raw) {
+  if (!raw || typeof raw !== 'object' || !RESULTS.has(raw.result)) return null;
+  const at = raw.at === null || raw.at === undefined ? null : Number(raw.at);
+  if (at !== null && (!Number.isFinite(at) || at < 0)) return null;
+  const team = normalizeTeam(raw.team);
+  return {
+    result: raw.result,
+    end: ENDS.has(raw.end) ? raw.end : null,
+    at,
+    content: typeof raw.content === 'string' && raw.content ? raw.content : null,
+    team,
+    teamSource: team && TEAM_SOURCES.has(raw.teamSource) ? raw.teamSource : null,
+  };
+}
+
+/**
+ * Normaliza un historial guardado o importado.
+ * - Lo que no es un objeto, o no trae `v`, se trata como historial vacío.
+ * - `v` mayor que el soportado o `game` distinto lanzan HistoryError: quien llama
+ *   no debe sobrescribir esos datos.
+ */
+export function normalizeHistory(raw, game) {
+  const out = emptyHistory(game);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.v === undefined) return out;
+  if (!Number.isInteger(raw.v) || raw.v < 1) return out;
+  if (raw.v > HISTORY_VERSION) {
+    throw new HistoryError('newer-version', `Historial de una versión más nueva (v${raw.v}).`);
+  }
+  if (raw.game !== undefined && raw.game !== game) {
+    throw new HistoryError('wrong-game', `Este historial es de «${raw.game}», no de «${game}».`);
+  }
+  const days = raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days) ? raw.days : {};
+  for (const date of Object.keys(days).sort()) {
+    if (!isValidDate(date)) continue;
+    const day = normalizeDay(days[date]);
+    if (day) out.days[date] = day;
+  }
+  return out;
+}
+
+/**
+ * Añade un día. Si la fecha ya existe no cambia nada (un solo intento por día):
+ * devuelve { history, added: false } con el mismo objeto.
+ */
+export function addDay(history, date, entry) {
+  if (!isValidDate(date)) throw new HistoryError('bad-date', `Fecha no válida: ${date}`);
+  if (history.days[date]) return { history, added: false };
+  const day = normalizeDay(entry);
+  if (!day) throw new HistoryError('bad-day', `Día no válido para ${date}.`);
+  return { history: { ...history, days: { ...history.days, [date]: day } }, added: true };
+}
+
+/** Completa el equipo de un día que no lo tenía. No sustituye un equipo ya guardado. */
+export function completeTeam(history, date, team, teamSource) {
+  const day = history.days[date];
+  const clean = normalizeTeam(team);
+  if (!day || day.team || !clean || !TEAM_SOURCES.has(teamSource)) return { history, changed: false };
+  return {
+    history: { ...history, days: { ...history.days, [date]: { ...day, team: clean, teamSource } } },
+    changed: true,
+  };
+}
+
+// El primer intento manda. Un `at` desconocido (null, días migrados) pierde frente a uno conocido.
+function firstAttempt(a, b) {
+  if (a.at === null && b.at !== null) return b;
+  if (b.at !== null && b.at < a.at) return b;
+  return a;
+}
+
+function sameContent(a, b) {
+  return a.content === null || b.content === null || a.content === b.content;
+}
+
+/**
+ * Unión por fecha de dos historiales del mismo juego.
+ * Conflicto: se queda el primer intento (`at` más antiguo); si el otro tiene el mismo
+ * resultado, la misma versión de contenido y un equipo que al primero le falta, se completa.
+ */
+export function mergeHistory(a, b) {
+  if (a.game !== b.game) {
+    throw new HistoryError('wrong-game', `No se pueden unir «${a.game}» y «${b.game}».`);
+  }
+  const days = { ...a.days };
+  for (const [date, theirs] of Object.entries(b.days)) {
+    const ours = days[date];
+    if (!ours) {
+      days[date] = theirs;
+      continue;
+    }
+    const winner = firstAttempt(ours, theirs);
+    const loser = winner === ours ? theirs : ours;
+    if (!winner.team && loser.team && winner.result === loser.result && sameContent(winner, loser)) {
+      days[date] = { ...winner, team: loser.team, teamSource: loser.teamSource };
+    } else {
+      days[date] = winner;
+    }
+  }
+  const sorted = Object.fromEntries(Object.keys(days).sort().map((d) => [d, days[d]]));
+  return { v: HISTORY_VERSION, game: a.game, days: sorted };
+}
+
+/**
+ * Primera vez: crea la única entrada que se puede saber a partir de stats (el último día).
+ * Solo si el historial está vacío. `at` queda en null porque stats no guarda la hora.
+ */
+export function migrateFromStats(history, stats, { content = null, team = null, teamSource = null } = {}) {
+  if (Object.keys(history.days).length > 0) return { history, added: false };
+  if (!isValidDate(stats?.lastPlayed) || !RESULTS.has(stats?.lastResult)) return { history, added: false };
+  return addDay(history, stats.lastPlayed, {
+    result: stats.lastResult,
+    end: 'migrated',
+    at: null,
+    content,
+    team,
+    teamSource,
+  });
+}
+
+/** Primer día del historial (para decir «desde …» en la interfaz) o null. */
+export function historySince(history) {
+  const dates = Object.keys(history.days).sort();
+  return dates[0] ?? null;
+}
