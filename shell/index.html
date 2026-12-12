@@ -237,6 +237,21 @@
     </div>
   </dialog>
 
+  <dialog class="hof-modal" id="hof-modal" aria-labelledby="hof-title">
+    <div class="hof-window">
+      <header class="hof-head">
+        <h2 class="hof-title" id="hof-title">HALL OF FAME</h2>
+        <button type="button" class="hof-button hof-close" id="hof-close" aria-label="Cerrar">✕</button>
+      </header>
+      <div class="hof-tabs" id="hof-tabs" role="tablist" aria-label="Daily"></div>
+      <p class="hof-note" id="hof-note"></p>
+      <div class="hof-body">
+        <div class="hof-list" id="hof-list"></div>
+        <div class="hof-detail" id="hof-detail" hidden></div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="help-modal ig-onboard-modal progress-modal" id="progress-modal" aria-labelledby="progress-modal-title">
     <div class="help-modal-card ig-onboard-card progress-card">
       <header class="help-modal-head">
@@ -365,6 +380,7 @@
               <h3 class="ranking-title" id="progress-title">Tu progreso</h3>
               <p class="ranking-status">Guardado en este PC</p>
             </header>
+            <button type="button" class="ranking-tab hof-open" id="hof-open" aria-haspopup="dialog" aria-controls="hof-modal">Hall of Fame</button>
             <p class="progress-copy">Pásalo a otro PC con un archivo: estadísticas e historial de cada daily.</p>
             <p class="progress-copy progress-export-warning">No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono.</p>
             <div class="ranking-tabs progress-actions">

@@ -10,6 +10,9 @@ import { createStatsDiskMirror } from '../shell/desktop.js';
 import { previewTeamForSeed } from './team-preview.js';
 import { createHistoryRecorder } from './history-recorder.js';
 import { historyKeyFor } from './history.js';
+import { loadHistory } from './history-store.js';
+import { hallOfFame } from './hall-of-fame.js';
+import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from './share-card.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { loadInstagram, loadInstagramDeclined } from '../shared/player-profile.js';
@@ -55,6 +58,12 @@ const ui = {
   archiveFight: $('archive-fight'),
   archiveStatus: $('archive-status'),
   archiveTeam: $('archive-team'),
+  shareCard: $('share-card'),
+  cardModal: $('card-modal'),
+  cardPreview: $('card-modal-preview'),
+  cardStatus: $('card-modal-status'),
+  cardSave: $('card-modal-save'),
+  cardClose: $('card-modal-close'),
 };
 
 const params = new URLSearchParams(location.search);
@@ -165,7 +174,57 @@ function renderTitle() {
       ? `¡Hoy has derrotado a ${boss}!`
       : `${boss} ha ganado hoy.`;
   }
+  // Tarjeta para compartir: solo si hoy es una victoria con equipo guardado.
+  ui.shareCard.hidden = !(result === 'won' && todayCardEntry());
   updateCountdown();
+}
+
+// --- Tarjeta para compartir (paso 10b): aparece al ganar y se puede volver a abrir.
+
+let cardShownFor = null; // fecha cuya tarjeta ya se abrió sola en esta sesión
+let cardCanvas = null;
+let cardFile = null;
+
+function todayCardEntry() {
+  if (practiceSeed || !manifest) return null;
+  try {
+    const hof = hallOfFame(loadHistory(), manifest, stats);
+    return hof.entries.find((e) => e.date === titleDate && e.team) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function openShareCard() {
+  const entry = todayCardEntry();
+  if (!entry) return;
+  const model = cardModel(entry, {
+    game: { id: manifest.id, name: manifest.name, boss: manifest.client.bossLabel },
+    instagram: loadInstagram(),
+  });
+  if (!model) return;
+  ui.cardPreview.replaceChildren();
+  ui.cardStatus.textContent = 'Dibujando…';
+  ui.cardSave.disabled = true;
+  if (!ui.cardModal.open) ui.cardModal.showModal();
+  try {
+    cardCanvas = await renderShareCard(model, { doc: document, resolveUrl: (path) => new URL(path, import.meta.url).href });
+    cardFile = model.filename;
+    cardCanvas.className = 'card-modal-canvas';
+    cardCanvas.style.width = `${CARD_W}px`;
+    cardCanvas.style.height = `${CARD_H}px`;
+    ui.cardPreview.replaceChildren(cardCanvas);
+    ui.cardStatus.textContent = '';
+    ui.cardSave.disabled = false;
+  } catch (err) {
+    ui.cardStatus.textContent = `No se pudo dibujar la tarjeta: ${err?.message || err}`;
+  }
+}
+
+function maybeAutoOpenCard() {
+  if (cardShownFor === titleDate || resultFor(stats, titleDate) !== 'won' || !todayCardEntry()) return;
+  cardShownFor = titleDate;
+  void openShareCard();
 }
 
 let winSubmitPending = null;
@@ -332,6 +391,7 @@ function endDailyGame(delayMs) {
     stopEmulator();
     renderTitle();
     setState('title');
+    maybeAutoOpenCard();
   }, delayMs);
 }
 
@@ -636,6 +696,18 @@ onClick(ui.fullscreen, () => {
 });
 
 document.addEventListener('fullscreenchange', showFullscreen);
+
+onClick(ui.shareCard, () => void openShareCard());
+onClick(ui.cardClose, () => ui.cardModal.close());
+onClick(ui.cardSave, async () => {
+  if (!cardCanvas || !cardFile) return;
+  try {
+    await downloadCard(cardCanvas, cardFile);
+    ui.cardStatus.textContent = `Guardada: ${cardFile}.`;
+  } catch (err) {
+    ui.cardStatus.textContent = `No se pudo guardar: ${err?.message || err}`;
+  }
+});
 
 window.addEventListener('keydown', (event) => {
   if (app.dataset.state === 'playing' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {

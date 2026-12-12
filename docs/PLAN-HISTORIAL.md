@@ -187,12 +187,14 @@ En vez de repetir código en los tres sitios de llamada:
 
 9. ✅ **Exportar e importar el progreso** (primera fase del brief tras el historial). Detalle en la sección 10.
 
-10. **Hall of Fame y tarjeta para compartir, solo de victorias** (pedido por Javier tras el paso 9):
-   - (a) Pantalla del launcher con una pestaña por juego: victorias del historial, la más reciente primero, equipo de 6 en sprites frontales, marcando la primera victoria de cada jefe. Cada ficha se abre en grande (nombre en español, nivel, objeto y cuatro movimientos). Aviso en pantalla: solo cuentan las victorias desde que existe la función; las anteriores están en los contadores pero no tienen equipo.
-   - (b) Tarjeta 9:16 (1080×1920) en canvas: juego, fecha, equipo en rejilla 2×3 con sprites y nombres, @ y racha de días. Aparece al ganar y desde el Hall of Fame; se guarda como PNG (en escritorio, en Descargas). Nada de derrotas.
-   - (c) Estilo pixel art GBA Gen 3, bordes nítidos, paleta corta, sin degradados ni brillos, escala entera (`image-rendering: pixelated`), reutilizando los PNG aprobados de los Reels (marco GBA, cartel «DÍA X» amarillo con contorno azul). **Bloqueado hasta que Javier pase esos PNG y su carpeta**; no se inventan piezas.
-   - (d) Sprite de hembra, manchas de SPINDA y letra de UNOWN desde la personalidad; shiny desde el campo propio (Steven/Cintia) o personalidad + id (Red/Gold). Si un caso no se puede determinar, sprite por defecto y anotado.
-   - (e) Capturas a Javier antes de cerrar el diseño.
+10. 🟡 **Hall of Fame y tarjeta para compartir, solo de victorias** (pedido por Javier tras el paso 9). Hecho; el diseño queda abierto hasta que Javier vea las capturas y lo ajustemos:
+   - (a) ✅ Pantalla «Hall of Fame» (botón en el panel «Tu progreso»): una pestaña por daily del catálogo, victorias del historial de la más reciente a la más antigua, equipo de 6 en sprites frontales y la primera victoria contra el jefe marcada (`1.ª VICTORIA CONTRA …`). Cada ficha se abre con el equipo completo: nombre en español del juego, nivel, objeto y cuatro movimientos. Aviso arriba: solo cuentan las victorias desde el primer día del historial y, si los contadores tienen más, cuántas no tienen equipo registrado. Lógica en `runner/hall-of-fame.js`; pantalla en `shell/hall-of-fame-ui.js`.
+   - (b) ✅ Tarjeta 9:16 de 1080×1920 en canvas (`runner/share-card.js`): cartel «DÍA N», juego, «VICTORIA CONTRA …», fecha, equipo en rejilla 2×3 con sprite, nombre y nivel, @ del jugador y racha de días. Se abre sola al volver a la pantalla del juego tras ganar (una vez por día y sesión), con un botón «Tarjeta para compartir» para volver a abrirla, y desde cada ficha del Hall of Fame. «Guardar PNG» descarga `hortelanos-daily-<juego>-<fecha>.png` (en escritorio, a Descargas, como la exportación). Una derrota no tiene tarjeta.
+   - (c) ✅ Estilo: se dibuja a 270×480 y se amplía ×4 sin suavizado; paleta corta de colores de 5 bits (`PAL`), sin degradados ni brillos. Marco de ventana GBA, cartel amarillo con contorno azul y una fuente de píxeles propia de 5×7 (mayúsculas con acentos, números y signos, `runner/pixel-font.js`), todo dibujado en código (decisión de Javier: no se piden PNG de los Reels). Pixelify Sans se descartó para la tarjeta: al quitarle el antialias a esos tamaños la S salía como B y el 2 como 8. La pantalla del Hall of Fame usa los mismos colores con CSS (`image-rendering: pixelated`, sombras duras).
+   - (d) ✅ Variantes del sprite (detalle en [front-sprites.md](front-sprites.md)): shiny, hembra (solo Steven/Cintia), letra de Unown y manchas de Spinda. Si falta un dato, sprite por defecto y anotado.
+   - (e) Capturas enseñadas a Javier; pendiente de su visto bueno.
+   - **Decisiones de diseño mías, para confirmar:** «DÍA N» es el número de combate del jugador en ese daily (total de combates de las stats, menos los días del historial posteriores a esa victoria); si no se puede saber, el cartel dice «VICTORIA». La racha es la de días jugados que acaba en esa fecha (la de las stats en el último día jugado). El @ va en mayúsculas, como el resto de la tarjeta.
+   - **No comprobado:** que la tarjeta se abra sola al terminar un combate ganado de verdad (se comprobó con una victoria de hoy ya guardada, abriéndola desde el botón); guardar el PNG en la app de escritorio; las variantes de hembra, Unown y Spinda contra una captura del juego.
 11. **Pokédex del daily por juego y rachas visibles** (solo anotado).
 12. **Logros**: ganar al primer intento y completar todos los dailies, calculado desde el catálogo; sin «ganar sin perder ningún Pokémon» (solo anotado).
 
@@ -221,6 +223,7 @@ En vez de repetir código en los tres sitios de llamada:
 21. **Paso 9: exportar e importar** (ver sección 10).
 22. **El @ del archivo solo se muestra, no se activa.** El resumen dice que no se ha activado, por qué y que sus victorias no se pierden. El botón de exportar avisa de no exportar con un combate en marcha.
 23. **Pasos 10 (Hall of Fame y tarjeta), 11 (Pokédex y rachas) y 12 (logros)**, en ese orden (sección 6).
+24. **Marco y cartel de la tarjeta dibujados en código**, sin pedir PNG aprobados; capturas a Javier y se ajusta juntos.
 
 ### Lo que espera al servidor (isDev / unaisdev)
 
@@ -235,6 +238,7 @@ Nada de esto se toca desde estas ramas:
 
 - Selector de archivos nativo de la app de escritorio, al importar (desde fuera no se puede manejar).
 - Exportar e importar con la app real (no la de depuración): exportar, importar el archivo en otro PC o perfil, revisar el resumen (aviso del @ incluido), confirmar y deshacer.
+- Ganar un daily en la app real: que la tarjeta salga sola al volver a la pantalla del juego, y que «Guardar PNG» la deje en Descargas.
 
 ## 8. Revisión externa del guardado y la fusión (12/12/2026)
 

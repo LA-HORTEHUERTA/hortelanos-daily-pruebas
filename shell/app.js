@@ -30,6 +30,7 @@ import { createAvatar, setGameNames } from '../shared/player-modal.js';
 import { mountProfilePreview, pickPhoto } from '../shared/avatar-picker.js';
 import { autoFitText } from '../shared/fit-text.js';
 import { initProgressPanel, progressModalOpen } from './progress-ui.js';
+import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
 
 window.__hortelanoShellReady = true;
 
@@ -1237,7 +1238,7 @@ function onKey(event) {
   if (shell.dataset.screen !== 'menu') return;
   if (!games.length) return;
   // El diálogo de importar/deshacer gestiona sus teclas (Esc lo cierra el propio <dialog>).
-  if (progressModalOpen()) return;
+  if (progressModalOpen() || hallOfFameOpen()) return;
   // Don't steal U / arrows / Enter while editing Instagram (or any field).
   if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -1389,6 +1390,8 @@ if (skipBoot) {
   setBootHint('Cargando cartuchos…');
   bootLog.textContent = 'Loading catalog.json ..\n';
 }
+
+initHallOfFame({ catalog: () => (catalogReady ? games : []) });
 
 initProgressPanel({
   catalog: () => (catalogReady ? games : []),
