@@ -15,12 +15,12 @@
     "dailysteven.png": {
       "pic": "TRAINER_PIC_STEVEN (overlay/data/dailymax_rivals.party: TRAINER_HOL_STEVEN). Solo el jefe principal, no MAY ni WALLY.",
       "source": "rh-hideout/pokeemerald-expansion 8fb02c6 (scripts/get-expansion.sh de dailysteven): graphics/trainers/front_pics/steven.png",
-      "rom": "Daily Steven 0.1.11: la paleta está byte a byte en la ROM; los píxeles no se han comprobado (la expansión los comprime con «smol»)"
+      "rom": "Daily Steven 0.1.11: la paleta está byte a byte en la ROM, y la imagen coincide al 100 % (1075 de 1075 píxeles opacos, color de 5 bits) con una captura del emulador en la presentación del combate (combate doble con AURA; STEVEN en (168, 8))"
     },
     "dailycintia.png": {
       "pic": "TRAINER_PIC_HOL_CYNTHIA (overlay/data/dailymax_rivals.party: TRAINER_HOL_CYNTHIA)",
       "source": "elhortelanoo/dailycintia patches/hall-of-legends.patch (main): graphics/trainers/front_pics/hol_cynthia.png, aplicado sobre pokeemerald-expansion 8fb02c6",
-      "rom": "Daily Cintia 0.1.3: la paleta está byte a byte en la ROM; los píxeles no se han comprobado (compresión «smol»). El evento especial (dailymax_special) no se usa: la tarjeta muestra siempre a CINTIA."
+      "rom": "Daily Cintia 0.1.3: la paleta está byte a byte en la ROM, y la imagen coincide al 100 % (1405 de 1405 píxeles opacos, color de 5 bits) con una captura del emulador en la presentación del combate (en (144, 8)). El evento especial (dailymax_special) no se usa: la tarjeta muestra siempre a CINTIA."
     }
   }
 }
