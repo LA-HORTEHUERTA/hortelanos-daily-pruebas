@@ -243,6 +243,11 @@
         <h2 class="hof-title" id="hof-title">HALL OF FAME</h2>
         <button type="button" class="hof-button hof-close" id="hof-close" aria-label="Cerrar">✕</button>
       </header>
+      <div class="hof-views" id="hof-views" role="tablist" aria-label="Vista">
+        <button type="button" class="hof-view" data-view="hof" role="tab">Hall of Fame</button>
+        <button type="button" class="hof-view" data-view="dex" role="tab">Pokédex</button>
+        <button type="button" class="hof-view" data-view="ach" role="tab">Logros</button>
+      </div>
       <div class="hof-tabs" id="hof-tabs" role="tablist" aria-label="Daily"></div>
       <p class="hof-note" id="hof-note"></p>
       <div class="hof-body">
@@ -380,7 +385,7 @@
               <h3 class="ranking-title" id="progress-title">Tu progreso</h3>
               <p class="ranking-status">Guardado en este PC</p>
             </header>
-            <button type="button" class="ranking-tab hof-open" id="hof-open" aria-haspopup="dialog" aria-controls="hof-modal">Hall of Fame</button>
+            <button type="button" class="ranking-tab hof-open" id="hof-open" aria-haspopup="dialog" aria-controls="hof-modal">Hall of Fame · Pokédex · Logros</button>
             <p class="progress-copy">Pásalo a otro PC con un archivo: estadísticas e historial de cada daily.</p>
             <p class="progress-copy progress-export-warning">No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono.</p>
             <div class="ranking-tabs progress-actions">

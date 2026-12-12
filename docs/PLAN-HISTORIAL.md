@@ -206,8 +206,15 @@ En vez de repetir código en los tres sitios de llamada:
      - **Tests:** 17 nuevos en `test-hall-of-fame.mjs`: imagen y origen del jefe en los cuatro juegos, sala o «pendiente» registrado, nada para un daily nuevo, oscurecido en 5 bits, y giro y desgaste del sello. Rompí a propósito el desgaste y el reparto de salas, y los tests lo detectaron.
      - **Comprobado con capturas del emulador:** STEVEN y CINTIA coinciden al 100 % (color de 5 bits) en la presentación del combate; RED y ORO ya coincidían byte a byte con la ROM. La sala de Rojo Fuego no se puede ver jugando; en su lugar, el mismo código dibujó el mapa de inicio de Daily Red y su estructura coincide en un 99 % con dos capturas (el resto son el jugador y la nieve; los colores exactos no se pueden comparar porque el clima de nieve oscurece la paleta).
      - **No comprobado:** las salas de Oro y Esmeralda frente a los juegos originales (no hay ROM original en el proyecto). Hoy Daily Steven era combate doble con AURA: la tarjeta muestra solo a STEVEN, como pediste.
-11. **Pokédex del daily por juego y rachas visibles** (solo anotado).
-12. **Logros**: ganar al primer intento y completar todos los dailies, calculado desde el catálogo; sin «ganar sin perder ningún Pokémon» (solo anotado).
+11. ✅ **Pokédex del daily por juego y rachas visibles.** Vista «Pokédex» en la ventana del Hall of Fame (el botón del menú se llama ahora «Hall of Fame · Pokédex · Logros»), con una pestaña por daily. Lógica en `runner/daily-dex.js`, solo desde el historial:
+   - **Pokédex:** las especies que te han tocado en el equipo (días con equipo guardado, ganes o pierdas), por número, con cuántos días te tocó (×N) y cuántas veces ganaste con ella (★N). Las que aún no tienen victoria salen apagadas. Sprite normal de la especie, sin shiny ni variantes.
+   - **Rachas:** racha de días y victorias seguidas, actual y mejor, con las mismas reglas que las stats (`daily.js`). La actual solo sigue viva si el último día jugado es hoy o ayer. Pueden no coincidir con los contadores, que cuentan también lo de antes del historial.
+   - Aviso en pantalla: cuentan desde el primer día del historial; lo jugado antes no sale.
+12. ✅ **Logros.** Vista «Logros», calculados desde el historial (`runner/achievements.js`), con aviso de que cuentan desde que existe la función:
+   - **Completar todos los dailies:** haber ganado al menos una vez a cada daily del catálogo. El total sale de la lista del catálogo (hoy 4/4; con seis dailies, 6). Marca el día en que ganaste al último que faltaba.
+   - **Ganar al primer intento:** por jefe, una victoria en un día guardado con `dayNumber` 1 (tu primer combate en ese daily). Los días anteriores al paso 10 no guardan `dayNumber`: para quien ya había jugado antes, este logro no se puede conseguir con esos jefes, y no se inventa.
+   - Sin «ganar sin perder ningún Pokémon».
+   - Tests: `scripts/test-dex-achievements.mjs`, 10 tests en los cuatro juegos. Rompí a propósito la regla de la racha viva y la de `dayNumber` 1, y los tests lo detectaron.
 
 ## 7. Decisiones de Javier (12/12/2026)
 

@@ -9,6 +9,9 @@ import { hallOfFame } from '../runner/hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
 import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
+import { dexFor, streaksFor } from '../runner/daily-dex.js';
+import { achievementsFor } from '../runner/achievements.js';
+import { today } from '../runner/daily.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
 import { createProgressStore, gamesFromCatalog } from './progress-store.js';
 
@@ -21,13 +24,15 @@ const ui = {
   modal: $('hof-modal'),
   close: $('hof-close'),
   tabs: $('hof-tabs'),
+  views: $('hof-views'),
+  title: $('hof-title'),
   note: $('hof-note'),
   list: $('hof-list'),
   detail: $('hof-detail'),
 };
 
 let getCatalog = () => [];
-let state = { games: [], data: {}, tab: null, entry: null };
+let state = { games: [], data: {}, tab: null, entry: null, view: 'hof' };
 
 const dateFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const shortFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -237,16 +242,121 @@ async function renderBackground(game) {
   if (!body) return;
   const room = game ? hofRoomFor(game.id) : null;
   const url = room ? await roomUrl(room) : null;
-  if (state.tab !== game?.id) return; // cambió de pestaña mientras cargaba
+  if ((state.view === 'ach' ? null : state.tab) !== (game?.id ?? null)) return; // cambió mientras cargaba
   body.classList.toggle('hof-body-room', Boolean(url));
   body.style.backgroundImage = url ? `url("${url}")` : '';
   body.style.backgroundSize = room ? `${room.width * ROOM_SCALE * 2}px ${room.height * ROOM_SCALE * 2}px` : '';
 }
 
+const VIEW_TITLES = { hof: 'HALL OF FAME', dex: 'POKÉDEX', ach: 'LOGROS' };
+
+function renderViews() {
+  for (const b of ui.views.querySelectorAll('.hof-view')) {
+    b.setAttribute('aria-selected', String(b.dataset.view === state.view));
+  }
+  ui.title.textContent = VIEW_TITLES[state.view];
+  ui.tabs.hidden = state.view === 'ach';
+}
+
+const sinceText = (since) => (since ? `desde el ${prettyDate(since, shortFmt).toLowerCase()}` : 'desde que el launcher guarda el historial');
+
+function statBox(value, label) {
+  const box = el('div', 'hof-stat');
+  box.append(el('span', 'hof-stat-value', String(value)), el('span', 'hof-stat-label', label));
+  return box;
+}
+
+function renderDex(game) {
+  const data = state.data[game.id];
+  const dex = dexFor(data.history, game.manifest);
+  const streaks = streaksFor(data.history, today());
+  ui.note.textContent = `Tu Pokédex y tus rachas cuentan ${sinceText(dex.since ?? streaks.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí.`;
+  ui.detail.hidden = true;
+  ui.list.hidden = false;
+  ui.list.replaceChildren();
+  const stats = el('div', 'hof-stats');
+  stats.append(
+    statBox(streaks.day, 'RACHA DE DÍAS'),
+    statBox(streaks.bestDay, 'MEJOR RACHA DE DÍAS'),
+    statBox(streaks.win, 'VICTORIAS SEGUIDAS'),
+    statBox(streaks.bestWin, 'MEJOR RACHA DE VICTORIAS'),
+  );
+  ui.list.append(stats);
+  if (!dex.entries.length) {
+    ui.list.append(el('p', 'hof-empty', `Aún no hay equipos guardados de ${game.name}.`));
+    return;
+  }
+  ui.list.append(el('p', 'hof-dex-summary', `${dex.seen} ${dex.seen === 1 ? 'ESPECIE' : 'ESPECIES'} EN TUS EQUIPOS · ${dex.wonWith} CON VICTORIA · ${dex.daysWithTeam} ${dex.daysWithTeam === 1 ? 'DÍA' : 'DÍAS'} CON EQUIPO`));
+  const grid = el('div', 'hof-dex');
+  for (const e of dex.entries) {
+    const card = el('div', `hof-dex-card${e.wins ? '' : ' hof-dex-card-nowin'}`);
+    card.title = e.wins ? `Ganaste con ${e.name} ${e.wins} ${e.wins === 1 ? 'vez' : 'veces'}` : `Aún no has ganado con ${e.name}`;
+    if (e.sprite) {
+      const img = el('img', 'hof-dex-sprite');
+      img.src = spriteUrl(e.sprite);
+      img.alt = '';
+      img.width = 64;
+      img.height = 64;
+      card.append(img);
+    }
+    card.append(el('span', 'hof-dex-num', `Nº ${String(e.id).padStart(3, '0')}`));
+    card.append(el('span', 'hof-dex-name', e.name || `#${e.id}`));
+    const counts = el('span', 'hof-dex-counts');
+    counts.append(el('span', '', `×${e.days}`), el('span', e.wins ? 'hof-dex-wins' : 'hof-dex-nowins', `★${e.wins}`));
+    card.append(counts);
+    grid.append(card);
+  }
+  ui.list.append(grid);
+}
+
+function renderAchievements() {
+  const histories = Object.fromEntries(state.games.map((g) => [g.id, state.data[g.id]?.history]));
+  const ach = achievementsFor(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
+  const sinces = state.games.map((g) => state.data[g.id]?.history).filter(Boolean)
+    .flatMap((h) => Object.keys(h.days ?? {})).sort();
+  ui.note.textContent = `Los logros se calculan con tu historial: cuentan ${sinceText(sinces[0] ?? null)}, cuando el launcher empezó a guardarlo.`;
+  ui.detail.hidden = true;
+  ui.list.hidden = false;
+  ui.list.replaceChildren();
+  const card = (title, desc, done, extra) => {
+    const c = el('section', `hof-ach${done ? ' hof-ach-done' : ''}`);
+    const head = el('div', 'hof-ach-head');
+    head.append(el('span', 'hof-ach-mark', done ? '★' : '☆'), el('span', 'hof-ach-title', title));
+    c.append(head, el('p', 'hof-ach-desc', desc));
+    if (extra) c.append(extra);
+    return c;
+  };
+  const chips = (items) => {
+    const row = el('div', 'hof-ach-chips');
+    for (const it of items) {
+      const chip = el('span', `hof-ach-chip${it.done ? ' hof-ach-chip-done' : ''}`, it.done ? `✓ ${it.label} · ${prettyDate(it.date, shortFmt)}` : `· ${it.label}`);
+      row.append(chip);
+    }
+    return row;
+  };
+  const c = ach.complete;
+  ui.list.append(card(
+    `COMPLETAR TODOS LOS DAILIES (${c.beaten}/${c.total})`,
+    c.done ? `Has ganado a todos los dailies del catálogo. Lo completaste el ${prettyDate(c.date, shortFmt).toLowerCase()}.` : 'Gana al menos una vez a cada daily del catálogo.',
+    c.done,
+    chips(c.games.map((g) => ({ label: g.name.toUpperCase(), done: g.done, date: g.date }))),
+  ));
+  const firsts = ach.firstTry;
+  ui.list.append(card(
+    `GANAR AL PRIMER INTENTO (${firsts.filter((f) => f.done).length}/${firsts.length})`,
+    'Gana a un jefe en tu primer combate contra él. Solo cuenta si ese primer combate quedó guardado en el historial.',
+    firsts.length > 0 && firsts.every((f) => f.done),
+    chips(firsts.map((f) => ({ label: (f.boss || f.name).toUpperCase(), done: f.done, date: f.date }))),
+  ));
+}
+
 function render() {
+  renderViews();
   renderTabs();
   const game = state.games.find((g) => g.id === state.tab);
-  renderBackground(game);
+  renderBackground(state.view === 'ach' ? null : game);
+  if (state.view === 'ach') { renderAchievements(); return; }
+  if (state.view === 'dex' && game) { renderDex(game); return; }
   if (!game) { ui.list.replaceChildren(el('p', 'hof-empty', 'No hay dailies en el catálogo.')); return; }
   const data = state.data[game.id];
   const hof = hallOfFame(data.history, game.manifest, data.stats);
@@ -282,6 +392,9 @@ export function hallOfFameOpen() {
 }
 
 export function initHallOfFame({ catalog }) {
+  for (const b of ui.views?.querySelectorAll('.hof-view') ?? []) {
+    b.addEventListener('click', () => { state.view = b.dataset.view; state.entry = null; render(); });
+  }
   if (!ui.open || !ui.modal) return;
   getCatalog = catalog;
   ui.open.addEventListener('click', () => void open());
