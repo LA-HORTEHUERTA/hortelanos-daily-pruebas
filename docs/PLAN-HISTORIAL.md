@@ -185,7 +185,9 @@ En vez de repetir código en los tres sitios de llamada:
    - Tests: migración (lógica y guardado, con disco y localStorage en v1), `rom` del pendiente al día, lectura tardía y fusión, y `teamView` en los cuatro juegos. Rompiendo la migración, el paso de `rom` o el uso de `rom` al mostrar, fallan los tests que deben.
    - Launcher real (Chrome aislado, Cintia 0.1.3): un historial v1 sembrado a mano quedó migrado con `legacy` al empezar el combate; el pendiente nuevo guardó solo ids y el SHA-256 de la ROM, y `teamView` dio los seis nombres en español y sus sprites (los seis cargan).
 
-Después, las fases del brief: exportar/importar → Pokédex, Hall of Fame y rachas → tarjeta y logros.
+9. ✅ **Exportar e importar el progreso** (primera fase del brief tras el historial). Detalle en la sección 10.
+
+Después, las fases del brief: Pokédex, Hall of Fame y rachas → tarjeta y logros.
 
 Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fame y rachas.
 
@@ -209,9 +211,9 @@ Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fa
 16. **DEOXYS se queda en Forma Ataque en Red y Gold.**
 17. **Paso 6b**: guardar por Pokémon la personalidad y el id de entrenador original, en los cuatro juegos, ya, para que los días que se guarden desde ahora los lleven. Derivar sexo, SPINDA, UNOWN y shiny, más adelante.
 18. **Paso 7**: nombres en español de España de especies, objetos y movimientos, calculados desde los ids. Steven y Cintia, desde sus ROM; Red y Gold, desde una fuente abierta guardada como tabla estática en el repo, comprobada contra las de Steven y Cintia en lo que tengan en común.
+19. **Paso 8**: guardar solo ids, nivel, personalidad, id de entrenador y el hash de la ROM, calcular nombre e imagen al mostrar, y migrar lo guardado sin perder datos. Hecho como esquema v2; los nombres de v1 se conservan en `legacy`.
 20. **`shiny` del bloque de archivo de Steven/Cintia también se guarda.** Nombres en mayúsculas y abreviados, como en el juego: válidos; sin nombre en español, el inglés o el número, nunca un hueco.
 21. **Paso 9: exportar e importar** (ver sección 10).
-19. **Paso 8**: guardar solo ids, nivel, personalidad, id de entrenador y el hash de la ROM, calcular nombre e imagen al mostrar, y migrar lo guardado sin perder datos. Hecho como esquema v2; los nombres de v1 se conservan en `legacy`.
 
 ## 8. Revisión externa del guardado y la fusión (12/12/2026)
 
@@ -238,3 +240,61 @@ Pendiente:
 
 - La comparación semilla ↔ ROM de la sección 4 se hizo con Red 0.2.1 (el del repo); el instalado es 0.2.2. Repetirla con 0.2.2 al empezar `launcher-local/archivo-red`.
 - `npm run verify` falla en Windows antes y después de estos cambios: npm lanza `scripts/verify-protocol.sh` con cmd, el script usa `python3` y está con finales de línea CRLF. En WSL, desde `scripts/` y quitando los `\r`, pasa en los cuatro juegos.
+
+## 10. Paso 9: exportar e importar
+
+### Archivo
+
+```json
+{
+  "format": "hortelanos-daily-progress",
+  "v": 1,
+  "exportedAt": "2026-12-12T20:15:00.000Z",
+  "launcher": "2.5.9",
+  "instagram": "handle o null",
+  "games": {
+    "dailyred": { "stats": { "wins": 3, "losses": 1, "winStreak": 1, "dayStreak": 3, "lastPlayed": "2026-12-12", "lastResult": "won", "pending": null },
+                  "history": { "v": 2, "game": "dailyred", "days": { "...": {} }, "pending": null } }
+  }
+}
+```
+
+- Un juego por cada daily del catálogo con algo guardado; un daily nuevo entra solo, con su manifest (`client.statsKey` y `historyKeyFor`).
+- Solo datos locales: stats, historial y el @. **No** lleva el identificador de dispositivo ni nada del ranking (cachés, fotos, listas).
+- Se escribe compacto: unos 800 B por día, ~300 KB por juego y año. Al importar se rechaza sin leer lo que pase de 20 MB.
+
+### Identificador de dispositivo: no se exporta
+
+`shared/player-profile.js` crea un UUID aleatorio (`hortelano:player:device-id`) en localStorage y `shared/ranking-client.js` lo manda con cada `/identity`, `/win` y `/avatar`. El Worker (`services/ranking-api/src/index.js`, solo leído) asocia el @ a ese id (`device_identities`): con el id se puede cambiar el @ (y quemar el anterior), subir la foto y enviar victorias a nombre de ese @. Es, en la práctica, la contraseña del jugador en el ranking, así que **no se exporta**. Consecuencia: en un PC nuevo el ranking ve otro dispositivo; si se pone el mismo @, el servidor responde `instagram_taken` y el jugador tiene que pedir ayuda (es lo que ya pasa hoy al cambiar de PC). Por eso al importar **el @ tampoco se pone** solo: se muestra en el resumen.
+
+### Reglas de la importación
+
+- Se normaliza todo antes de fusionar (`normalizeHistory`, `normalizeStats`). Se rechaza entero un archivo que no es un progreso o es de una versión más nueva; un juego se rechaza si su historial es de otro juego o de una versión más nueva, o si el historial de este PC no se puede tocar (launcher anterior con datos más nuevos). Los juegos que este launcher no conoce se avisan y se ignoran. Los días mal formados se cuentan en un aviso.
+- stats: `pickRicherStats`; no se recalculan los contadores.
+- Historial: unión de fechas; si una fecha está en las dos copias gana el intento que empezó antes (`firstAttempt`, el mismo de la fusión disco ↔ localStorage). Un combate a medias cuenta como intento con su hora de inicio:
+  - Un pendiente de un día anterior a hoy (de este PC o del archivo) pasa a ser una derrota por abandono con su hora y su equipo, lo mismo que guardará el launcher al cerrar esa partida. Así compite por su fecha y no lo borra un día posterior de la otra copia.
+  - El pendiente de hoy de este PC se queda como pendiente (puede haber un combate en marcha en otra ventana), salvo que el archivo tenga hoy un intento que empezó antes.
+  - Un pendiente del archivo anterior a un día del propio archivo se descarta al normalizar, igual que hace el runner (no puede existir: el launcher lo cierra al abrir el día siguiente).
+- Los días del archivo con fecha posterior a hoy en este PC se ignoran con aviso (reloj distinto).
+- Se lee cada juego de localStorage **y** del disco, y se unen como al arrancar el runner; si el disco no se puede leer, no se importa (escribir sin leerlo podría pisar días que solo están allí).
+
+### Resumen, confirmación y deshacer
+
+- Antes de aplicar, un diálogo enseña por juego: días nuevos, días en las dos copias (con quién gana, por qué y las horas), combates a medias que cuentan como abandono, qué estadísticas se quedan, y los avisos (juego desconocido, @ distinto, días ilegibles o futuros, «hoy ya se jugó en el otro PC», y que Pokédex y Hall of Fame cuentan desde el primer día del historial).
+- Al confirmar se vuelve a leer y a planificar; si algo cambió mientras el diálogo estaba abierto, se enseña el resumen nuevo y se pide confirmar otra vez.
+- Antes de escribir se guarda una copia de seguridad (`hortelano:progress:backup`, en localStorage y en disco) con lo que había y lo que se escribió. Si no se puede guardar, no se importa nada.
+- «Deshacer la importación» vuelve exactamente a lo de antes (localStorage y disco), solo si nada ha cambiado desde la importación: si se ha jugado después, deshacer borraría esas partidas y no se permite. Se guarda una sola copia (la de la última importación).
+- Botón en el menú, panel «Tu progreso» bajo el ranking, con el mismo estilo que sus pestañas. Exportar descarga `hortelanos-daily-progreso-AAAA-MM-DD.json`; importar abre el selector de archivos.
+
+### Pendientes del plan que afectan a la importación
+
+- **Dos ventanas abiertas a la vez**: el runner relee localStorage en cada cambio (`loadHistory`, `loadStats`), así que una partida que termina en otra ventana después de importar se guarda sobre lo importado (test). Si termina justo entre la lectura y la escritura de la importación, la importación puede pisarla: por eso se relee y se replanifica al confirmar, y por eso el pendiente de hoy nunca se convierte en abandono. No hay bloqueo entre ventanas (no hay instancia única).
+- **Tamaño**: el archivo exportado es compacto (~1,2 MB por año con los cuatro dailies). El tamaño de los archivos de disco (Rust con `to_string_pretty`) sigue igual: no se toca `stats.rs`.
+- **Volver a una versión anterior del launcher**: un archivo de una versión más nueva se rechaza entero; un historial más nuevo dentro del archivo, o en este PC, deja fuera solo ese juego, con el motivo en el resumen. Nada se sobrescribe con datos que este launcher no entiende.
+- **Detalles del revisor** (sección 8): el archivo se normaliza antes de fusionar ✅; el combate de hoy a medias se compara por hora con el día importado ✅; los contadores pueden divergir del historial y la interfaz lo avisa ✅.
+
+### Pruebas
+
+- `scripts/test-progress-transfer.mjs` (en `npm test`): archivo (exportar, leer, rechazos), fusión en los cuatro juegos (unión, primer intento en los dos sentidos, combates a medias de los dos lados, pendiente de hoy, hora desconocida, equipo completado, días futuros), normalización y rechazos por juego, stats sin recalcular, plan completo e idempotencia, guardado (unión local + disco en los cuatro, importar → copia → deshacer exacto en los cuatro, deshacer bloqueado tras jugar, disco ilegible, copia que no se puede guardar, historial local más nuevo) y un daily nuevo solo con su manifest. Rompiendo a propósito siete protecciones (pendientes, días futuros, pendiente de hoy, comprobación de deshacer, lectura del disco, pickRicherStats), fallan los tests que deben.
+- Launcher en Chrome (perfil aislado, packs copiados): exportar con los combates reales de hoy de Red y Gold; importar un archivo «de otro PC» con días nuevos, un conflicto en cada sentido, Cintia, un juego desconocido y otro @; resumen y confirmación; el runner de Red arranca con lo importado; deshacer deja Red como estaba. Errores: archivo de versión más nueva y archivo que no es JSON.
+- App de escritorio (`npm run desktop:dev`, configuración de depuración con su propio identificador y sus propias carpetas de datos; el perfil se dejó como estaba): exportar con un clic real descarga el archivo en Descargas (WebView2) e incluye las stats que solo estaban en disco; importar escribe historial, stats y copia de seguridad en `app_data/stats/`; deshacer los deja como antes. El selector de archivos nativo no se abrió (el archivo se le pasó al `<input>` directamente).

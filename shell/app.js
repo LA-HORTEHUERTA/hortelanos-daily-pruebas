@@ -29,6 +29,7 @@ import { identityErrorMessage, uploadAvatar } from '../shared/ranking-client.js'
 import { createAvatar, setGameNames } from '../shared/player-modal.js';
 import { mountProfilePreview, pickPhoto } from '../shared/avatar-picker.js';
 import { autoFitText } from '../shared/fit-text.js';
+import { initProgressPanel, progressModalOpen } from './progress-ui.js';
 
 window.__hortelanoShellReady = true;
 
@@ -1235,6 +1236,8 @@ function onKey(event) {
   }
   if (shell.dataset.screen !== 'menu') return;
   if (!games.length) return;
+  // El diálogo de importar/deshacer gestiona sus teclas (Esc lo cierra el propio <dialog>).
+  if (progressModalOpen()) return;
   // Don't steal U / arrows / Enter while editing Instagram (or any field).
   if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -1386,6 +1389,11 @@ if (skipBoot) {
   setBootHint('Cargando cartuchos…');
   bootLog.textContent = 'Loading catalog.json ..\n';
 }
+
+initProgressPanel({
+  catalog: () => (catalogReady ? games : []),
+  launcherVersion: () => desktopInfo?.launcherVersion ?? null,
+});
 
 loadCatalogFromFetch()
   .then(async (catalog) => {

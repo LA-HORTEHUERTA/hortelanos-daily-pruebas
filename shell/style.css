@@ -2044,3 +2044,95 @@ body {
   overflow: hidden;
   text-overflow: clip;
 }
+
+/* Tu progreso: exportar / importar (mismo aspecto que el panel del ranking). */
+.progress-copy {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(200, 255, 224, 0.75);
+}
+
+.progress-actions {
+  margin-bottom: 6px;
+}
+
+.progress-undo {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.progress-undo[hidden] {
+  display: none !important;
+}
+
+.ranking-tab:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.progress-status[data-tone='ok'] {
+  color: #c8ffe0;
+}
+
+.progress-status[data-tone='warn'],
+.progress-status[data-tone='error'] {
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-modal .progress-card {
+  width: min(460px, 100%);
+}
+
+.progress-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+}
+
+.progress-game {
+  padding: 8px 10px;
+  border: 1px solid rgba(92, 255, 138, 0.22);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.progress-game-name {
+  margin: 0 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.progress-game-line,
+.progress-conflicts {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e8fff0;
+}
+
+.progress-game-skip {
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-conflicts {
+  margin-top: 4px;
+  padding-left: 16px;
+  color: rgba(200, 255, 224, 0.8);
+}
+
+.progress-warnings {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-warnings[hidden] {
+  display: none !important;
+}

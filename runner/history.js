@@ -256,7 +256,8 @@ export function completeTeam(history, date, team, teamSource, rom = null) {
 }
 
 // El primer intento manda. Un `at` desconocido (null, días migrados) pierde frente a uno conocido.
-function firstAttempt(a, b) {
+// Con la misma hora se queda `a`.
+export function firstAttempt(a, b) {
   if (a.at === null && b.at !== null) return b;
   if (b.at !== null && b.at < a.at) return b;
   return a;
