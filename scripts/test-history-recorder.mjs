@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+/**
+ * Unit tests for runner/history-recorder.js conectado a runner/daily.js:
+ * flujos completos (combate, salir a medias, abandono y reinicio, migración)
+ * en los cuatro dailies, con emulador y lector simulados.
+ * Run: node scripts/test-history-recorder.mjs
+ */
+
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+
+const store = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, String(v)); },
+  removeItem: (k) => { store.delete(k); },
+  clear: () => { store.clear(); },
+};
+const quiet = console.warn;
+
+const daily = await import('../runner/daily.js');
+const { createHistoryRecorder } = await import('../runner/history-recorder.js');
+const { loadHistory, flushHistory } = await import('../runner/history-store.js');
+const { historyKeyFor } = await import('../runner/history.js');
+
+let passed = 0;
+let failed = 0;
+
+async function test(name, fn) {
+  store.clear();
+  console.warn = () => {};
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.error(`  FAIL ${name}`);
+    console.error(err);
+  } finally {
+    console.warn = quiet;
+  }
+}
+
+const gamesDir = new URL('../games/', import.meta.url);
+const repoManifests = readdirSync(gamesDir, { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .map((d) => JSON.parse(readFileSync(new URL(`${d.name}/game.manifest.json`, gamesDir), 'utf8')));
+// Steven y Cintia con su pack publicado (formato de archivo declarado), como los instalados.
+const manifests = repoManifests.map((m) => (m.protocolId === 'dailymax-conf-v1+status-v1'
+  ? { ...m, contentVersion: '0.1.3', archive: { format: 'steven-expansion-v1', symbols: 'archive/symbols.json' } }
+  : m));
+
+const TEAM = ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => ({
+  id: i + 1, name: n, icon: i + 1, level: 100, item: false, moves: [{ id: 10 + i, name: `M${i}` }],
+}));
+const DATE = '2026-12-12';
+
+function memoryMirror(initial = null) {
+  let disk = initial ? structuredClone(initial) : null;
+  return {
+    mirror: { load: async () => (disk ? structuredClone(disk) : null), save: async (h) => { disk = structuredClone(h); } },
+    get disk() { return disk; },
+  };
+}
+
+// Montaje igual que boot() en runner/app.js, con piezas simuladas.
+function setup(manifest, { readResults = [TEAM], emulator = {}, diskMirror = null } = {}) {
+  const reads = [];
+  const env = { emulator };
+  const recorder = createHistoryRecorder({
+    manifest,
+    getEmulator: () => env.emulator,
+    seedFor: (date) => daily.dailySeed(date),
+    loadSymbols: async () => ({ fake: true }),
+    diskMirror,
+    retries: 3,
+    retryMs: 1,
+    readTeam: async (emu, opts) => {
+      reads.push(opts);
+      const next = readResults.length > 1 ? readResults.shift() : readResults[0];
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  });
+  daily.configureDaily({
+    statsKey: manifest.client.statsKey,
+    seedPrefix: manifest.client.seedPrefix,
+    onBattleStarted: recorder.onBattleStarted,
+    onRecorded: recorder.onRecorded,
+  });
+  return { recorder, reads, env };
+}
+
+async function boot(manifest, opts) {
+  const ctx = setup(manifest, opts);
+  const loaded = daily.loadStats();
+  await ctx.recorder.ready(loaded);
+  ctx.stats = daily.settleAbandonedGame(loaded);
+  return ctx;
+}
+
+for (const manifest of manifests) {
+  const game = manifest.id;
+
+  await test(`[${game}] combate normal: equipo al empezar, día con resultado y equipo`, async () => {
+    const { recorder, stats, reads } = await boot(manifest);
+    daily.markBattleStarted(stats, DATE);
+    assert.equal(loadHistory().pending.date, DATE);
+    await recorder.idle();
+    assert.deepEqual(loadHistory().pending.team, TEAM);
+    daily.recordResult(stats, DATE, true);
+    const day = loadHistory().days[DATE];
+    assert.equal(day.result, 'won');
+    assert.equal(day.end, 'battle');
+    assert.equal(day.content, manifest.contentVersion);
+    assert.deepEqual(day.team, TEAM);
+    assert.equal(day.teamSource, 'rom');
+    assert.equal(loadHistory().pending, null);
+    assert.equal(reads.length, 1);
+    assert.equal(reads[0].seed, daily.dailySeed(DATE));
+    assert.equal(store.has(historyKeyFor(manifest)), true);
+  });
+
+  await test(`[${game}] ticks repetidos de watchGame: una lectura y un día`, async () => {
+    const { recorder, stats, reads } = await boot(manifest);
+    for (let i = 0; i < 5; i++) daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    for (let i = 0; i < 5; i++) daily.recordResult(stats, DATE, i === 0);
+    assert.equal(reads.length, 1);
+    assert.equal(loadHistory().days[DATE].result, 'won');
+    assert.equal(stats.wins, 1);
+  });
+
+  await test(`[${game}] equipo aún no generado: reintenta hasta leerlo`, async () => {
+    const { recorder, stats, reads } = await boot(manifest, { readResults: [null, null, TEAM] });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    assert.equal(reads.length, 3);
+    assert.deepEqual(loadHistory().pending.team, TEAM);
+  });
+
+  await test(`[${game}] lectura al empezar falla: el respaldo al final completa el día`, async () => {
+    const { recorder, stats, reads } = await boot(manifest, { readResults: [new Error('x'), null, null, null, TEAM] });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    assert.equal(loadHistory().pending.team, null);
+    daily.recordResult(stats, DATE, false);
+    await recorder.idle();
+    assert.deepEqual(loadHistory().days[DATE].team, TEAM);
+    assert.equal(reads.length, 5);
+  });
+
+  await test(`[${game}] salir sin resultado: derrota «left» con el equipo de inicio`, async () => {
+    const { recorder, stats } = await boot(manifest);
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, false, 'left');
+    const day = loadHistory().days[DATE];
+    assert.equal(day.result, 'lost');
+    assert.equal(day.end, 'left');
+    assert.deepEqual(day.team, TEAM);
+  });
+
+  await test(`[${game}] partida abandonada: tras reiniciar, derrota «abandoned» con equipo y sin leer`, async () => {
+    const bag = memoryMirror();
+    const first = await boot(manifest, { diskMirror: bag.mirror });
+    daily.markBattleStarted(first.stats, DATE);
+    await first.recorder.idle();
+    await flushHistory();
+    // Se cierra el launcher a media partida; al volver no hay emulador.
+    const second = await boot(manifest, { diskMirror: bag.mirror, emulator: null });
+    const day = loadHistory().days[DATE];
+    assert.equal(day.end, 'abandoned');
+    assert.equal(day.result, 'lost');
+    assert.deepEqual(day.team, TEAM);
+    assert.equal(second.reads.length, 0);
+    assert.equal(second.stats.losses, 1);
+    assert.equal(second.stats.pending, null);
+  });
+
+  await test(`[${game}] primera vez con stats previos: migra el último día y no lo pisa`, async () => {
+    store.set(manifest.client.statsKey, JSON.stringify({
+      wins: 20, losses: 5, winStreak: 2, dayStreak: 3, lastPlayed: '2026-12-10', lastResult: 'won', pending: '2026-12-11',
+    }));
+    await boot(manifest);
+    const h = loadHistory();
+    assert.deepEqual(Object.keys(h.days), ['2026-12-10', '2026-12-11']);
+    assert.equal(h.days['2026-12-10'].end, 'migrated');
+    assert.equal(h.days['2026-12-10'].content, null);
+    assert.equal(h.days['2026-12-11'].end, 'abandoned');
+    assert.equal(h.days['2026-12-11'].team, null);
+  });
+
+  await test(`[${game}] partidas de práctica no llegan al historial`, async () => {
+    // watchGame sale antes en práctica: nunca llama a markBattleStarted ni a recordResult.
+    await boot(manifest);
+    assert.deepEqual(loadHistory().days, {});
+    assert.equal(loadHistory().pending, null);
+  });
+}
+
+await test('pack sin formato de archivo (Steven/Cintia del repo): día sin equipo y sin lecturas', async () => {
+  const manifest = repoManifests.find((m) => m.id === 'dailysteven');
+  const { recorder, stats, reads } = await boot(manifest);
+  daily.markBattleStarted(stats, DATE);
+  await recorder.idle();
+  daily.recordResult(stats, DATE, true);
+  assert.equal(reads.length, 0);
+  assert.equal(loadHistory().days[DATE].team, null);
+});
+
+await test('sin emulador al empezar (se cerró enseguida): no lee y el día queda sin equipo', async () => {
+  const manifest = manifests[0];
+  const { recorder, stats, reads, env } = await boot(manifest);
+  env.emulator = null;
+  daily.markBattleStarted(stats, DATE);
+  await recorder.idle();
+  daily.recordResult(stats, DATE, true);
+  assert.equal(reads.length, 0);
+  assert.equal(loadHistory().days[DATE].team, null);
+});
+
+await test('historial bloqueado (versión más nueva): stats siguen guardándose', async () => {
+  const manifest = manifests[0];
+  store.set(historyKeyFor(manifest), JSON.stringify({ v: 99, game: manifest.id, days: {} }));
+  const { stats } = await boot(manifest);
+  daily.markBattleStarted(stats, DATE);
+  daily.recordResult(stats, DATE, true);
+  assert.equal(daily.loadStats().wins, 1);
+  assert.equal(JSON.parse(store.get(historyKeyFor(manifest))).v, 99);
+});
+
+await test('los cuatro juegos guardan en claves distintas', async () => {
+  for (const manifest of manifests) {
+    const { recorder, stats } = await boot(manifest);
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, manifest.id === 'dailygold');
+  }
+  for (const manifest of manifests) {
+    const saved = JSON.parse(store.get(historyKeyFor(manifest)));
+    assert.equal(saved.game, manifest.id);
+    assert.equal(saved.days[DATE].result, manifest.id === 'dailygold' ? 'won' : 'lost');
+  }
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -16,12 +16,28 @@ let activeKey = null;
 let seedPrefix = 'daily:';
 /** @type {{ load: () => Promise<object|null>, save: (stats: object) => Promise<void> } | null} */
 let diskMirror = null;
+// Avisos opcionales para el historial (runner/history-recorder.js). Un fallo en ellos
+// nunca impide guardar stats.
+let hooks = {};
 
-export function configureDaily({ statsKey, seedPrefix: prefix, diskMirror: mirror = null }) {
+export function configureDaily({
+  statsKey, seedPrefix: prefix, diskMirror: mirror = null, onBattleStarted = null, onRecorded = null,
+}) {
   activeKey = statsKey;
   seedPrefix = prefix;
   memoryCopy = null;
   diskMirror = mirror;
+  hooks = { onBattleStarted, onRecorded };
+}
+
+function notify(name, payload) {
+  const hook = hooks[name];
+  if (typeof hook !== 'function') return;
+  try {
+    hook(payload);
+  } catch (err) {
+    console.warn(`Aviso ${name} falló`, err);
+  }
 }
 
 export function today(now = new Date()) {
@@ -141,14 +157,21 @@ export function currentStreaks(stats, date) {
   return { winStreak: alive ? stats.winStreak : 0, dayStreak: alive ? stats.dayStreak : 0 };
 }
 
+/** Marca el combate como empezado. Devuelve true solo la primera vez para esa fecha. */
 export function markBattleStarted(stats, date) {
-  if (stats.pending === date || resultFor(stats, date)) return;
+  if (stats.pending === date || resultFor(stats, date)) return false;
   stats.pending = date;
   save(stats);
+  notify('onBattleStarted', { date });
+  return true;
 }
 
-export function recordResult(stats, date, won) {
-  if (stats.lastPlayed === date) return;
+/**
+ * Registra el resultado del día. Devuelve true solo cuando lo registra de verdad.
+ * `end`: "battle" (resultado del combate), "left" (salió sin resultado) o "abandoned".
+ */
+export function recordResult(stats, date, won, end = 'battle') {
+  if (stats.lastPlayed === date) return false;
   const consecutive = stats.lastPlayed === addDays(date, -1);
   stats.dayStreak = consecutive ? stats.dayStreak + 1 : 1;
   if (won) {
@@ -162,11 +185,13 @@ export function recordResult(stats, date, won) {
   stats.lastResult = won ? 'won' : 'lost';
   stats.pending = null;
   save(stats);
+  notify('onRecorded', { date, won, end });
+  return true;
 }
 
 export function settleAbandonedGame(stats) {
   if (stats.pending && stats.pending !== stats.lastPlayed) {
-    recordResult(stats, stats.pending, false);
+    recordResult(stats, stats.pending, false, 'abandoned');
   } else if (stats.pending) {
     stats.pending = null;
     save(stats);

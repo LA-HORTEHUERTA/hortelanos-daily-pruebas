@@ -1,7 +1,7 @@
 # Plan: historial por día (fase 1 del brief de funciones locales)
 
 Rama: `launcher-local/historial`. Sin cambios en `services/`, Worker, `games/*`, ROMs ni content packs.
-Estado: decisiones de Javier recogidas (sección 7). Hecho: pasos 1–4 (`runner/history.js`, `runner/history-store.js`, `runner/history-team.js` y sus tests, en `npm test`; lector comprobado con partidas reales en los cuatro juegos). Hecha la comparación semilla ↔ ROM (sección 4).
+Estado: decisiones de Javier recogidas (sección 7). Hecho: pasos 1–5 (`runner/history.js`, `runner/history-store.js`, `runner/history-team.js`, `runner/history-recorder.js` y sus tests, en `npm test`; enganchado en `daily.js`/`app.js`; lector comprobado con partidas reales en los cuatro juegos). Hecha la comparación semilla ↔ ROM (sección 4).
 
 ## 1. Lo que he comprobado en el código (y corrige el brief)
 
@@ -136,9 +136,25 @@ En vez de repetir código en los tres sitios de llamada:
 2. ✅ `scripts/test-daily-history.mjs` al estilo de `test-daily-stats.mjs`, **parametrizado sobre los 4 juegos** (lee `games/*/game.manifest.json`; para Steven/Cintia usa una copia de su manifest con `archive.format`, porque los del repo están en `awaiting-content-pack`). Casos: idempotencia con llamadas repetidas, las tres vías de registro, fusión con conflictos, migración, import cruzado rechazado, entradas corruptas.
 3. ✅ `pending` en la lógica pura (`setPending`, `recordDay`) + persistencia con espejo en disco (`runner/history-store.js`, `hydrateHistoryFromDisk`), reutilizando `createStatsDiskMirror(historyKey)`. Tests con un espejo falso (`scripts/test-history-store.mjs`). Diferencias con `stats`, a propósito: al arrancar se **unen** las dos copias; si leer el disco falla, esa sesión no escribe en disco (para no pisar días que solo estén allí); si una copia es de una versión más nueva o de otro juego, no se escribe nada; las escrituras a disco van en cola para que no lleguen desordenadas.
 4. ✅ Lector del equipo (`runner/history-team.js`) + `scripts/test-history-team.mjs` (memoria simulada, los 4 juegos) + prueba con partidas reales en los 4 (sección 4).
-5. Enganche en `daily.js`/`app.js`. Añadir el test a `npm test` y pasar `npm test` completo.
+5. ✅ Enganche en `daily.js`/`app.js` mediante `runner/history-recorder.js`. Tests: `scripts/test-history-recorder.mjs` (flujos completos en los 4 juegos con emulador simulado) y avisos de `daily.js` en `test-daily-stats.mjs`. Comprobado en el launcher real (Chrome aislado, packs instalados) con Cintia y Red: al empezar el combate se guarda el `pending` con el equipo completo y, al cerrar a media partida y volver, el día queda como derrota `abandoned` con ese equipo. El final con resultado de combate (`battle`) y el de salir sin resultado (`left`) están cubiertos por los tests, pero no se han jugado enteros en el launcher real.
 
-Sin interfaz en esta fase: el historial se ve en la fase 3 (Pokédex, Hall of Fame, rachas).
+### Pasos añadidos por Javier (antes de la tarjeta)
+
+6. **Iconos de Cintia y de DEOXYS en Steven**, replicando de dónde salen los de Steven. Lo que hay hoy (`runner/steven-archive-sprites.js`, [steven-archive-icons.md](steven-archive-icons.md)):
+   - Los iconos de Steven/Cintia no son propios: el id de especie de la expansión se pasa a una clave canónica (`STEVEN_SPECIES`, de `include/constants/species.h` de la expansión fijada 8fb02c6) y se busca en el catálogo de iconos de Gold (`runner/archive/dailygold/icons/`, 386 iconos, generaciones 1–3).
+   - Solo se activa para los SHA-256 de ROM verificados. Cintia 0.1.3 no está en la lista: hay que comprobar que usa la misma expansión fijada y añadir su hash.
+   - **Las especies de cuarta generación de Cintia (p. ej. GLACEON, 471) no tienen icono en el launcher.** Añadir el hash no basta: hacen falta iconos nuevos con la misma procedencia que los actuales (extraídos del proyecto del juego con un script, como `gen-archive-assets.mjs`), y decidir de qué repositorio salen. Consultar con Javier antes de añadir recursos gráficos.
+   - DEOXYS (y Castform, Unown) se excluyen a propósito (`FORM_SPECIFIC`): el catálogo de Gold tiene un solo icono y no garantiza la forma. Hay que comprobar qué forma usa el daily (si es siempre la Normal, se puede activar su icono) o leer la forma de la ROM.
+   - Tests al estilo de la prueba actual (todos los ids resuelven a un icono existente y distinto), extendidos a las especies de Cintia.
+7. **Nombres en español de España en la interfaz**, a partir de los ids guardados (no se cambia lo guardado):
+   - Fuente: las tablas oficiales de Rojo Fuego ES-ES que ya usa Daily Gold (`dailygold-es-reference/locale/es`: `species_names.h`, `move_names.h`, `items.json`; origen Acimut/pokefirered `pret_europe`), cruzadas por constante con las tablas del launcher (`SPECIES_NAMES`, `MOVE_NAMES`, `ITEM_NAMES`). Generar con un script una tabla id → nombre, como las demás tablas generadas.
+   - Red y Gold: se traduce por id. Steven y Cintia: la ROM ya da los nombres en español; se usan tal cual, y la tabla solo sirve de respaldo para las especies de las tres primeras generaciones.
+   - Especies, movimientos u objetos sin traducción conocida (p. ej. de cuarta generación en Red/Gold, si los hubiera): se muestra el nombre guardado, sin inventar.
+   - Tests: todos los ids de los equipos guardados tienen nombre en español; ningún nombre queda en inglés para Red y Gold.
+
+Después, las fases del brief: exportar/importar → Pokédex, Hall of Fame y rachas → tarjeta y logros.
+
+Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fame y rachas.
 
 ## 7. Decisiones de Javier (12/12/2026)
 

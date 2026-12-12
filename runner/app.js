@@ -8,6 +8,8 @@ import {
 } from './daily.js';
 import { createStatsDiskMirror } from '../shell/desktop.js';
 import { previewTeamForSeed } from './team-preview.js';
+import { createHistoryRecorder } from './history-recorder.js';
+import { historyKeyFor } from './history.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { loadInstagram, loadInstagramDeclined } from '../shared/player-profile.js';
@@ -310,7 +312,7 @@ function watchGame() {
     battleSeen = true;
     markBattleStarted(stats, runDate);
   } else if (battleSeen && status.result === RESULT.NONE) {
-    recordResult(stats, runDate, false);
+    recordResult(stats, runDate, false, 'left');
     endDailyGame(0);
     return;
   }
@@ -725,10 +727,25 @@ async function boot() {
   practiceSeed = protocol.parseSeed(params.get('seed'));
 
   const diskMirror = await createStatsDiskMirror(manifest.client.statsKey);
+  // Historial por día: misma clave base que stats (hortelano:<juego>:history) y mismo espejo.
+  const history = createHistoryRecorder({
+    manifest,
+    getEmulator: () => emu,
+    seedFor: (date) => dailySeed(date),
+    loadSymbols: async () => {
+      const url = await findArchiveSymbols();
+      if (!url) return null;
+      const res = await fetch(url);
+      return res.ok ? res.json() : null;
+    },
+    diskMirror: await createStatsDiskMirror(historyKeyFor(manifest)),
+  });
   configureDaily({
     statsKey: manifest.client.statsKey,
     seedPrefix: manifest.client.seedPrefix,
     diskMirror,
+    onBattleStarted: history.onBattleStarted,
+    onRecorded: history.onRecorded,
   });
 
   const savedVolume = Number(session.get(volumeKey()));
@@ -740,7 +757,11 @@ async function boot() {
     volume = 25;
   }
 
-  stats = settleAbandonedGame(await hydrateStatsFromDisk());
+  const loadedStats = await hydrateStatsFromDisk();
+  // Antes de settleAbandonedGame: así una partida abandonada se guarda con el equipo
+  // que se leyó al empezar el combate.
+  await history.ready(loadedStats);
+  stats = settleAbandonedGame(loadedStats);
 
   ui.gameTitle.textContent = manifest.name;
   document.title = `${manifest.name} · Hortelano's Daily`;
