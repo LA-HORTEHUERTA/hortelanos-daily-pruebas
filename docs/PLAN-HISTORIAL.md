@@ -26,7 +26,7 @@ Una clave por juego en localStorage y en `app_data/stats/` (vía `save_player_st
 
 ```jsonc
 {
-  "v": 1,                       // versión del esquema, para migrar sin adivinar
+  "v": 2,                       // versión del esquema; v1 (nombres guardados) se migra al leer
   "game": "dailygold",          // manifest.id; sirve de comprobación al importar
   "days": {
     "2026-12-12": {
@@ -34,15 +34,17 @@ Una clave por juego en localStorage y en `app_data/stats/` (vía `save_player_st
       "end": "battle",          // "battle" (resultado del combate) | "left" (salió sin resultado)
                                 // | "abandoned" (cerró la app a medias) | "migrated" (venía de stats)
       "at": 1765540000000,      // ms epoch de cuando EMPEZÓ el combate (si no se sabe, de cuando se registró)
-      "content": "0.1.17",      // manifest.contentVersion: el equipo depende de la versión de la ROM
+      "content": "0.1.17",      // manifest.contentVersion del pack
+      "rom": "1b9ae55a…",       // SHA-256 de la ROM de la que se leyó el equipo (archive/symbols.json); null si no se sabe
       "team": [                 // null si no se pudo obtener; nunca se rellena con suposiciones
         {
-          "id": 152, "name": "Chikorita", "icon": 152,
-          "level": 100,                              // null si no se pudo leer
-          "item": { "id": 200, "name": "Restos" },   // false = sin objeto; null = no se pudo leer
-          "moves": [{ "id": 89, "name": "Terremoto" }], // 1–4; null si no se pudieron leer
-          "personality": 3949064614,                 // u32 de gPlayerParty; null si no se pudo fiar (paso 6b)
-          "otId": 2866914531                         // u32, id de entrenador original; null igual
+          "id": 184,            // especie (id de la ROM)
+          "level": 100,         // null si no se pudo leer
+          "item": 200,          // id; false = sin objeto; null = no se pudo leer
+          "moves": [33, 89],    // 1–4 ids; null si no se pudieron leer
+          "personality": 3949064614, // u32 de gPlayerParty; null si no se pudo fiar (paso 6b)
+          "otId": 2866914531         // u32, id de entrenador original; null igual
+          // "legacy": { name, icon, item, moves } solo en días migrados de v1 (paso 8)
         }
       ],
       "teamSource": "rom"       // "rom" (leído de la RAM) | "preview" (semilla; admitido, hoy no se usa) | null
@@ -52,6 +54,7 @@ Una clave por juego en localStorage y en `app_data/stats/` (vía `save_player_st
     "date": "2026-12-13",
     "at": 1765626000000,        // cuándo empezó el combate
     "content": "0.1.17",
+    "rom": "1b9ae55a…",
     "team": [ /* … */ ],        // leído de la RAM al empezar el combate
     "teamSource": "rom"
   }
@@ -63,8 +66,8 @@ Por qué así y no el objeto plano del brief:
 - `end` distingue una derrota real de un abandono, que hoy cuentan igual en `stats`; útil para logros y para no mentir en la tarjeta.
 - `content` deja claro con qué ROM se generó el equipo; si un content pack cambia el generador, los días antiguos no se recalculan con la ROM nueva.
 - **Nivel, objeto y movimientos** (decisión de Javier del 12/12/2026, ampliación del esquema aprobado, que solo tenía especie): se guardan si se pudieron leer y quedan en `null` si no. Un movimiento o equipo mal formado no se guarda a medias. Como la v1 aún no se ha publicado, se amplía sin subir de versión.
-- `name` e `icon` se guardan porque en Steven/Cintia salen de la RAM (charmap y `archiveIconId`): sin ellos la Pokédex necesitaría arrancar la ROM.
-- Tamaño: con movimientos, ~6 × 200 B por día ≈ 450 KB por juego y año. Cabe de sobra en localStorage.
+- **Solo ids** (paso 8): el nombre y la imagen se calculan al mostrar (`runner/history-view.js`, con `names-es.js` y `front-sprites.js`). `rom` dice de qué compilación exacta son los ids; si un pack nuevo no tiene aún tabla de nombres, los ids y el hash bastan para añadirla después sin perder nada.
+- Tamaño (v2): ~800 B por día ≈ 285 KB por juego y año. Cabe de sobra en localStorage.
 
 `pending` del historial es aparte del `pending` de `stats` (que solo guarda la fecha): lleva el equipo leído al empezar el combate, para que una derrota por salir a medias o una partida abandonada (que se resuelve en el siguiente arranque, ya sin emulador) también tengan equipo.
 
@@ -170,10 +173,12 @@ En vez de repetir código en los tres sitios de llamada:
    - `runner/names-es.js`: `namesTableFor` + `monNamesEs`. Si un id no está en la tabla, se usa el nombre guardado; si tampoco hay, nada. Tests: `scripts/test-names-es.mjs`.
    - Sin interfaz todavía: el historial se verá en la fase de Pokédex/Hall of Fame. La vista de días pasados sigue con sus nombres de siempre.
 
-8. **Guardar solo ids, nivel, objeto y movimientos** (propuesta de Javier, 12/12/2026), y calcular nombres e iconos al mostrar. **Va antes de la tarjeta, después de los pasos 6 y 7**, porque depende de ellos:
-   - A favor: un solo origen para los nombres (paso 7) y para los iconos (paso 6); lo que se mejore en esas tablas (iconos de Cintia, nombres en español de Red/Gold) se aplica también a los días ya guardados, que hoy se quedarían con `icon: null` o con nombres en inglés para siempre. El archivo baja de ~450–560 KB a ~150 KB por juego y año, lo que también aleja el límite de localStorage.
-   - Por qué no ahora: en Steven y Cintia los nombres solo salen hoy de la ROM (texto con su charmap). El launcher no tiene tablas id → nombre de la expansión (especies de cuarta generación, sus movimientos y objetos). Quitar los nombres antes de tener esas tablas sería perder datos. Los sprites ya no lo impiden: salen del id y del lector (paso 6). Guardar `rom` serviría para detectar un pack compilado con otro commit.
-   - Cómo: cada Pokémon pasa a `{ id, level, item: id|false|null, moves: [id] }`; el día guarda también `rom` (SHA-256 de la ROM, o el que da `archive/symbols.json`) para resolver nombres e iconos de esa compilación exacta. Las tablas id → nombre/icono salen de los pasos 6 y 7 (para Steven/Cintia, generadas desde la expansión fijada 8fb02c6). Los nombres ya guardados se conservan como respaldo solo para ids que las tablas no cubran, y se dejan de escribir. Si la v1 ya se hubiera publicado, esto sería v2 con migración.
+8. ✅ **Guardar solo ids** y calcular nombre e imagen al mostrar (esquema v2):
+   - Cada Pokémon guarda `{ id, level, item, moves, personality, otId }` (objeto y movimientos como ids). El día y el pendiente guardan `rom`, el SHA-256 de la ROM que da `archive/symbols.json`, junto con el equipo leído (si el equipo no se pudo leer, `rom` queda en null).
+   - Migración v1 → v2 al leer (`normalizeHistory`), en localStorage y en disco: los ids salen de los objetos `{ id, name }` y los nombres e icono guardados pasan a `legacy`, tal cual, para no perder nada. `legacy` solo existe en días migrados y se usa de respaldo si la tabla no tiene un id. `rom` de los días migrados queda en null (no se sabía); se resuelven por juego y versión del pack. La copia se reescribe en v2 en la siguiente escritura. Un launcher anterior que encuentre v2 no la sobrescribe (`newer-version`).
+   - Mostrar: `teamView(day, manifest)` en `runner/history-view.js` da por Pokémon nombre de especie, objeto y movimientos en español, sprite, nivel, personalidad e id. Si se conoce `rom` y no hay tabla para esa ROM, no usa la de otra ROM.
+   - Tests: migración (lógica y guardado, con disco y localStorage en v1), `rom` del pendiente al día, lectura tardía y fusión, y `teamView` en los cuatro juegos. Rompiendo la migración, el paso de `rom` o el uso de `rom` al mostrar, fallan los tests que deben.
+   - Launcher real (Chrome aislado, Cintia 0.1.3): un historial v1 sembrado a mano quedó migrado con `legacy` al empezar el combate; el pendiente nuevo guardó solo ids y el SHA-256 de la ROM, y `teamView` dio los seis nombres en español y sus sprites (los seis cargan).
 
 Después, las fases del brief: exportar/importar → Pokédex, Hall of Fame y rachas → tarjeta y logros.
 
@@ -199,7 +204,7 @@ Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fa
 16. **DEOXYS se queda en Forma Ataque en Red y Gold.**
 17. **Paso 6b**: guardar por Pokémon la personalidad y el id de entrenador original, en los cuatro juegos, ya, para que los días que se guarden desde ahora los lleven. Derivar sexo, SPINDA, UNOWN y shiny, más adelante.
 18. **Paso 7**: nombres en español de España de especies, objetos y movimientos, calculados desde los ids. Steven y Cintia, desde sus ROM; Red y Gold, desde una fuente abierta guardada como tabla estática en el repo, comprobada contra las de Steven y Cintia en lo que tengan en común.
-19. **Paso 8**: guardar solo ids, nivel, personalidad, id de entrenador y el hash de la ROM, calcular nombre e imagen al mostrar, y migrar lo guardado sin perder datos.
+19. **Paso 8**: guardar solo ids, nivel, personalidad, id de entrenador y el hash de la ROM, calcular nombre e imagen al mostrar, y migrar lo guardado sin perder datos. Hecho como esquema v2; los nombres de v1 se conservan en `legacy`.
 
 ## 8. Revisión externa del guardado y la fusión (12/12/2026)
 

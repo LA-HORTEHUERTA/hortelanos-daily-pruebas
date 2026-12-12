@@ -89,10 +89,11 @@ const manifests = readdirSync(gamesDir, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => JSON.parse(readFileSync(new URL(`${d.name}/game.manifest.json`, gamesDir), 'utf8')));
 
-const teamA = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'].map((name, i) => ({
-  id: i + 1, name, icon: i + 1, level: 100,
-  item: i % 2 ? false : { id: 100 + i, name: `Objeto ${i}` },
-  moves: [{ id: 10 + i, name: `Movimiento ${i}` }],
+// Esquema v2: solo ids.
+const teamA = [1, 2, 3, 4, 5, 6].map((id, i) => ({
+  id, level: 100,
+  item: i % 2 ? false : 100 + i,
+  moves: [10 + i],
   personality: 0x80000000 + i, otId: i % 2 ? null : 0x0001E240,
 }));
 const day = (overrides = {}) => ({
@@ -176,8 +177,8 @@ for (const manifest of manifests) {
   });
 
   await test(`[${game}] hydrate une disco y localStorage por fecha`, async () => {
-    const diskCopy = { v: 1, game, days: { '2026-12-10': day({ at: 1 }) }, pending: null };
-    store.set(key, JSON.stringify({ v: 1, game, days: { '2026-12-11': day({ at: 2, result: 'lost' }) }, pending: null }));
+    const diskCopy = { v: 2, game, days: { '2026-12-10': day({ at: 1 }) }, pending: null };
+    store.set(key, JSON.stringify({ v: 2, game, days: { '2026-12-11': day({ at: 2, result: 'lost' }) }, pending: null }));
     const bag = memoryMirror(diskCopy);
     setup(bag.mirror);
     const h = await hydrateHistoryFromDisk();
@@ -187,15 +188,45 @@ for (const manifest of manifests) {
   });
 
   await test(`[${game}] hydrate restaura el disco si localStorage está vacío`, async () => {
-    const bag = memoryMirror({ v: 1, game, days: { [date]: day({ team: teamA, teamSource: 'rom' }) }, pending: null });
+    const bag = memoryMirror({ v: 2, game, days: { [date]: day({ team: teamA, teamSource: 'rom' }) }, pending: null });
     setup(bag.mirror);
     const h = await hydrateHistoryFromDisk();
     assert.deepEqual(h.days[date].team, teamA);
     assert.deepEqual(loadHistory().days[date].team, teamA);
   });
 
+  await test(`[${game}] historial v1 en disco y en localStorage: se migra a v2 sin perder nada`, async () => {
+    // v1: nombres e icono junto a los ids (formato guardado antes del paso 8).
+    const v1Team = [
+      { id: 213, name: 'SHUCKLE', icon: 'a91', level: 100, item: { id: 472, name: 'RESTOS' },
+        moves: [{ id: 360, name: 'GIRO BOLA' }, { id: 445, name: 'SEDUCCIÓN' }], personality: 1788796307, otId: 106102784 },
+      { id: 471, name: 'GLACEON', icon: null, level: 100, item: false, moves: null },
+    ];
+    const v1 = { v: 1, game, days: { '2026-12-10': day({ team: v1Team, teamSource: 'rom' }) }, pending: { date, at: 5, content: '0.1.3', team: v1Team, teamSource: 'rom' } };
+    const bag = memoryMirror(v1);
+    setup(bag.mirror);
+    store.set(key, JSON.stringify({ v: 1, game, days: { '2026-12-11': day({ result: 'lost' }) }, pending: null }));
+    const h = await hydrateHistoryFromDisk();
+    await flushHistory();
+    assert.equal(h.v, 2);
+    const [shuckle, glaceon] = h.days['2026-12-10'].team;
+    assert.deepEqual(shuckle, {
+      id: 213, level: 100, item: 472, moves: [360, 445], personality: 1788796307, otId: 106102784,
+      legacy: { name: 'SHUCKLE', icon: 'a91', item: 'RESTOS', moves: ['GIRO BOLA', 'SEDUCCIÓN'] },
+    });
+    assert.deepEqual(glaceon, {
+      id: 471, level: 100, item: false, moves: null, personality: null, otId: null, legacy: { name: 'GLACEON', icon: null, item: null, moves: null },
+    });
+    assert.deepEqual(h.pending.team, h.days['2026-12-10'].team);
+    assert.equal(h.days['2026-12-11'].result, 'lost'); // el día que solo estaba en localStorage
+    // Las dos copias quedan reescritas en v2.
+    assert.equal(JSON.parse(store.get(key)).v, 2);
+    assert.equal(bag.disk.v, 2);
+    assert.deepEqual(bag.disk.days['2026-12-10'].team, h.days['2026-12-10'].team);
+  });
+
   await test(`[${game}] si leer el disco falla, esa sesión no escribe en disco`, async () => {
-    const bag = memoryMirror({ v: 1, game, days: { '2026-12-01': day() }, pending: null }, { failLoad: true });
+    const bag = memoryMirror({ v: 2, game, days: { '2026-12-01': day() }, pending: null }, { failLoad: true });
     setup(bag.mirror);
     await hydrateHistoryFromDisk();
     recordBattleResult(date, day());

@@ -178,12 +178,15 @@ export function recordBattleResult(date, entry) {
   return update((h) => recordDay(h, date, entry));
 }
 
-/** Lectura del equipo que llega tarde: completa el pendiente o el día de esa fecha. */
-export function attachTeam(date, team, teamSource) {
+/**
+ * Lectura del equipo que llega tarde: completa el pendiente o el día de esa fecha.
+ * `rom`: SHA-256 de la ROM de la que se leyó (el de archive/symbols.json).
+ */
+export function attachTeam(date, team, teamSource, rom = null) {
   return update((h) => {
-    const pending = completePendingTeam(h, date, team, teamSource);
+    const pending = completePendingTeam(h, date, team, teamSource, rom);
     if (pending.changed) return pending;
-    return completeTeam(h, date, team, teamSource);
+    return completeTeam(h, date, team, teamSource, rom);
   });
 }
 

@@ -21,26 +21,26 @@ export function teamReaderFor(manifest) {
   return null;
 }
 
-function itemOf(id, name) {
+function itemOf(id) {
   if (!Number.isInteger(id)) return null;
-  if (id === 0) return false;
-  return { id, name: typeof name === 'string' && name && name !== '—' ? name : `#${id}` };
+  return id === 0 ? false : id;
 }
 
 function movesOf(moves) {
   if (!Array.isArray(moves)) return null;
-  return moves.filter((m) => m?.id).map((m) => ({ id: m.id, name: m.name }));
+  return moves.filter((m) => m?.id).map((m) => m.id);
 }
 
-/** Pasa la salida de los lectores del archivo al formato del historial. */
-export function toHistoryTeam(party, reader) {
+/**
+ * Pasa la salida de los lectores del archivo al formato del historial: solo ids (v2). Los
+ * nombres y la imagen se calculan al mostrar (names-es.js, front-sprites.js).
+ */
+export function toHistoryTeam(party) {
   if (!Array.isArray(party) || party.length === 0) return null;
   return normalizeTeam(party.map((mon) => ({
     id: mon.species,
-    name: mon.name,
-    icon: reader === 'steven-archive' ? (mon.archiveIconId ?? null) : mon.species,
     level: mon.level,
-    item: itemOf(mon.heldItemId, mon.heldItem),
+    item: itemOf(mon.heldItemId),
     moves: movesOf(mon.moves),
     personality: mon.personality ?? null,
     otId: mon.otId ?? null,
@@ -76,7 +76,7 @@ export function readTeamFromMemory(mem, { reader, symbols, seed }) {
     const party = readStevenParty(mem, symbols, seed);
     if (party.length !== PARTY_SIZE) return null;
     // El bloque de archivo no lleva personalidad ni id de entrenador: salen de gPlayerParty.
-    return toHistoryTeam(withIdentities(party, readIdentities(mem, symbols)), reader);
+    return toHistoryTeam(withIdentities(party, readIdentities(mem, symbols)));
   }
   if (reader === 'gen3-party') {
     const count = mem.read(symbols.gPlayerPartyCount, 1)[0];
@@ -84,7 +84,7 @@ export function readTeamFromMemory(mem, { reader, symbols, seed }) {
     const bytes = mem.read(symbols.gPlayerParty, PARTY_SIZE * MON_BYTES);
     const party = decodeParty(bytes, count);
     if (party.length !== PARTY_SIZE) return null;
-    return toHistoryTeam(withIdentities(party, partyIdentities(bytes, count)), reader);
+    return toHistoryTeam(withIdentities(party, partyIdentities(bytes, count)));
   }
   return null;
 }

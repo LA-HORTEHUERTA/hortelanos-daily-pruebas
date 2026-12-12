@@ -1,13 +1,13 @@
 # Nombres en español de España (especies, objetos y movimientos)
 
-El historial guarda ids. Para mostrar un equipo, el nombre de cada especie, objeto y movimiento se calcula desde el id con una tabla estática del repo, [names-es-data.js](../runner/names-es-data.js). No se consulta nada en tiempo de ejecución. La función es `monNamesEs(mon, namesTableFor({ reader, game, content, romSha256 }))` de [names-es.js](../runner/names-es.js). El lector es el de `teamReaderFor(manifest)`, así que un daily nuevo de una de estas dos familias entra sin código.
+El historial guarda solo ids (esquema v2). Para mostrar un equipo, el nombre de cada especie, objeto y movimiento se calcula desde el id con una tabla estática del repo, [names-es-data.js](../runner/names-es-data.js). No se consulta nada en tiempo de ejecución. La función es `monNamesEs(mon, namesTableFor({ reader, game, content, romSha256 }))` de [names-es.js](../runner/names-es.js); `teamView(day, manifest)` de [history-view.js](../runner/history-view.js) la usa con el `rom` y el `content` del día, y añade el sprite. El lector es el de `teamReaderFor(manifest)`, así que un daily nuevo de una de estas dos familias entra sin código.
 
 | Tabla | Fuente | Packs | Ids |
 |---|---|---|---|
 | `GEN3_NAMES_ES` | Decompilación abierta [Acimut/pokefirered](https://github.com/Acimut/pokefirered), rama `pret_europe`, commit `6651454608dcc61356b60c20154214d773689730`: tablas oficiales de Rojo Fuego ES-ES (rama `GAME_LANGUAGE == LANGUAGE_SPANISH` de `species_names.h` y `move_names.h`, campo `spanish` de `items.json`) | Daily Red y Daily Gold (cualquier versión con ids de Rojo Fuego) | Ids de Rojo Fuego, cruzados por constante con las tablas del launcher (`archive-data.js`) |
 | `EXPANSION_NAMES_ES` | El texto de la propia ROM de cada pack | Daily Steven 0.1.11 y Daily Cintia 0.1.3, una tabla por ROM (SHA-256) | Ids de la expansión |
 
-Los nombres son el texto del juego, tal cual: en mayúsculas y con las abreviaturas de la ROM (`REV.METÁLICO`, `CAMP. CONCHA`, `HIER. BLANCA`). Si un id no está en la tabla se muestra el nombre guardado, y si tampoco hay, nada. No se inventa.
+Los nombres son el texto del juego, tal cual: en mayúsculas y con las abreviaturas de la ROM (`REV.METÁLICO`, `CAMP. CONCHA`, `HIER. BLANCA`). Si un id no está en la tabla se usa el nombre que guardó v1 (`legacy`, solo en días migrados), y si tampoco hay, nada. No se inventa.
 
 ## Red y Gold: la ROM ya está en español
 
@@ -58,7 +58,7 @@ Los nombres que en España son iguales que en inglés (`SURF`, `AMNESIA`, `TRANS
 
 ## Límites
 
-- **Packs de Steven o Cintia sin tabla** (versiones anteriores o nuevas): se muestra el nombre guardado, que en estos dos juegos ya es el de la ROM. Con un pack nuevo hay que volver a extraer (abajo).
+- **Packs de Steven o Cintia sin tabla** (versiones anteriores o nuevas): los días migrados de v1 muestran el nombre que guardaron, que en estos dos juegos ya era el de la ROM. Los días nuevos solo tienen ids y el SHA-256 de la ROM, así que **hasta extraer la tabla de ese pack no muestran nombres** (no se pierde nada: con la tabla, salen). Con un pack nuevo hay que extraerla (abajo).
 - **Formato:** mayúsculas y abreviaturas del juego. Si la tarjeta necesitara los nombres completos y en minúsculas («Revestimiento Metálico»), habría que usar otra fuente.
 
 ## Repetir con un pack nuevo

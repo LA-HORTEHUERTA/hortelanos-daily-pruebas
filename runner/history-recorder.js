@@ -70,7 +70,7 @@ export function createHistoryRecorder({
       }
       if (getEmulator() !== emu) return null; // cambió mientras se leía
       if (team) {
-        attachTeam(date, team, 'rom');
+        attachTeam(date, team, 'rom', syms.romSha256 ?? null);
         return team;
       }
       if (attempt < retries) await sleep(retryMs);

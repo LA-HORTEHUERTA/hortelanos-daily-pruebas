@@ -27,22 +27,22 @@ export const speciesNameEs = (table, id) => lookup(table, 'species', id);
 export const moveNameEs = (table, id) => lookup(table, 'moves', id);
 export const itemNameEs = (table, id) => lookup(table, 'items', id);
 
-// Un nombre guardado del tipo «#123» es un hueco, no un nombre.
-const saved = (name) => (typeof name === 'string' && name && !/^#\d+$/.test(name) ? name : null);
-
 /**
- * Nombres para mostrar un Pokémon guardado ({ id, name, item, moves }).
- * item: nombre, false (sin objeto) o null (no se sabe); moves: [nombre] o null.
+ * Nombres para mostrar un Pokémon del historial (v2: { id, item: id|false|null, moves: [id]|null,
+ * legacy? }). Si la tabla no tiene un id se usa el nombre que guardó v1 (`legacy`); si tampoco
+ * hay, null. item: nombre, false (sin objeto) o null (no se sabe); moves: [nombre|null] o null.
  */
 export function monNamesEs(mon, table) {
   if (!mon || !Number.isInteger(mon.id)) return null;
-  const item = mon.item === false ? false
-    : mon.item ? (itemNameEs(table, mon.item.id) ?? saved(mon.item.name)) : null;
+  const legacy = mon.legacy || {};
+  let item = null;
+  if (mon.item === false) item = false;
+  else if (Number.isInteger(mon.item)) item = itemNameEs(table, mon.item) ?? legacy.item ?? null;
   const moves = Array.isArray(mon.moves)
-    ? mon.moves.map((m) => moveNameEs(table, m.id) ?? saved(m.name))
+    ? mon.moves.map((id, i) => moveNameEs(table, id) ?? legacy.moves?.[i] ?? null)
     : null;
   return {
-    species: speciesNameEs(table, mon.id) ?? saved(mon.name),
+    species: speciesNameEs(table, mon.id) ?? legacy.name ?? null,
     item,
     moves,
   };

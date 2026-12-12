@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const { teamReaderFor, toHistoryTeam, readTeamFromMemory, readTeamFromEmulator } = await import('../runner/history-team.js');
-const { stevenArchiveIconId } = await import('../runner/steven-archive-sprites.js');
 const { boxMonIdentity } = await import('../runner/mon-identity.js');
 
 let passed = 0;
@@ -166,13 +165,11 @@ for (const game of ['dailyred', 'dailygold']) {
   await test(`[${game}] lee especie, nivel, objeto y movimientos`, () => {
     const team = readTeamFromMemory(gen3Memory(gen3Team), { reader: teamReaderFor(manifests[game]), symbols: GEN3, seed: 1 });
     assert.equal(team.length, 6);
-    assert.equal(team[0].id, 376);
-    assert.equal(team[0].icon, 376);
-    assert.equal(team[0].level, 100);
-    assert.equal(team[0].item.id, 187);
-    assert.ok(team[0].item.name);
-    assert.deepEqual(team[0].moves.map((m) => m.id), [13, 290, 216, 258]);
-    assert.ok(team[0].moves.every((m) => typeof m.name === 'string' && m.name));
+    // Esquema v2: solo ids (los nombres se calculan al mostrar).
+    assert.deepEqual(team[0], {
+      id: 376, level: 100, item: 187, moves: [13, 290, 216, 258],
+      personality: gen3Team[0].personality, otId: gen3Team[0].otId,
+    });
     assert.equal(team[1].item, false); // sin objeto, sabido
   });
 
@@ -205,15 +202,15 @@ for (const game of ['dailysteven', 'dailycintia']) {
   const seed = 0xC0FFEE;
   const opts = { reader: teamReaderFor(withPack(manifests[game])), symbols: STEVEN, seed };
 
-  await test(`[${game}] lee especie, nombre, nivel, objeto y movimientos`, () => {
+  await test(`[${game}] lee especie, nivel, objeto y movimientos (solo ids)`, () => {
     const team = readTeamFromMemory(stevenMemory(seed, stevenTeam), opts);
     assert.equal(team.length, 6);
-    assert.deepEqual(team.map((m) => m.name), stevenTeam.map((m) => m.name));
+    assert.deepEqual(team.map((m) => m.id), stevenTeam.map((m) => m.species));
     assert.equal(team[0].level, 100);
-    assert.deepEqual(team[0].item, { id: 234, name: 'RESTOS' });
-    assert.deepEqual(team[0].moves, [{ id: 360, name: 'GIRO BOLA' }, { id: 186, name: 'SEDUCCION' }]);
+    assert.equal(team[0].item, 234);
+    assert.deepEqual(team[0].moves, [360, 186]);
     assert.equal(team[1].item, false);
-    assert.equal(team[0].icon, stevenArchiveIconId(213, STEVEN.romSha256));
+    for (const mon of team) assert.deepEqual(Object.keys(mon).sort(), ['id', 'item', 'level', 'moves', 'otId', 'personality']);
   });
 
   await test(`[${game}] personalidad e id de entrenador de gPlayerParty, emparejados por especie`, () => {
@@ -226,7 +223,7 @@ for (const game of ['dailysteven', 'dailycintia']) {
   await test(`[${game}] sin gPlayerParty fiable: el equipo se guarda con personalidad e id en null`, () => {
     const noSymbol = readTeamFromMemory(stevenMemory(seed, stevenTeam), { ...opts, symbols: { ...STEVEN, gPlayerParty: undefined } });
     assert.ok(noSymbol.every((m) => m.personality === null && m.otId === null));
-    assert.equal(noSymbol[0].name, 'SHUCKLE');
+    assert.equal(noSymbol[0].id, 213);
     const unreadable = readTeamFromMemory(stevenMemory(seed, stevenTeam, { party: null }), opts);
     assert.ok(unreadable.every((m) => m.personality === null && m.otId === null));
     // Otra especie en la RAM que en el archivo, o la misma especie dos veces: no se adivina.
@@ -289,18 +286,17 @@ await test('boxMonIdentity: vacío, corto o con la suma de control mala → null
 });
 
 await test('toHistoryTeam no inventa: nivel u objeto ilegibles quedan en null', () => {
-  const [mon] = toHistoryTeam([{ species: 6, name: 'Charizard', level: 0, heldItemId: undefined, moves: undefined }], 'gen3-party');
+  const [mon] = toHistoryTeam([{ species: 6, name: 'Charizard', level: 0, heldItemId: undefined, moves: undefined }]);
   assert.equal(mon.level, null);
   assert.equal(mon.item, null);
   assert.equal(mon.moves, null);
-  assert.equal(toHistoryTeam([], 'gen3-party'), null);
-  assert.equal(toHistoryTeam(null, 'gen3-party'), null);
+  assert.equal(toHistoryTeam([]), null);
+  assert.equal(toHistoryTeam(null), null);
 });
 
-await test('toHistoryTeam: Steven/Cintia sin icono conocido guarda icon null', () => {
-  const [mon] = toHistoryTeam([{ species: 386, name: 'DEOXYS', archiveIconId: null, level: 100, heldItemId: 0, moves: [] }], 'steven-archive');
-  assert.equal(mon.icon, null);
-  assert.equal(mon.item, false);
+await test('toHistoryTeam no guarda nombres ni iconos aunque el lector los dé', () => {
+  const [mon] = toHistoryTeam([{ species: 386, name: 'DEOXYS', archiveIconId: 'a1', level: 100, heldItemId: 0, heldItem: '—', moves: [{ id: 1, name: 'DESTRUCTOR' }] }]);
+  assert.deepEqual(mon, { id: 386, level: 100, item: false, moves: [1], personality: null, otId: null });
 });
 
 await test('lector desconocido → null', () => {

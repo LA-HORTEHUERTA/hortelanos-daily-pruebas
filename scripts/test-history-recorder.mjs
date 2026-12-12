@@ -51,11 +51,13 @@ const manifests = repoManifests.map((m) => (m.protocolId === 'dailymax-conf-v1+s
   ? { ...m, contentVersion: '0.1.3', archive: { format: 'steven-expansion-v1', symbols: 'archive/symbols.json' } }
   : m));
 
-const TEAM = ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => ({
-  id: i + 1, name: n, icon: i + 1, level: 100, item: false, moves: [{ id: 10 + i, name: `M${i}` }],
+// Esquema v2: solo ids.
+const TEAM = [1, 2, 3, 4, 5, 6].map((id, i) => ({
+  id, level: 100, item: false, moves: [10 + i],
   personality: 1000 + i, otId: 0xFFFFFFFF,
 }));
 const DATE = '2026-12-12';
+const ROM = 'c0ffee'.padEnd(64, '0'); // SHA-256 que da archive/symbols.json
 
 function memoryMirror(initial = null) {
   let disk = initial ? structuredClone(initial) : null;
@@ -73,7 +75,7 @@ function setup(manifest, { readResults = [TEAM], emulator = {}, diskMirror = nul
     manifest,
     getEmulator: () => env.emulator,
     seedFor: (date) => daily.dailySeed(date),
-    loadSymbols: async () => ({ fake: true }),
+    loadSymbols: async () => ({ fake: true, romSha256: ROM }),
     diskMirror,
     retries: 3,
     retryMs: 1,
@@ -117,6 +119,7 @@ for (const manifest of manifests) {
     assert.equal(day.content, manifest.contentVersion);
     assert.deepEqual(day.team, TEAM);
     assert.equal(day.teamSource, 'rom');
+    assert.equal(day.rom, ROM); // la ROM de la que se leyó el equipo
     assert.equal(loadHistory().pending, null);
     assert.equal(reads.length, 1);
     assert.equal(reads[0].seed, daily.dailySeed(DATE));
@@ -207,7 +210,7 @@ function setupByEmulator(manifest, env, { onRead = null, clock = null } = {}) {
     manifest,
     getEmulator: () => env.emulator,
     seedFor: (date) => daily.dailySeed(date),
-    loadSymbols: async () => ({ fake: true }),
+    loadSymbols: async () => ({ fake: true, romSha256: ROM }),
     retries: 3,
     retryMs: 5,
     ...(clock ? { now: clock } : {}),

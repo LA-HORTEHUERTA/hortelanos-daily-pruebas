@@ -1,19 +1,23 @@
 // Historial por día de cada daily: lógica pura, sin localStorage ni disco.
-// Esquema (v1), una clave por juego:
-//   { v: 1, game: "<manifest.id>", days: { "YYYY-MM-DD": Day } }
+// Esquema (v2), una clave por juego:
+//   { v: 2, game: "<manifest.id>", days: { "YYYY-MM-DD": Day }, pending }
 //   Day = { result: "won"|"lost", end: "battle"|"left"|"abandoned"|"migrated"|null,
-//           at: <ms epoch>|null  (cuándo empezó el combate; si no se sabe, cuándo se registró), content: "<contentVersion>"|null,
+//           at: <ms epoch>|null  (cuándo empezó el combate; si no se sabe, cuándo se registró),
+//           content: "<contentVersion>"|null, rom: "<sha256 de la ROM>"|null,
 //           team: [Mon]|null, teamSource: "preview"|"rom"|null }
-//   Mon = { id, name, icon, level|null, item: { id, name }|false|null, moves: [{ id, name }]|null,
-//           personality: u32|null, otId: u32|null }
-//     (false = sin objeto; null = no se pudo leer. personality y otId salen de gPlayerParty con la
-//      suma de control comprobada; sirven para sexo, manchas de Spinda, letra de Unown y shiny.)
-//   pending = { date, at, content, team, teamSource } | null
+//   Mon = { id, level|null, item: <id>|false|null, moves: [<id>]|null,
+//           personality: u32|null, otId: u32|null, legacy? }
+//     Solo ids: el nombre y la imagen se calculan al mostrar (names-es.js, front-sprites.js) con
+//     el lector del juego y `rom`. false = sin objeto; null = no se pudo leer. personality y otId
+//     salen de gPlayerParty con la suma de control comprobada.
+//     legacy = { name, icon, item, moves } solo en días migrados de v1: los nombres e icono que
+//     se guardaron entonces, para no perder nada; no se escribe en días nuevos.
+//   pending = { date, at, content, rom, team, teamSource } | null
 //     combate empezado sin resultado; guarda el equipo leído al empezar para que
 //     salir a medias o abandonar la partida también deje equipo.
-// Ver docs/PLAN-HISTORIAL.md.
+// v1 (nombres guardados junto a los ids) se migra a v2 al leer. Ver docs/PLAN-HISTORIAL.md.
 
-export const HISTORY_VERSION = 1;
+export const HISTORY_VERSION = 2;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Misma regla que validate_stats_key en src-tauri/src/stats.rs.
@@ -21,6 +25,7 @@ const KEY_RE = /^[A-Za-z0-9:\-_.]{1,128}$/;
 const RESULTS = new Set(['won', 'lost']);
 const ENDS = new Set(['battle', 'left', 'abandoned', 'migrated']);
 const TEAM_SOURCES = new Set(['preview', 'rom']);
+const ROM_RE = /^[a-f0-9]{64}$/;
 const MAX_TEAM = 6;
 
 export class HistoryError extends Error {
@@ -58,23 +63,18 @@ export function emptyHistory(game) {
 
 const MAX_MOVES = 4;
 
-function namedRef(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const id = Number(raw.id);
-  if (!Number.isInteger(id) || id <= 0) return null;
-  return { id, name: typeof raw.name === 'string' && raw.name ? raw.name : `#${id}` };
-}
+const positiveId = (raw) => (Number.isInteger(raw) && raw > 0 ? raw : null);
 
-// Objeto: { id, name } si lleva uno, false si se sabe que no lleva, null si no se pudo leer.
+// Objeto: su id si lleva uno, false si se sabe que no lleva, null si no se pudo leer.
 function normalizeItem(raw) {
   if (raw === false) return false;
-  return namedRef(raw);
+  return positiveId(raw);
 }
 
-// Movimientos: 1–4 { id, name }, o null si no se pudieron leer. No se guardan a medias.
+// Movimientos: 1–4 ids, o null si no se pudieron leer. No se guardan a medias.
 function normalizeMoves(raw) {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_MOVES) return null;
-  const moves = raw.map(namedRef);
+  const moves = raw.map(positiveId);
   return moves.every(Boolean) ? moves : null;
 }
 
@@ -83,21 +83,63 @@ function u32OrNull(raw) {
   return Number.isInteger(raw) && raw >= 0 && raw <= 0xffffffff ? raw : null;
 }
 
+const realName = (raw) => (typeof raw === 'string' && raw && !/^#\d+$/.test(raw) ? raw : null);
+
+// Lo que guardó v1 además de los ids. Se conserva tal cual (sin los huecos «#id»).
+function normalizeLegacy(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const icon = Number.isInteger(raw.icon) || (typeof raw.icon === 'string' && raw.icon) ? raw.icon : null;
+  const moves = Array.isArray(raw.moves) && raw.moves.length <= MAX_MOVES ? raw.moves.map(realName) : null;
+  const legacy = {
+    name: realName(raw.name),
+    icon,
+    item: realName(raw.item),
+    moves: moves && moves.some(Boolean) ? moves : null,
+  };
+  return Object.values(legacy).some((v) => v !== null) ? legacy : null;
+}
+
 // Especie obligatoria; nivel, objeto y movimientos se guardan si se pudieron leer
 // y quedan en null si no (nunca se rellenan).
 function normalizeMon(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const id = Number(raw.id);
-  if (!Number.isInteger(id) || id <= 0) return null;
-  const name = typeof raw.name === 'string' && raw.name ? raw.name : `#${id}`;
-  const icon = raw.icon === undefined || raw.icon === null ? null : raw.icon;
-  if (icon !== null && !Number.isInteger(icon) && typeof icon !== 'string') return null;
+  const id = positiveId(Number(raw.id));
+  if (!id) return null;
   const level = Number.isInteger(raw.level) && raw.level >= 1 && raw.level <= 255 ? raw.level : null;
-  return {
-    id, name, icon, level, item: normalizeItem(raw.item), moves: normalizeMoves(raw.moves),
+  const mon = {
+    id, level, item: normalizeItem(raw.item), moves: normalizeMoves(raw.moves),
     personality: u32OrNull(raw.personality), otId: u32OrNull(raw.otId),
   };
+  const legacy = normalizeLegacy(raw.legacy);
+  if (legacy) mon.legacy = legacy;
+  return mon;
 }
+
+// v1 → v2: los objetos { id, name } pasan a id, y los nombres e icono a `legacy`.
+function monFromV1(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  const refId = (r) => (r && typeof r === 'object' ? Number(r.id) : null);
+  return {
+    id: raw.id,
+    level: raw.level,
+    item: raw.item === false ? false : refId(raw.item),
+    moves: Array.isArray(raw.moves) ? raw.moves.map(refId) : null,
+    personality: raw.personality,
+    otId: raw.otId,
+    legacy: {
+      name: raw.name,
+      icon: raw.icon,
+      item: raw.item && typeof raw.item === 'object' ? raw.item.name : null,
+      moves: Array.isArray(raw.moves) ? raw.moves.map((m) => (m && typeof m === 'object' ? m.name : null)) : null,
+    },
+  };
+}
+
+function teamFromV1(raw) {
+  return Array.isArray(raw) ? raw.map(monFromV1) : raw;
+}
+
+const normalizeRom = (raw) => (typeof raw === 'string' && ROM_RE.test(raw) ? raw : null);
 
 // Hora en ms epoch. Mal formada → null (se conserva el resto del día; no se inventa la hora).
 function normalizeAt(raw) {
@@ -123,6 +165,7 @@ export function normalizeDay(raw) {
     end: ENDS.has(raw.end) ? raw.end : null,
     at,
     content: typeof raw.content === 'string' && raw.content ? raw.content : null,
+    rom: normalizeRom(raw.rom),
     team,
     teamSource: team && TEAM_SOURCES.has(raw.teamSource) ? raw.teamSource : null,
   };
@@ -137,6 +180,7 @@ export function normalizePending(raw) {
     date: raw.date,
     at,
     content: typeof raw.content === 'string' && raw.content ? raw.content : null,
+    rom: normalizeRom(raw.rom),
     team,
     teamSource: team && TEAM_SOURCES.has(raw.teamSource) ? raw.teamSource : null,
   };
@@ -172,13 +216,15 @@ export function normalizeHistory(raw, game) {
   if (raw.game !== undefined && raw.game !== game) {
     throw new HistoryError('wrong-game', `Este historial es de «${raw.game}», no de «${game}».`);
   }
+  const fromV1 = raw.v === 1;
+  const upgrade = (entry) => (fromV1 && entry && typeof entry === 'object' ? { ...entry, team: teamFromV1(entry.team) } : entry);
   const days = raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days) ? raw.days : {};
   for (const date of Object.keys(days).sort()) {
     if (!isValidDate(date)) continue;
-    const day = normalizeDay(days[date]);
+    const day = normalizeDay(upgrade(days[date]));
     if (day) out.days[date] = day;
   }
-  out.pending = normalizePending(raw.pending);
+  out.pending = normalizePending(upgrade(raw.pending));
   return withoutStalePending(out);
 }
 
@@ -194,15 +240,16 @@ export function addDay(history, date, entry) {
   return { history: { ...history, days: { ...history.days, [date]: day } }, added: true };
 }
 
-/** Completa el equipo de un día que no lo tenía. No sustituye un equipo ya guardado. */
-export function completeTeam(history, date, team, teamSource) {
+/**
+ * Completa el equipo de un día que no lo tenía. No sustituye un equipo ya guardado.
+ * `rom` es la ROM de la que se leyó (el equipo y sus ids son de esa compilación).
+ */
+export function completeTeam(history, date, team, teamSource, rom = null) {
   const day = history.days[date];
   const clean = normalizeTeam(team);
   if (!day || day.team || !clean || !TEAM_SOURCES.has(teamSource)) return { history, changed: false };
-  return {
-    history: { ...history, days: { ...history.days, [date]: { ...day, team: clean, teamSource } } },
-    changed: true,
-  };
+  const next = { ...day, team: clean, teamSource, rom: normalizeRom(rom) ?? day.rom };
+  return { history: { ...history, days: { ...history.days, [date]: next } }, changed: true };
 }
 
 // El primer intento manda. Un `at` desconocido (null, días migrados) pierde frente a uno conocido.
@@ -247,7 +294,11 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
     if (!winner.team && loser.team && winner.result === loser.result && sameContent(winner, loser)) {
       // El equipo es de la versión del pack del otro intento: si el ganador no la sabía, se copia.
       days[date] = {
-        ...winner, team: loser.team, teamSource: loser.teamSource, content: winner.content ?? loser.content,
+        ...winner,
+        team: loser.team,
+        teamSource: loser.teamSource,
+        content: winner.content ?? loser.content,
+        rom: winner.rom ?? loser.rom,
       };
     } else {
       days[date] = winner;
@@ -263,26 +314,29 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
  * No crea uno si la fecha ya tiene resultado (o hay días posteriores). Si ya hay uno de
  * esa fecha no lo sustituye: solo completa el equipo si le faltaba.
  */
-export function setPending(history, date, { at = null, content = null, team = null, teamSource = null } = {}) {
+export function setPending(history, date, {
+  at = null, content = null, rom = null, team = null, teamSource = null,
+} = {}) {
   if (!isValidDate(date)) throw new HistoryError('bad-date', `Fecha no válida: ${date}`);
   const latest = latestDay(history);
   if (latest && date <= latest) return { history, changed: false };
   const current = history.pending;
   if (current && current.date > date) return { history, changed: false };
-  if (current && current.date === date) return completePendingTeam(history, date, team, teamSource);
-  const next = normalizePending({ date, at, content, team, teamSource });
+  if (current && current.date === date) return completePendingTeam(history, date, team, teamSource, rom);
+  const next = normalizePending({ date, at, content, rom, team, teamSource });
   if (!next) throw new HistoryError('bad-pending', `Pendiente no válido para ${date}.`);
   return { history: { ...history, pending: next }, changed: true };
 }
 
 /** Completa el equipo del pendiente de esa fecha si le faltaba (lectura que llega tarde). */
-export function completePendingTeam(history, date, team, teamSource) {
+export function completePendingTeam(history, date, team, teamSource, rom = null) {
   const current = history.pending;
   const clean = normalizeTeam(team);
   if (!current || current.date !== date || current.team || !clean || !TEAM_SOURCES.has(teamSource)) {
     return { history, changed: false };
   }
-  return { history: { ...history, pending: { ...current, team: clean, teamSource } }, changed: true };
+  const next = { ...current, team: clean, teamSource, rom: normalizeRom(rom) ?? current.rom };
+  return { history: { ...history, pending: next }, changed: true };
 }
 
 /**
@@ -298,7 +352,9 @@ export function recordDay(history, date, entry) {
     // resultado (una partida abandonada se registra al volver a abrir, quizá días después).
     at: pending?.at ?? entry?.at ?? null,
     content: pending?.content ?? entry?.content ?? null,
-    ...(pending?.team ? { team: pending.team, teamSource: pending.teamSource } : {}),
+    ...(pending?.team
+      ? { team: pending.team, teamSource: pending.teamSource, rom: pending.rom }
+      : { rom: entry?.rom ?? pending?.rom ?? null }),
   };
   const { history: next, added } = addDay(history, date, merged);
   const cleaned = withoutStalePending(next);
@@ -309,7 +365,9 @@ export function recordDay(history, date, entry) {
  * Primera vez: crea la única entrada que se puede saber a partir de stats (el último día).
  * Solo si el historial está vacío. `at` queda en null porque stats no guarda la hora.
  */
-export function migrateFromStats(history, stats, { content = null, team = null, teamSource = null } = {}) {
+export function migrateFromStats(history, stats, {
+  content = null, rom = null, team = null, teamSource = null,
+} = {}) {
   if (Object.keys(history.days).length > 0) return { history, added: false };
   if (!isValidDate(stats?.lastPlayed) || !RESULTS.has(stats?.lastResult)) return { history, added: false };
   return addDay(history, stats.lastPlayed, {
@@ -317,6 +375,7 @@ export function migrateFromStats(history, stats, { content = null, team = null, 
     end: 'migrated',
     at: null,
     content,
+    rom,
     team,
     teamSource,
   });

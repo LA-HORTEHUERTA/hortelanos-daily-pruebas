@@ -171,10 +171,10 @@ await test('cruce entre familias: especies 1–251 iguales salvo el apóstrofo d
   }
 });
 
-// --- monNamesEs
+// --- monNamesEs (esquema v2: ids; legacy solo en días migrados de v1)
 
-await test('monNamesEs traduce por id un día de Red guardado con nombres en inglés', () => {
-  const mon = { id: 376, name: 'Absol', item: { id: 187, name: 'Kings Rock' }, moves: [{ id: 263, name: 'Facade' }, { id: 16, name: 'Gust' }] };
+await test('monNamesEs traduce por id; un día de Red migrado de v1 con nombres en inglés sale en español', () => {
+  const mon = { id: 376, item: 187, moves: [263, 16], legacy: { name: 'Absol', icon: 376, item: 'Kings Rock', moves: ['Facade', 'Gust'] } };
   assert.deepEqual(monNamesEs(mon, tableOf('dailyred')), { species: 'ABSOL', item: 'ROCA DEL REY', moves: ['IMAGEN', 'TORNADO'] });
 });
 
@@ -185,17 +185,64 @@ await test('monNamesEs: sin objeto, objeto desconocido, movimientos sin leer', (
   assert.equal(monNamesEs({ id: 6, item: false, moves: null }, t).moves, null);
 });
 
-await test('monNamesEs: si la tabla no tiene el id, el nombre guardado; si tampoco hay, null (no se inventa)', () => {
+await test('monNamesEs: si la tabla no tiene el id, lo que guardó v1; si tampoco hay, null (no se inventa)', () => {
   const t = tableOf('dailycintia');
-  // 234 (Prism Scale) no está traducido en la ROM: queda fuera de la tabla.
-  assert.equal(itemNameEs(t, 234), null);
-  assert.equal(monNamesEs({ id: 1, item: { id: 234, name: 'Prism Scale' }, moves: null }, t).item, 'Prism Scale');
-  assert.equal(monNamesEs({ id: 1, item: { id: 234, name: '#234' }, moves: null }, t).item, null);
-  assert.deepEqual(monNamesEs({ id: 9999, name: 'NUEVO', item: false, moves: [{ id: 9999, name: '#9999' }] }, t), { species: 'NUEVO', item: false, moves: [null] });
-  // Sin tabla (pack desconocido): todo sale de lo guardado.
-  assert.deepEqual(monNamesEs({ id: 213, name: 'SHUCKLE', item: { id: 472, name: 'RESTOS' }, moves: [{ id: 360, name: 'GIRO BOLA' }] }, null),
-    { species: 'SHUCKLE', item: 'RESTOS', moves: ['GIRO BOLA'] });
+  assert.equal(itemNameEs(t, 234), null); // «Prism Scale» no está traducido en la ROM
+  assert.equal(monNamesEs({ id: 1, item: 234, moves: null, legacy: { name: null, icon: null, item: 'Prism Scale', moves: null } }, t).item, 'Prism Scale');
+  assert.equal(monNamesEs({ id: 1, item: 234, moves: null }, t).item, null);
+  assert.deepEqual(monNamesEs({ id: 9999, item: false, moves: [9999] }, t), { species: null, item: false, moves: [null] });
+  // Sin tabla (pack sin tabla): todo sale de legacy.
+  const old = { id: 213, item: 472, moves: [360], legacy: { name: 'SHUCKLE', icon: 'a91', item: 'RESTOS', moves: ['GIRO BOLA'] } };
+  assert.deepEqual(monNamesEs(old, null), { species: 'SHUCKLE', item: 'RESTOS', moves: ['GIRO BOLA'] });
   assert.equal(monNamesEs(null, t), null);
+});
+
+// --- teamView: nombre e imagen calculados al mostrar, en los cuatro juegos
+
+const { teamView } = await import('../runner/history-view.js');
+const { frontSpritePath } = await import('../runner/front-sprites.js');
+const DAYS = {
+  dailyred: { content: '0.2.2', rom: '73ab3291d55e52bd5e55ae07d1dfcc921b530969a6ed375355ca3e63053e07ba',
+    mon: { id: 376, level: 100, item: 187, moves: [263, 16], personality: 2712766932, otId: 596157371 },
+    want: { species: 'ABSOL', item: 'ROCA DEL REY', moves: ['IMAGEN', 'TORNADO'] } },
+  dailygold: { content: '0.1.17', rom: '1b9ae55a8ce15982beb009ff384601a8c69d1bf62cd218b8799e57b445a60543',
+    mon: { id: 184, level: 100, item: 200, moves: [33], personality: 3949064614, otId: 2866914531 },
+    want: { species: 'AZUMARILL', item: 'RESTOS', moves: ['PLACAJE'] } },
+  dailysteven: { content: '0.1.11', rom: PUBLISHED.dailysteven.romSha256,
+    mon: { id: 17, level: 100, item: 460, moves: [263, 16, 119, 18], personality: 2364169961, otId: 1845362688 },
+    want: { species: 'PIDGEOTTO', item: 'HIER. BLANCA', moves: ['IMAGEN', 'TORNADO', 'MOV. ESPEJO', 'REMOLINO'] } },
+  dailycintia: { content: '0.1.3', rom: PUBLISHED.dailycintia.romSha256,
+    mon: { id: 213, level: 100, item: 472, moves: [360, 445], personality: 1788796307, otId: 106102784 },
+    want: { species: 'SHUCKLE', item: 'RESTOS', moves: ['GIRO BOLA', 'SEDUCCIÓN'] } },
+};
+
+for (const game of ALL) {
+  await test(`[${game}] teamView: nombres en español y sprite desde los ids guardados`, () => {
+    const d = DAYS[game];
+    const manifest = PUBLISHED[game] ? withPack(manifests[game]) : manifests[game];
+    const day = { result: 'won', content: d.content, rom: d.rom, team: [d.mon] };
+    const [view] = teamView(day, manifest);
+    assert.deepEqual({ species: view.species, item: view.item, moves: view.moves }, d.want);
+    assert.equal(view.sprite, frontSpritePath(teamReaderFor(manifest), d.mon.id));
+    assert.ok(view.sprite);
+    assert.equal(view.level, 100);
+    assert.equal(view.personality, d.mon.personality);
+    assert.equal(view.otId, d.mon.otId);
+    // Día migrado sin rom: se resuelve por juego y versión del pack.
+    const [legacyDay] = teamView({ ...day, rom: null }, manifest);
+    assert.equal(legacyDay.species, d.want.species);
+    assert.equal(teamView({ result: 'lost', team: null }, manifest), null);
+  });
+}
+
+await test('teamView: una ROM desconocida no usa la tabla de otra; tira de legacy', () => {
+  const manifest = withPack(manifests.dailycintia);
+  const day = { result: 'won', content: '0.1.3', rom: 'f'.repeat(64),
+    team: [{ id: 213, level: 100, item: 472, moves: [360], legacy: { name: 'SHUCKLE', icon: null, item: 'RESTOS', moves: ['GIRO BOLA'] } }] };
+  const [view] = teamView(day, manifest);
+  assert.equal(view.species, 'SHUCKLE');
+  const [bare] = teamView({ ...day, team: [{ id: 213, level: 100, item: 472, moves: [360] }] }, manifest);
+  assert.equal(bare.species, null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

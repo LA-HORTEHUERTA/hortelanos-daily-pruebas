@@ -55,26 +55,15 @@ function sampleTeam(manifest, date) {
     configureDaily({ statsKey: manifest.client.statsKey, seedPrefix: manifest.client.seedPrefix });
     // Datos parciales a propósito: nivel y "sin objeto" conocidos, movimientos no leídos.
     const team = previewTeamForSeed(dailySeed(date)).map((m) => ({
-      id: m.id, name: m.name, icon: m.id, level: 100, item: false, moves: null,
-      personality: null, otId: null,
+      id: m.id, level: 100, item: false, moves: null, personality: null, otId: null,
     }));
     return { team, teamSource: 'preview' };
   }
-  // Steven / Cintia: especies de pokeemerald-expansion (otra numeración) e icono propio.
-  const mon = (id, name, icon, item) => ({
-    id, name, icon, level: 100,
-    item: item ? { id: 200 + id, name: item } : false,
-    moves: [{ id: 89, name: 'Terremoto' }, { id: 94, name: 'Psíquico' }],
-    personality: 0xDEADBEEF - id, otId: 0x0000D41D,
+  // Steven / Cintia: especies de pokeemerald-expansion (otra numeración). Esquema v2: solo ids.
+  const mon = (id, item) => ({
+    id, level: 100, item, moves: [89, 94], personality: 0xDEADBEEF - id, otId: 0x0000D41D,
   });
-  const team = [
-    mon(1003, 'Metagross', 'a91', 'Restos'),
-    mon(1004, 'Skarmory', 'a12', null),
-    mon(1005, 'Aggron', 'a40', 'Cinta Elegida'),
-    mon(1006, 'Cradily', 'a33', null),
-    mon(1007, 'Armaldo', 'a34', 'Baya Zidra'),
-    mon(1008, 'Claydol', 'a29', null),
-  ];
+  const team = [mon(376, 472), mon(227, false), mon(306, 442), mon(346, false), mon(348, 527), mon(344, false)];
   return { team, teamSource: 'rom' };
 }
 
@@ -107,10 +96,10 @@ await test('historyKeyFor: sin statsKey usa el id; clave inválida lanza', () =>
 
 await test('normalizeTeam: rechaza equipos mal formados en vez de recortarlos', () => {
   assert.equal(normalizeTeam([]), null);
-  assert.equal(normalizeTeam(new Array(7).fill({ id: 1, name: 'A' })), null);
-  assert.equal(normalizeTeam([{ id: 1, name: 'A' }, { id: 0, name: 'B' }]), null);
+  assert.equal(normalizeTeam(new Array(7).fill({ id: 1 })), null);
+  assert.equal(normalizeTeam([{ id: 1 }, { id: 0 }]), null);
   assert.deepEqual(normalizeTeam([{ id: 25 }]), [{
-    id: 25, name: '#25', icon: null, level: null, item: null, moves: null, personality: null, otId: null,
+    id: 25, level: null, item: null, moves: null, personality: null, otId: null,
   }]);
 });
 
@@ -125,31 +114,90 @@ await test('normalizeTeam: personalidad e id de entrenador solo si son u32 váli
   }
 });
 
-await test('normalizeHistory: los días guardados antes de 6b (sin personalidad) se leen con null', () => {
-  const old = { v: 1, game: 'x', days: { '2026-12-01': { result: 'won', end: 'battle', at: 1, content: null,
-    team: [{ id: 6, name: 'Charizard', icon: 6, level: 100, item: false, moves: null }], teamSource: 'rom' } } };
-  const [mon] = normalizeHistory(old, 'x').days['2026-12-01'].team;
-  assert.equal(mon.personality, null);
-  assert.equal(mon.otId, null);
-  assert.equal(mon.name, 'Charizard');
+await test('v1 → v2: ids fuera de los objetos, nombres e icono a legacy, nada se pierde', () => {
+  const old = { v: 1, game: 'x', days: {
+    '2026-12-01': { result: 'won', end: 'battle', at: 1, content: '0.2.1', teamSource: 'rom', team: [
+      { id: 376, name: 'Absol', icon: 376, level: 100, item: { id: 187, name: 'Kings Rock' },
+        moves: [{ id: 13, name: 'Razor Wind' }, { id: 290, name: '#290' }], personality: 5, otId: 7 },
+      { id: 6, name: 'Charizard', icon: 6, level: 100, item: false, moves: null }, // antes de 6b
+      { id: 9, name: '#9', icon: null, level: null, item: null, moves: null },      // sin nada que guardar
+    ] },
+  }, pending: { date: '2026-12-02', at: 3, content: null, teamSource: 'rom', team: [{ id: 1, name: 'Bulbasaur', icon: 1, item: { id: 200, name: 'Leftovers' }, moves: [{ id: 33, name: 'Tackle' }] }] } };
+  const h = normalizeHistory(old, 'x');
+  assert.equal(h.v, 2);
+  const [absol, charizard, nine] = h.days['2026-12-01'].team;
+  assert.deepEqual(absol, {
+    id: 376, level: 100, item: 187, moves: [13, 290], personality: 5, otId: 7,
+    legacy: { name: 'Absol', icon: 376, item: 'Kings Rock', moves: ['Razor Wind', null] }, // «#290» era un hueco
+  });
+  assert.deepEqual(charizard, {
+    id: 6, level: 100, item: false, moves: null, personality: null, otId: null,
+    legacy: { name: 'Charizard', icon: 6, item: null, moves: null },
+  });
+  assert.equal('legacy' in nine, false);
+  assert.equal(h.days['2026-12-01'].rom, null); // no se sabía: no se inventa
+  assert.deepEqual(h.pending.team[0], {
+    id: 1, level: null, item: 200, moves: [33], personality: null, otId: null,
+    legacy: { name: 'Bulbasaur', icon: 1, item: 'Leftovers', moves: ['Tackle'] },
+  });
+  // Releer lo ya migrado no cambia nada (v2 → v2).
+  assert.deepEqual(normalizeHistory(JSON.parse(JSON.stringify(h)), 'x'), h);
+});
+
+await test('v2: legacy solo se conserva si trae algo; rom solo si es un SHA-256', () => {
+  const [mon] = normalizeTeam([{ id: 1, legacy: { name: '#1', icon: null, item: null, moves: [null] } }]);
+  assert.equal('legacy' in mon, false);
+  const rom = 'a'.repeat(64);
+  const h = normalizeHistory({ v: 2, game: 'x', days: {
+    '2026-12-01': { result: 'won', rom },
+    '2026-12-02': { result: 'won', rom: 'no-es-un-hash' },
+  } }, 'x');
+  assert.equal(h.days['2026-12-01'].rom, rom);
+  assert.equal(h.days['2026-12-02'].rom, null);
 });
 
 await test('normalizeTeam: guarda lo que se pudo leer y deja en null lo demás, sin rellenar', () => {
   const [mon] = normalizeTeam([{
-    id: 6, name: 'Charizard', icon: 6, level: 100,
-    item: { id: 0, name: 'Nada' },               // id 0 no es un objeto: no se sabe
-    moves: [{ id: 53, name: 'Lanzallamas' }, { id: 0 }], // un movimiento roto: no se guardan a medias
+    id: 6, level: 100,
+    item: 0,          // id 0 no es un objeto: no se sabe
+    moves: [53, 0],   // un movimiento roto: no se guardan a medias
   }]);
   assert.equal(mon.level, 100);
   assert.equal(mon.item, null);
   assert.equal(mon.moves, null);
-  const [other] = normalizeTeam([{ id: 6, level: 0, item: false, moves: new Array(5).fill({ id: 1, name: 'x' }) }]);
+  const [other] = normalizeTeam([{ id: 6, level: 0, item: false, moves: new Array(5).fill(1) }]);
   assert.equal(other.level, null);
   assert.equal(other.item, false);
   assert.equal(other.moves, null);
-  const [full] = normalizeTeam([{ id: 6, item: { id: 168, name: 'Restos' }, moves: [{ id: 53 }] }]);
-  assert.deepEqual(full.item, { id: 168, name: 'Restos' });
-  assert.deepEqual(full.moves, [{ id: 53, name: '#53' }]);
+  const [full] = normalizeTeam([{ id: 6, item: 168, moves: [53] }]);
+  assert.equal(full.item, 168);
+  assert.deepEqual(full.moves, [53]);
+  // Un objeto o movimiento en formato v1 dentro de un historial v2 no se cuela.
+  const [mixed] = normalizeTeam([{ id: 6, item: { id: 168, name: 'Restos' }, moves: [{ id: 53 }] }]);
+  assert.equal(mixed.item, null);
+  assert.equal(mixed.moves, null);
+});
+
+await test('rom viaja con el equipo: pendiente → día, lectura tardía y fusión', () => {
+  const rom = 'b'.repeat(64);
+  const team = [{ id: 1, level: 100, item: false, moves: [33] }];
+  // Pendiente con equipo y rom → el día los hereda.
+  let h = setPending(emptyHistory('x'), '2026-12-01', { at: 1, team, teamSource: 'rom', rom }).history;
+  h = recordDay(h, '2026-12-01', { result: 'won', end: 'battle', at: 2 }).history;
+  assert.equal(h.days['2026-12-01'].rom, rom);
+  // Pendiente sin equipo, lectura tardía con rom.
+  h = setPending(h, '2026-12-02', { at: 3 }).history;
+  assert.equal(h.pending.rom, null);
+  h = completePendingTeam(h, '2026-12-02', team, 'rom', rom).history;
+  assert.equal(h.pending.rom, rom);
+  // Día sin equipo completado después (respaldo).
+  h = recordDay(h, '2026-12-03', { result: 'lost', end: 'left', at: 4 }).history;
+  h = completeTeam(h, '2026-12-03', team, 'rom', rom).history;
+  assert.equal(h.days['2026-12-03'].rom, rom);
+  // Fusión: si se copia el equipo del otro intento, también su rom.
+  const a = { v: 2, game: 'x', days: { '2026-12-05': day({ at: 1 }) } };
+  const b = { v: 2, game: 'x', days: { '2026-12-05': day({ at: 9, team, teamSource: 'rom', rom }) } };
+  assert.equal(mergeHistory(a, b).days['2026-12-05'].rom, rom);
 });
 
 await test('normalizeHistory: versión más nueva lanza (no se sobrescribe)', () => {
@@ -166,16 +214,16 @@ await test('normalizeHistory: basura o sin v = historial vacío', () => {
 });
 
 await test('mergeHistory: «at» desconocido pierde frente a uno conocido', () => {
-  const a = { v: 1, game: 'dailyred', days: { '2026-12-01': day({ end: 'migrated', at: null, result: 'won' }) } };
-  const b = { v: 1, game: 'dailyred', days: { '2026-12-01': day({ at: 9_999, result: 'lost' }) } };
+  const a = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ end: 'migrated', at: null, result: 'won' }) } };
+  const b = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 9_999, result: 'lost' }) } };
   assert.equal(mergeHistory(a, b).days['2026-12-01'].result, 'lost');
   assert.equal(mergeHistory(b, a).days['2026-12-01'].result, 'lost');
 });
 
 await test('mergeHistory: no completa con un equipo de otra versión de contenido', () => {
-  const team = [{ id: 1, name: 'Bulbasaur', icon: 1 }];
-  const a = { v: 1, game: 'dailyred', days: { '2026-12-01': day({ at: 1, content: '0.2.0' }) } };
-  const b = { v: 1, game: 'dailyred', days: { '2026-12-01': day({ at: 2, content: '0.2.1', team, teamSource: 'preview' }) } };
+  const team = [{ id: 1 }];
+  const a = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 1, content: '0.2.0' }) } };
+  const b = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 2, content: '0.2.1', team, teamSource: 'preview' }) } };
   assert.equal(mergeHistory(a, b).days['2026-12-01'].team, null);
 });
 
@@ -224,7 +272,7 @@ for (const manifest of manifests) {
     assert.equal(filled.changed, true);
     assert.equal(filled.history.days[date].teamSource, teamSource);
     h = filled.history;
-    const other = [{ id: 7, name: 'Squirtle', icon: 7 }];
+    const other = [{ id: 7 }];
     assert.equal(completeTeam(h, date, other, teamSource).changed, false);
     assert.equal(completeTeam(h, '2026-12-13', team, teamSource).changed, false);
     assert.equal(completeTeam(emptyHistory(game), date, team, 'inventado').changed, false);
@@ -263,7 +311,7 @@ for (const manifest of manifests) {
   await test(`[${game}] normalizeHistory rechaza el historial de otro juego`, () => {
     const otherGame = EXPECTED_GAMES.find((g) => g !== game);
     assert.throws(
-      () => normalizeHistory({ v: 1, game: otherGame, days: {} }, game),
+      () => normalizeHistory({ v: 2, game: otherGame, days: {} }, game),
       (err) => err instanceof HistoryError && err.code === 'wrong-game',
     );
   });
@@ -350,7 +398,7 @@ for (const manifest of manifests) {
     h = setPending(h, date, { at: 70, team, teamSource }).history;
     assert.equal(h.pending.at, 50);
     assert.deepEqual(h.pending.team, team);
-    const other = [{ id: 7, name: 'Squirtle', icon: 7 }];
+    const other = [{ id: 7 }];
     assert.equal(setPending(h, date, { team: other, teamSource }).changed, false);
   });
 
@@ -410,9 +458,9 @@ for (const manifest of manifests) {
   await test(`[${game}] normalizeHistory conserva el pendiente válido y descarta el caducado`, () => {
     const h = setPending(emptyHistory(game), date, { at: 5, team, teamSource }).history;
     assert.deepEqual(normalizeHistory(JSON.parse(JSON.stringify(h)), game), h);
-    const stale = { v: 1, game, days: { [date]: day() }, pending: { date: '2026-12-11', at: 1 } };
+    const stale = { v: 2, game, days: { [date]: day() }, pending: { date: '2026-12-11', at: 1 } };
     assert.equal(normalizeHistory(stale, game).pending, null);
-    assert.equal(normalizeHistory({ v: 1, game, days: {}, pending: { date: 'mal' } }, game).pending, null);
+    assert.equal(normalizeHistory({ v: 2, game, days: {}, pending: { date: 'mal' } }, game).pending, null);
   });
 
   await test(`[${game}] mergeHistory: pendiente propio al importar, el más reciente entre disco y local`, () => {
@@ -465,7 +513,7 @@ for (const manifest of manifests) {
   });
 
   await test(`[${game}] pendiente con hora mal formada se conserva con at null`, () => {
-    const h = normalizeHistory({ v: 1, game, days: {}, pending: { date, at: 'x', team, teamSource } }, game);
+    const h = normalizeHistory({ v: 2, game, days: {}, pending: { date, at: 'x', team, teamSource } }, game);
     assert.equal(h.pending.at, null);
     assert.deepEqual(h.pending.team, team);
   });
