@@ -11,7 +11,7 @@ import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
 import { dexFor, streaksFor } from '../runner/daily-dex.js';
 import { achievementsFor } from '../runner/achievements.js';
-import { today } from '../runner/daily.js';
+import { today, currentStreaks } from '../runner/daily.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
 import { createProgressStore, gamesFromCatalog } from './progress-store.js';
 
@@ -269,17 +269,21 @@ function statBox(value, label) {
 function renderDex(game) {
   const data = state.data[game.id];
   const dex = dexFor(data.history, game.manifest);
-  const streaks = streaksFor(data.history, today());
-  ui.note.textContent = `Tu Pokédex y tus rachas cuentan ${sinceText(dex.since ?? streaks.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí.`;
+  const best = streaksFor(data.history, today());
+  // La racha actual sale de los contadores, igual que en la pantalla principal del daily; la mejor
+  // racha, del historial (cuenta desde su primer día).
+  const now = data.stats ? currentStreaks(data.stats, today()) : { dayStreak: 0, winStreak: 0 };
+  ui.note.textContent = `Tu Pokédex y tus mejores rachas cuentan ${sinceText(dex.since ?? best.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí. La racha actual es la de tus contadores, la misma de la pantalla del daily.`;
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();
+  const since = best.since ? ` (DESDE EL ${prettyDate(best.since, shortFmt)})` : '';
   const stats = el('div', 'hof-stats');
   stats.append(
-    statBox(streaks.day, 'RACHA DE DÍAS'),
-    statBox(streaks.bestDay, 'MEJOR RACHA DE DÍAS'),
-    statBox(streaks.win, 'VICTORIAS SEGUIDAS'),
-    statBox(streaks.bestWin, 'MEJOR RACHA DE VICTORIAS'),
+    statBox(now.dayStreak, 'RACHA DE DÍAS'),
+    statBox(best.bestDay, `MEJOR RACHA DE DÍAS${since}`),
+    statBox(now.winStreak, 'VICTORIAS SEGUIDAS'),
+    statBox(best.bestWin, `MEJOR RACHA DE VICTORIAS${since}`),
   );
   ui.list.append(stats);
   if (!dex.entries.length) {

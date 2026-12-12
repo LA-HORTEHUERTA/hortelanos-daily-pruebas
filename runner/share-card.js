@@ -39,7 +39,46 @@ export const PAL = {
 export const ROOM_DARKEN = 0.6;
 
 // Sello con el logo (scripts/make-logo-stamp.py lo deja a 64 px y en la paleta de la tarjeta).
-export const STAMP = { path: 'brand/logo-stamp.png', cx: 226, cy: 434, angle: -7, wear: 0.07 };
+export const STAMP = { path: 'brand/logo-stamp.png', cx: 228, cy: 441, angle: -7, wear: 0.07 };
+
+// Firma de la serie, fija, junto al sello (aparte del @ del jugador, que va con la racha).
+export const SERIES_HANDLE = '@ELHORTELANOO';
+
+/**
+ * Disposición vertical de la tarjeta (la misma que usa renderShareCard): dónde acaba el panel del
+ * nombre del último Pokémon y dónde caen el sello y la firma. Pura, para poder probarla.
+ */
+export function cardLayout(stampSize = { width: 55, height: 56 }) {
+  const bannerH = (GLYPH_H - 2) * 3 + 6 + 16;
+  const winY = 12 + bannerH + 6 + (GLYPH_H * 2 + 4) + (GLYPH_H + 2) + (GLYPH_H + 8);
+  const cellH = 98;
+  const winH = 16 + cellH * 3;
+  const lastPlateBottom = winY + 8 + 2 * cellH + 65 + 26;
+  const a = (Math.abs(STAMP.angle) * Math.PI) / 180;
+  const box = Math.ceil(stampSize.width * Math.cos(a) + stampSize.height * Math.sin(a)) + 2;
+  return {
+    winY, winH, cellH, lastPlateBottom,
+    stampTop: Math.round(STAMP.cy - box / 2),
+    stampBottom: Math.round(STAMP.cy - box / 2) + box,
+    stampLeft: Math.round(STAMP.cx - box / 2),
+    seriesY: CARD_H - 10,
+  };
+}
+
+// Pie a la izquierda del sello: centrado en FOOT_X y con FOOT_W px para el texto (el sello girado
+// empieza hacia x = STAMP.cx − 40).
+export const FOOT_X = 96;
+export const FOOT_W = 168;
+
+/** El @ del jugador a tamaño 2 si cabe en `maxW`; si no, a tamaño 1, recortado si hace falta. */
+export function fitHandle(handle, maxW) {
+  if (textWidth(handle) * 2 <= maxW) return { text: handle, scale: 2 };
+  let t = handle;
+  while (t.length > 1 && textWidth(t) > maxW) t = t.slice(0, -2) + '.';
+  return { text: t, scale: 1 };
+}
+
+const sameHandle = (a, b) => String(a || '').replace(/^@/, '').toLowerCase() === String(b || '').replace(/^@/, '').toLowerCase();
 
 /** Número pseudoaleatorio fijo en [0, 1) para un bloque del sello (mismo día, mismo desgaste). */
 export function wearNoise(x, y, seed) {
@@ -114,7 +153,9 @@ export function cardModel(entry, { game, instagram = null }) {
     boss: (game.boss || '').toUpperCase(),
     banner: Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? `DÍA ${entry.dayNumber}` : 'VICTORIA',
     date: cardDate(entry.date),
-    instagram: instagram ? `@${instagram}` : null,
+    // El @ del jugador; si es el mismo que la firma de la serie, no se repite.
+    instagram: instagram && !sameHandle(instagram, SERIES_HANDLE) ? `@${instagram}` : null,
+    series: SERIES_HANDLE,
     streak: Number.isInteger(entry.streak) && entry.streak > 0
       ? `RACHA DE DÍAS: ${entry.streak}`
       : null,
@@ -331,18 +372,24 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   y += winH + 10;
 
   // Pie: @, racha y la marca. Con sello (abajo a la derecha), el @ y la racha van a su izquierda.
-  const fx = model.stamp ? 104 : W / 2;
+  const fx = model.stamp ? FOOT_X : W / 2;
   const footH = (model.instagram ? GLYPH_H * 2 + 2 : 0) + (model.streak ? GLYPH_H : 0) + 8;
-  if (plates && footH > 8) plate(ctx, fx - 96, y - 4, 192, footH);
+  if (plates && footH > 8) plate(ctx, fx - FOOT_W / 2 - 6, y - 4, FOOT_W + 12, footH);
   if (model.instagram) {
-    text(model.instagram, fx, y, { scale: 2, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
+    // A la izquierda del sello caben FOOT_W px: un @ largo baja a tamaño 1 y, si aún no cabe,
+    // se corta (Instagram admite hasta 30 caracteres).
+    const { text: handle, scale } = fitHandle(model.instagram, FOOT_W);
+    text(handle, fx, y + (scale === 1 ? GLYPH_H / 2 : 0), { scale, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
     y += GLYPH_H * 2 + 2;
   }
   if (model.streak) text(model.streak, fx, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
   text("HORTELANO'S DAILY", fx, CARD_H - 14, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
 
-  // Sello del logo, estampado encima de todo.
+  // Sello del logo, estampado encima de todo, y la firma de la serie debajo.
   if (model.stamp) await drawStamp(ctx, doc, model.stamp, resolveUrl);
+  if (model.series) {
+    text(model.series, model.stamp ? model.stamp.cx : W / 2, CARD_H - 10, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
+  }
 
   const out = canvasOf(doc, W * CARD_SCALE, CARD_H * CARD_SCALE);
   const octx = out.getContext('2d');

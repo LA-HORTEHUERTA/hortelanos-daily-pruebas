@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const { hallOfFame } = await import('../runner/hall-of-fame.js');
 const { normalizeHistory } = await import('../runner/history.js');
-const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
+const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, SERIES_HANDLE, FOOT_W, FOOT_X, fitHandle, cardLayout, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
 const { hofRoomFor, HOF_ROOMS, ROOM_SCALE } = await import('../runner/hof-backgrounds.js');
 const { trainerPicFor } = await import('../runner/trainer-pics.js');
 const { existsSync } = await import('node:fs');
@@ -256,6 +256,36 @@ await test('sello: sin giro ni desgaste es el mismo dibujo; el desgaste quita p�
   for (let i = 0; i < worn.data.length; i += 4) if (worn.data[i + 3]) colors.add(`${worn.data[i]},${worn.data[i + 1]},${worn.data[i + 2]}`);
   assert.deepEqual([...colors].sort(), ['16,24,32', '248,208,48'], 'solo colores del logo (vecino más próximo)');
   for (let i = 0; i < 100; i += 1) { const n = wearNoise(i, i * 3, 7); assert.ok(n >= 0 && n < 1); }
+});
+
+await test('firma fija @ELHORTELANOO junto al sello: siempre; el @ del jugador aparte y sin repetir', () => {
+  const entry = { date: '2026-12-12', streak: 2, dayNumber: 3, team: [{ species: 'X', level: 5, sprite: null }] };
+  const game = { id: 'dailyred', name: 'Daily Red', boss: 'Red' };
+  assert.equal(SERIES_HANDLE, '@ELHORTELANOO');
+  const other = cardModel(entry, { game, instagram: 'otra_persona' });
+  assert.deepEqual([other.series, other.instagram], ['@ELHORTELANOO', '@otra_persona']);
+  const none = cardModel(entry, { game, instagram: null });
+  assert.deepEqual([none.series, none.instagram], ['@ELHORTELANOO', null], 'sin @: solo la firma');
+  for (const same of ['elhortelanoo', 'ElHortelanoo', '@elhortelanoo']) {
+    const m = cardModel(entry, { game, instagram: same });
+    assert.deepEqual([m.series, m.instagram], ['@ELHORTELANOO', null], `«${same}» no se repite`);
+  }
+});
+
+await test('el @ del jugador cabe a la izquierda del sello: grande si cabe, si no pequeño y recortado', async () => {
+  const { textWidth } = await import('../runner/pixel-font.js');
+  assert.equal(fitHandle('@ana', FOOT_W).scale, 2);
+  const mid = fitHandle('@JUGADOR_PRUEBA', FOOT_W);
+  assert.deepEqual([mid.text, mid.scale], ['@JUGADOR_PRUEBA', 1]);
+  const longest = fitHandle(`@${'W'.repeat(30)}`, FOOT_W);
+  assert.equal(longest.scale, 1);
+  assert.ok(textWidth(longest.text) <= FOOT_W, 'el de 30 caracteres no se sale');
+  const L = cardLayout(pngInfo(STAMP.path));
+  assert.ok(FOOT_X + FOOT_W / 2 + 6 <= L.stampLeft + 4, 'el pie no llega al sello');
+  assert.ok(L.stampTop > L.lastPlateBottom, `el sello (y ${L.stampTop}) no tapa el nombre del sexto Pokémon (hasta y ${L.lastPlateBottom})`);
+  assert.ok(L.stampBottom <= CARD_H, 'el sello cabe en la tarjeta');
+  assert.ok(L.seriesY + 9 <= CARD_H, 'la firma cabe debajo');
+  assert.ok(FOOT_X - FOOT_W / 2 - 6 >= 0, 'ni se sale por la izquierda');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

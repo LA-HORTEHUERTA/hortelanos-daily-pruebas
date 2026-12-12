@@ -12,7 +12,7 @@ Uso: python -I scripts/make-logo-stamp.py <logo.png> runner/brand/logo-stamp.png
 import sys
 from PIL import Image, ImageDraw
 
-SIZE = 72
+SIZE = 56
 # Colores de PAL (share-card.js) que usa el sello.
 PALETTE = {
     'ink': (0x10, 0x18, 0x20),
