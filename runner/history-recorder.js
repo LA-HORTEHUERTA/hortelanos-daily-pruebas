@@ -109,9 +109,9 @@ export function createHistoryRecorder({
       captureTeam(date);
     },
 
-    onRecorded({ date, won, end }) {
+    onRecorded({ date, won, end, dayNumber, streak }) {
       if (!enabled) return;
-      const { history } = recordBattleResult(date, { result: won ? 'won' : 'lost', end, at: now(), content });
+      const { history } = recordBattleResult(date, { result: won ? 'won' : 'lost', end, at: now(), content, dayNumber, streak });
       // Respaldo: si el día se quedó sin equipo y aún hay partida, leerlo ahora.
       if (!history.days[date]?.team && end !== 'abandoned') captureTeam(date);
     },

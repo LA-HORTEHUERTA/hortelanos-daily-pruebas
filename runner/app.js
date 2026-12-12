@@ -10,7 +10,7 @@ import { createStatsDiskMirror } from '../shell/desktop.js';
 import { previewTeamForSeed } from './team-preview.js';
 import { createHistoryRecorder } from './history-recorder.js';
 import { historyKeyFor } from './history.js';
-import { loadHistory } from './history-store.js';
+import { loadHistory, attachTeam } from './history-store.js';
 import { hallOfFame } from './hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from './share-card.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
@@ -87,6 +87,7 @@ let readGame = null;
 let pollTimer = null;
 let runDate = null;
 let battleSeen = false;
+let simulating = false; // ?simulate=1 en local: no publicar en el ranking
 let volume = 25;
 let starting = false;
 let titleDate = null;
@@ -231,7 +232,7 @@ let winSubmitPending = null;
 
 /** Publish win to shared ranking (UI lives in the launcher only). */
 async function publishWinIfNeeded(date, won) {
-  if (!won || practiceSeed || !gameId) return;
+  if (!won || practiceSeed || !gameId || simulating) return;
   if (isExpansionGame(gameId)) {
     if (date !== today() || (loadInstagramDeclined() && !loadInstagram())) return;
   }
@@ -852,6 +853,26 @@ async function boot() {
     get stats() { return { ...stats }; },
     get manifest() { return manifest; },
   };
+  // Prueba del camino «la tarjeta sale sola tras ganar» sin jugar un combate entero: solo en
+  // un servidor local y con ?simulate=1. Recorre el mismo watchGame con estados simulados
+  // (combate → victoria → fin) y no publica nada en el ranking.
+  if (['127.0.0.1', 'localhost'].includes(location.hostname) && params.get('simulate') === '1') {
+    window.hortelano.simulateDailyWin = ({ team = null, rom = null } = {}) => {
+      simulating = true;
+      runDate = today();
+      stats = loadStats();
+      battleSeen = false;
+      const states = [
+        { phase: PHASE.BATTLE, result: RESULT.NONE },
+        { phase: PHASE.FINISHED, result: RESULT.WON },
+      ];
+      readGame = () => states.shift() ?? null;
+      setState('playing');
+      watchGame();
+      if (team) attachTeam(runDate, team, 'rom', rom);
+      pollTimer = setInterval(watchGame, 50);
+    };
+  }
 }
 
 boot()

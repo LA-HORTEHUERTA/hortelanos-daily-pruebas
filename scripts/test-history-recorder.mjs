@@ -120,6 +120,10 @@ for (const manifest of manifests) {
     assert.deepEqual(day.team, TEAM);
     assert.equal(day.teamSource, 'rom');
     assert.equal(day.rom, ROM); // la ROM de la que se leyó el equipo
+    // «DÍA N» y racha de la tarjeta, guardados en el día de la victoria.
+    assert.equal(day.dayNumber, stats.wins + stats.losses);
+    assert.equal(day.streak, stats.dayStreak);
+    assert.ok(day.dayNumber >= 1 && day.streak >= 1);
     assert.equal(loadHistory().pending, null);
     assert.equal(reads.length, 1);
     assert.equal(reads[0].seed, daily.dailySeed(DATE));

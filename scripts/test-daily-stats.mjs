@@ -218,7 +218,7 @@ await test('hooks: markBattleStarted y recordResult avisan una sola vez y devuel
   assert.equal(recordResult(stats, '2026-12-12', false, 'left'), false);
   assert.deepEqual(calls, [
     ['start', { date: '2026-12-12' }],
-    ['recorded', { date: '2026-12-12', won: true, end: 'battle' }],
+    ['recorded', { date: '2026-12-12', won: true, end: 'battle', dayNumber: 1, streak: 1 }],
   ]);
 });
 
@@ -231,6 +231,8 @@ await test('hooks: salir sin resultado y partida abandonada llevan su final', ()
   settleAbandonedGame(stats);
   assert.deepEqual(calls.map((c) => c.end), ['left', 'abandoned']);
   assert.equal(calls[1].date, '2026-12-11');
+  // Número de combate y racha tras registrar cada día (10 y 11 seguidos).
+  assert.deepEqual(calls.map((c) => [c.dayNumber, c.streak]), [[1, 1], [2, 2]]);
   assert.equal(stats.losses, 2);
 });
 

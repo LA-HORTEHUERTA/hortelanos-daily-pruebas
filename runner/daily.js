@@ -185,7 +185,7 @@ export function recordResult(stats, date, won, end = 'battle') {
   stats.lastResult = won ? 'won' : 'lost';
   stats.pending = null;
   save(stats);
-  notify('onRecorded', { date, won, end });
+  notify('onRecorded', { date, won, end, dayNumber: stats.wins + stats.losses, streak: stats.dayStreak });
   return true;
 }
 

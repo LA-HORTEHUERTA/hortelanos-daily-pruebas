@@ -4,7 +4,11 @@
 //   Day = { result: "won"|"lost", end: "battle"|"left"|"abandoned"|"migrated"|null,
 //           at: <ms epoch>|null  (cuándo empezó el combate; si no se sabe, cuándo se registró),
 //           content: "<contentVersion>"|null, rom: "<sha256 de la ROM>"|null,
-//           team: [Mon]|null, teamSource: "preview"|"rom"|null }
+//           team: [Mon]|null, teamSource: "preview"|"rom"|null,
+//           dayNumber?, streak? }
+//     dayNumber y streak (paso 10): número de combate del jugador en ese daily (victorias +
+//     derrotas de las stats) y racha de días tras registrar ese día. Se guardan al registrar
+//     el resultado; solo están si se supieron (los días anteriores no los tienen).
 //   Mon = { id, level|null, item: <id>|false|null, moves: [<id>]|null,
 //           personality: u32|null, otId: u32|null, shiny: boolean|null, legacy? }
 //     shiny: el campo del bloque de archivo de Steven/Cintia; null en Red/Gold (se deriva de
@@ -171,7 +175,13 @@ export function normalizeDay(raw) {
     rom: normalizeRom(raw.rom),
     team,
     teamSource: team && TEAM_SOURCES.has(raw.teamSource) ? raw.teamSource : null,
+    ...(positiveInt(raw.dayNumber) ? { dayNumber: raw.dayNumber } : {}),
+    ...(positiveInt(raw.streak) ? { streak: raw.streak } : {}),
   };
+}
+
+function positiveInt(n) {
+  return Number.isSafeInteger(n) && n > 0;
 }
 
 /** Pendiente válido o null. */

@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const { hallOfFame, historyStreakAt } = await import('../runner/hall-of-fame.js');
+const { hallOfFame } = await import('../runner/hall-of-fame.js');
+const { normalizeHistory } = await import('../runner/history.js');
 const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL } = await import('../runner/share-card.js');
 const { teamReaderFor } = await import('../runner/history-team.js');
 const { HISTORY_VERSION } = await import('../runner/history.js');
@@ -37,25 +38,22 @@ for (const manifest of games) {
   const g = manifest.id;
   await test(`[${g}] solo victorias, la más reciente primero, y la primera marcada`, () => {
     const h = hist(g, {
-      '2026-12-08': day('lost', '2026-12-08'),
-      '2026-12-09': day('won', '2026-12-09'),
-      '2026-12-10': day('lost', '2026-12-10', team(), { end: 'abandoned' }),
-      '2026-12-11': day('won', '2026-12-11'),
-      '2026-12-12': day('won', '2026-12-12'),
+      '2026-12-08': day('lost', '2026-12-08', team(), { dayNumber: 7, streak: 5 }),
+      '2026-12-09': day('won', '2026-12-09', team(), { dayNumber: 8, streak: 6 }),
+      '2026-12-10': day('lost', '2026-12-10', team(), { end: 'abandoned', dayNumber: 9, streak: 7 }),
+      '2026-12-11': day('won', '2026-12-11', team(), { dayNumber: 10, streak: 8 }),
+      '2026-12-12': day('won', '2026-12-12'), // guardado sin número ni racha
     });
     const stats = { wins: 7, losses: 4, winStreak: 2, dayStreak: 9, lastPlayed: '2026-12-12', lastResult: 'won', pending: null };
-    const hof = hallOfFame(h, manifest, stats);
+    const hof = hallOfFame(normalizeHistory(h, g), manifest, stats);
     assert.deepEqual(hof.entries.map((e) => e.date), ['2026-12-12', '2026-12-11', '2026-12-09']);
     assert.deepEqual(hof.entries.map((e) => e.firstWin), [false, false, true]);
     assert.equal(hof.since, '2026-12-08');
     assert.equal(hof.countedWins, 7);
     assert.equal(hof.withoutTeam, 4, 'victorias de los contadores sin equipo registrado');
-    // Racha: historial (5 días seguidos el 12) o las stats si son mayores (último día jugado).
-    assert.equal(hof.entries[0].streak, 9);
-    assert.equal(hof.entries[1].streak, 4);
-    assert.equal(hof.entries[2].streak, 2);
-    // DÍA N: combate número N (11 en total; el 11 tiene un día después, el 9 tres).
-    assert.deepEqual(hof.entries.map((e) => e.dayNumber), [11, 10, 8]);
+    // DÍA N y racha: los guardados en el día de la victoria; sin ellos, null (no se calculan).
+    assert.deepEqual(hof.entries.map((e) => e.dayNumber), [null, 10, 8]);
+    assert.deepEqual(hof.entries.map((e) => e.streak), [null, 8, 6]);
     // Equipo listo para mostrar, con sprite.
     const view = hof.entries[0].team;
     assert.equal(view.length, 6);
@@ -63,7 +61,7 @@ for (const manifest of games) {
   });
 
   await test(`[${g}] tarjeta: juego, fecha, equipo 2×3, @ y racha; nunca una derrota`, () => {
-    const h = hist(g, { '2026-12-11': day('lost', '2026-12-11'), '2026-12-12': day('won', '2026-12-12') });
+    const h = hist(g, { '2026-12-11': day('lost', '2026-12-11'), '2026-12-12': day('won', '2026-12-12', team(), { dayNumber: 2, streak: 2 }) });
     const hof = hallOfFame(h, manifest, { wins: 1, losses: 1, dayStreak: 2, lastPlayed: '2026-12-12' });
     const model = cardModel(hof.entries[0], { game: { id: g, name: manifest.name, boss: manifest.client.bossLabel }, instagram: 'hortelano.fan' });
     assert.equal(model.title, manifest.name.toUpperCase());
@@ -71,7 +69,7 @@ for (const manifest of games) {
     assert.equal(model.banner, 'DÍA 2');
     assert.equal(model.date, '12 DIC 2026');
     assert.equal(model.instagram, '@hortelano.fan');
-    assert.equal(model.streak, 'RACHA: 2 DÍAS');
+    assert.equal(model.streak, 'RACHA DE DÍAS: 2');
     assert.equal(model.team.length, 6);
     assert.ok(model.team.every((m) => m.name && m.sprite && m.level === 'NV. 100'));
     assert.equal(model.filename, `hortelanos-daily-${g}-2026-12-12.png`);
@@ -91,7 +89,7 @@ await test('días sin equipo: salen en el Hall of Fame pero no tienen tarjeta; s
   const model = cardModel(withTeam.entries[0], { game: { id: manifest.id, name: manifest.name } });
   assert.equal(model.banner, 'VICTORIA');
   assert.equal(model.instagram, null);
-  assert.equal(model.streak, 'RACHA: 1 DÍA');
+  assert.equal(model.streak, null, 'sin racha guardada no se inventa');
 });
 
 await test('historial vacío o sin victorias: lista vacía y todas las victorias de los contadores sin equipo', () => {
@@ -101,11 +99,18 @@ await test('historial vacío o sin victorias: lista vacía y todas las victorias
   assert.equal(hof.withoutTeam, 3);
 });
 
-await test('racha en el historial: días seguidos que acaban en la fecha', () => {
-  const h = hist('x', { '2026-11-30': {}, '2026-12-01': {}, '2026-12-03': {} });
-  assert.equal(historyStreakAt(h, '2026-12-01'), 2); // cruza el cambio de mes
-  assert.equal(historyStreakAt(h, '2026-12-03'), 1);
-  assert.equal(historyStreakAt(h, '2026-12-02'), 0);
+await test('dayNumber y streak se guardan solo si son enteros positivos', () => {
+  const n = normalizeHistory(hist('dailyred', {
+    '2026-12-01': day('won', '2026-12-01', team(), { dayNumber: 3, streak: 2 }),
+    '2026-12-02': day('won', '2026-12-02', team(), { dayNumber: 0, streak: -1 }),
+    '2026-12-03': day('won', '2026-12-03', team(), { dayNumber: '4', streak: 1.5 }),
+  }), 'dailyred');
+  assert.equal(n.days['2026-12-01'].dayNumber, 3);
+  assert.equal(n.days['2026-12-01'].streak, 2);
+  for (const d of ['2026-12-02', '2026-12-03']) {
+    assert.equal('dayNumber' in n.days[d], false, d);
+    assert.equal('streak' in n.days[d], false, d);
+  }
 });
 
 await test('formato: 1080×1920 (9:16) por escala entera, paleta de colores GBA (múltiplos de 8), fecha y archivo', () => {

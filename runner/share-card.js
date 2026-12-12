@@ -59,7 +59,7 @@ export function cardModel(entry, { game, instagram = null }) {
     date: cardDate(entry.date),
     instagram: instagram ? `@${instagram}` : null,
     streak: Number.isInteger(entry.streak) && entry.streak > 0
-      ? `RACHA: ${entry.streak} ${entry.streak === 1 ? 'DÍA' : 'DÍAS'}`
+      ? `RACHA DE DÍAS: ${entry.streak}`
       : null,
     firstWin: Boolean(entry.firstWin),
     team: entry.team.slice(0, 6).map((m) => ({
