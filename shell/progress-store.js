@@ -112,6 +112,26 @@ export function createProgressStore({ storage = globalThis.localStorage, disk = 
     }
   }
 
+  /**
+   * Vuelve a dejar un juego como `before`, escribiendo solo lo que llegó a cambiar (una
+   * escritura que falló no cambió nada, y con localStorage lleno no hace falta repetirla).
+   * Devuelve true si todo quedó como antes, también en disco.
+   */
+  async function restoreGame(game, { stats, history }) {
+    const wanted = [
+      [game.statsKey, normalizeStats(stats ?? {})],
+      [game.historyKey, history ?? emptyHistory(game.id)],
+    ];
+    let ok = true;
+    for (const [key, value] of wanted) {
+      if (!same(readLocal(key), value)) writeLocal(key, value);
+      if (disk) {
+        try { await disk.save(key, value); } catch { ok = false; }
+      }
+    }
+    return ok;
+  }
+
   function loadBackupLocal() {
     const raw = readLocal(BACKUP_KEY);
     return raw?.format === BACKUP_FORMAT ? raw : null;
@@ -162,10 +182,27 @@ export function createProgressStore({ storage = globalThis.localStorage, disk = 
     }
     const applied = [];
     const diskErrors = [];
-    for (const g of changes) {
-      const error = await writeGame(byId.get(g.id), { stats: g.stats.after, history: g.history.after });
-      applied.push(g.id);
-      if (error) diskErrors.push({ id: g.id, error });
+    const touched = [];
+    try {
+      for (const g of changes) {
+        touched.push(g);
+        const error = await writeGame(byId.get(g.id), { stats: g.stats.after, history: g.history.after });
+        applied.push(g.id);
+        if (error) diskErrors.push({ id: g.id, error });
+      }
+    } catch (err) {
+      // Falló una escritura a mitad (p. ej. localStorage lleno): se deja todo como estaba,
+      // también el juego que falló a medias (stats escritas, historial no). Si volver atrás
+      // también falla, la copia se queda para poder deshacer a mano (checkUndo acepta los
+      // juegos que ya están como antes).
+      let restored = true;
+      for (const g of touched) {
+        try {
+          if (!(await restoreGame(byId.get(g.id), { stats: g.stats.before, history: g.history.before }))) restored = false;
+        } catch { restored = false; }
+      }
+      if (restored) await clearBackup();
+      throw err;
     }
     return { applied, diskErrors };
   }
@@ -185,7 +222,11 @@ export function createProgressStore({ storage = globalThis.localStorage, disk = 
       const now = await readGame(game);
       const statsNow = normalizeStats(now.stats ?? {});
       const historyNow = now.history ?? emptyHistory(id);
-      if (!same(statsNow, entry.written.stats) || !same(historyNow, entry.written.history)) changed.push(id);
+      // Cada parte (stats, historial) tiene que estar como se escribió o ya como antes (un
+      // deshacer o una importación a medias): deshacer le vuelve a escribir lo de antes.
+      const statsOk = same(statsNow, entry.written.stats) || same(statsNow, normalizeStats(entry.before.stats ?? {}));
+      const historyOk = same(historyNow, entry.written.history) || same(historyNow, entry.before.history ?? emptyHistory(id));
+      if (!statsOk || !historyOk) changed.push(id);
     }
     return { ok: changed.length === 0, backup, changed };
   }
@@ -200,6 +241,9 @@ export function createProgressStore({ storage = globalThis.localStorage, disk = 
       const error = await writeGame(byId.get(id), entry.before);
       if (error) diskErrors.push({ id, error });
     }
+    // Si el disco no se pudo escribir, lo importado sigue allí y volvería al unir las copias
+    // en el siguiente arranque: la copia se queda para poder repetir el deshacer.
+    if (diskErrors.length) return { ok: false, incomplete: true, changed: [], diskErrors };
     await clearBackup();
     return { ok: true, changed: [], diskErrors };
   }

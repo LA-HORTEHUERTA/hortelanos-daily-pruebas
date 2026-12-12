@@ -304,7 +304,19 @@ export function planGameImport({ gameId, local, incoming, today }) {
       plan.warnings.push('Las estadísticas del archivo no son válidas y se ignoran.');
     } else {
       plan.stats.file = fileStats;
-      const after = normalizeStats(pickRicherStats(local.stats, fileStats));
+      let after = normalizeStats(pickRicherStats(local.stats, fileStats));
+      // Las del archivo pueden tener más combates pero ser más antiguas que las de este PC.
+      // Los contadores no se recalculan, pero lo que dice «dónde va este PC» (último día
+      // jugado, su resultado y el combate de hoy a medias) se conserva: si no, el launcher
+      // dejaría volver a jugar un día ya jugado aquí, o perdería un combate en marcha.
+      const mine = normalizeStats(local.stats);
+      if (mine && mine.lastPlayed && (!after.lastPlayed || mine.lastPlayed > after.lastPlayed)) {
+        after = { ...after, lastPlayed: mine.lastPlayed, lastResult: mine.lastResult };
+        plan.warnings.push(`Las estadísticas son las del archivo, pero se conserva que en este PC se jugó por última vez el ${mine.lastPlayed}.`);
+      }
+      if (mine && mine.pending && (!after.pending || mine.pending > after.pending) && !(after.lastPlayed && after.lastPlayed >= mine.pending)) {
+        after = { ...after, pending: mine.pending };
+      }
       plan.stats.after = after;
       if (statsEqual(after, local.stats)) plan.stats.chosen = statsEqual(after, fileStats) ? 'same' : 'local';
       else plan.stats.chosen = 'file';

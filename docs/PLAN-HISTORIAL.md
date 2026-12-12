@@ -315,6 +315,21 @@ Pendiente:
 - **Volver a una versión anterior del launcher**: un archivo de una versión más nueva se rechaza entero; un historial más nuevo dentro del archivo, o en este PC, deja fuera solo ese juego, con el motivo en el resumen. Nada se sobrescribe con datos que este launcher no entiende.
 - **Detalles del revisor** (sección 8): el archivo se normaliza antes de fusionar ✅; el combate de hoy a medias se compara por hora con el día importado ✅; los contadores pueden divergir del historial y la interfaz lo avisa ✅.
 
+### Segunda revisión externa (12/12/2026, subagente Sonnet, ojos nuevos)
+
+Centrada en importar, copia de seguridad, deshacer y migración v1 → v2. Tres fallos reproducidos por el revisor, arreglados con tests (rompiendo cada arreglo fallan los tests que deben):
+1. **Stats del archivo con más combates pero más antiguas** (media): `pickRicherStats` se quedaba con ellas y el launcher dejaba volver a jugar hoy un día ya jugado en este PC. Ahora los contadores son los del archivo, pero se conserva el último día jugado aquí, su resultado y el combate de hoy a medias, con un aviso en el resumen.
+2. **Escritura que falla a mitad de la importación** (media-baja, p. ej. localStorage lleno): quedaba una importación a medias que no se podía deshacer. Ahora se vuelven a dejar como estaban los juegos ya escritos (solo lo que llegó a cambiar) y se borra la copia; si volver atrás también falla, la copia se queda y deshacer funciona (cada parte puede estar como se escribió o ya como antes).
+3. **Deshacer con el disco fallando** (baja): localStorage volvía atrás pero el disco no, y lo importado reaparecía al unir las copias en el siguiente arranque. Ahora ese deshacer no se da por hecho: la copia se queda, el diálogo pide repetirlo, y al repetirlo con el disco bien queda como antes.
+
+Probables, sin arreglar (bajos, anotados):
+- `mergeHistory`: si el ganador tiene `rom` pero no equipo y el perdedor trae equipo de otra `rom`, el equipo se copia con la `rom` del ganador. Que exista un día con `rom` y sin equipo no pasa hoy (la `rom` se guarda junto con el equipo leído).
+- `normalizeHistory` trata un `v` no entero o `days` en forma de lista como historial vacío; solo con datos ya corruptos.
+- Copia de seguridad en disco de historiales muy grandes: si tarda más de 1,5 s, la importación se rechaza (falla sin cambiar nada).
+- `newestPending`: en la misma fecha prefiere el pendiente con equipo aunque empezara después. Raro.
+
+Revisado y correcto según el revisor: lectura del archivo, migración v1 → v2, `mergeImportedHistory`, `firstAttempt`, `normalizeStats`/`pickRicherStats`, unión local + disco (nunca se escribe sobre un disco no leído), `checkUndo`, copia antes de escribir y relectura al confirmar.
+
 ### Pruebas
 
 - `scripts/test-progress-transfer.mjs` (en `npm test`): archivo (exportar, leer, rechazos), fusión en los cuatro juegos (unión, primer intento en los dos sentidos, combates a medias de los dos lados, pendiente de hoy, hora desconocida, equipo completado, días futuros), normalización y rechazos por juego, stats sin recalcular, plan completo e idempotencia, guardado (unión local + disco en los cuatro, importar → copia → deshacer exacto en los cuatro, deshacer bloqueado tras jugar, disco ilegible, copia que no se puede guardar, historial local más nuevo) y un daily nuevo solo con su manifest. Rompiendo a propósito siete protecciones (pendientes, días futuros, pendiente de hoy, comprobación de deshacer, lectura del disco, pickRicherStats), fallan los tests que deben.

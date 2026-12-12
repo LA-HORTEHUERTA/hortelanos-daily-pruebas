@@ -351,12 +351,16 @@ async function confirmUndo() {
   try {
     const progress = await progressStore();
     const res = await progress.undoImport(currentGames());
+    if (res.incomplete) {
+      ui.modalStatus.textContent = 'No se pudo escribir la copia en disco de algún juego: lo importado volvería al abrir el launcher. Vuelve a intentarlo.';
+      return;
+    }
     if (!res.ok) {
       ui.modalStatus.textContent = 'Ya no se puede deshacer: algo ha cambiado desde la importación.';
       return;
     }
     closeModal();
-    setStatus(`Importación deshecha.${res.diskErrors.length ? ' No se pudo escribir la copia en disco de algún juego.' : ''}`, res.diskErrors.length ? 'warn' : 'ok');
+    setStatus('Importación deshecha.', 'ok');
     await refreshUndo();
   } catch (err) {
     ui.modalStatus.textContent = `No se pudo deshacer: ${errorText(err)}`;

@@ -11,10 +11,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const store = new Map();
 let quotaFull = false;
+let failKeys = new Set(); // claves cuya escritura falla (localStorage lleno a mitad)
+let failWrite = () => false; // o una función (clave) => true para fallar a voluntad
 globalThis.localStorage = {
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => {
-    if (quotaFull) throw new Error('QuotaExceededError');
+    if (quotaFull || failKeys.has(k) || failWrite(k)) throw new Error('QuotaExceededError');
     store.set(k, String(v));
   },
   removeItem: (k) => { store.delete(k); },
@@ -38,6 +40,8 @@ const quietError = console.error;
 async function test(name, fn) {
   store.clear();
   quotaFull = false;
+  failKeys = new Set();
+  failWrite = () => false;
   console.warn = () => {};
   console.error = () => {};
   try {
@@ -81,15 +85,17 @@ const localState = (game, s, h) => ({ stats: s ? normalizeStats(s) : null, histo
 
 function memoryDisk(initial = {}, { failLoad = false, failSave = false } = {}) {
   const data = new Map(Object.entries(initial).map(([k, v]) => [k, structuredClone(v)]));
+  const ctl = { failSave };
   return {
     data,
+    ctl,
     disk: {
       load: async (key) => {
         if (failLoad) throw new Error('timeout');
         return data.has(key) ? structuredClone(data.get(key)) : null;
       },
       save: async (key, value) => {
-        if (failSave) throw new Error('disk full');
+        if (ctl.failSave === true || (ctl.failSave instanceof Set && ctl.failSave.has(key))) throw new Error('disk full');
         data.set(key, structuredClone(value));
       },
     },
@@ -432,6 +438,85 @@ await test('si la copia de seguridad no se puede guardar, no se importa nada', a
   await assert.rejects(() => progress.applyImport(plan, games));
   assert.equal(readLocal(gold.statsKey).wins, 1);
   assert.equal(store.has(BACKUP_KEY), false);
+});
+
+await test('stats del archivo con más combates pero más antiguas: se conserva que hoy ya se jugó aquí (y el combate a medias)', () => {
+  const local = { dailygold: localState('dailygold', stats(5, 0, TODAY, { lastResult: 'won' }), hist('dailygold', { [TODAY]: day('won', at(TODAY)) })) };
+  const file = parseProgressFile(JSON.stringify(buildProgressFile({ games: [{ id: 'dailygold', stats: stats(10, 2, '2026-12-09', { lastResult: 'lost' }), history: hist('dailygold', { '2026-12-09': day('lost', at('2026-12-09')) }) }] })));
+  const g = planImport({ file, local, catalog, today: TODAY }).games[0];
+  assert.equal(g.stats.after.wins, 10, 'los contadores son los del archivo');
+  assert.equal(g.stats.after.losses, 2);
+  assert.equal(g.stats.after.lastPlayed, TODAY, 'hoy ya jugado en este PC: no se puede volver a jugar');
+  assert.equal(g.stats.after.lastResult, 'won');
+  assert.ok(g.warnings.some((w) => /se conserva que en este PC se jugó por última vez el 2026-12-12/.test(w)));
+
+  const midBattle = { dailygold: localState('dailygold', stats(5, 0, '2026-12-11', { pending: TODAY }), hist('dailygold', { '2026-12-11': day('won', at('2026-12-11')) }, { date: TODAY, at: at(TODAY), content: null, rom: null, team: null, teamSource: null })) };
+  const g2 = planImport({ file, local: midBattle, catalog, today: TODAY }).games[0];
+  assert.equal(g2.stats.after.pending, TODAY, 'el combate de hoy a medias sigue pendiente (se cerrará como abandono si no acaba)');
+  assert.equal(g2.stats.after.lastPlayed, '2026-12-11');
+});
+
+await test('importar falla a mitad (localStorage lleno en el segundo juego): todo vuelve como estaba y no queda copia', async () => {
+  const [g1, g2] = games;
+  const before1 = { s: stats(1, 0, '2026-12-01'), h: hist(g1.id, { '2026-12-01': day('won', at('2026-12-01')) }) };
+  const before2 = { s: stats(2, 0, '2026-12-02'), h: hist(g2.id, { '2026-12-02': day('won', at('2026-12-02')) }) };
+  store.set(g1.statsKey, JSON.stringify(before1.s)); store.set(g1.historyKey, JSON.stringify(before1.h));
+  store.set(g2.statsKey, JSON.stringify(before2.s)); store.set(g2.historyKey, JSON.stringify(before2.h));
+  const { disk, data } = memoryDisk({ [g1.statsKey]: before1.s, [g1.historyKey]: before1.h, [g2.statsKey]: before2.s, [g2.historyKey]: before2.h });
+  const progress = createProgressStore({ disk });
+  const file = parseProgressFile(JSON.stringify(buildProgressFile({ games: [g1, g2].map((g) => ({ id: g.id, stats: stats(9, 0, '2026-12-09'), history: hist(g.id, { '2026-12-09': day('won', at('2026-12-09')) }) })) })));
+  const plan = planImport({ file, local: await progress.readAll(games), catalog, today: TODAY });
+  failKeys = new Set([g2.historyKey]);
+  await assert.rejects(() => progress.applyImport(plan, games), /Quota/);
+  failKeys = new Set();
+  assert.deepEqual(readLocal(g1.statsKey), normalizeStats(before1.s));
+  assert.deepEqual(readLocal(g1.historyKey), before1.h);
+  assert.deepEqual(readLocal(g2.statsKey), normalizeStats(before2.s), 'el juego que falló a medias también vuelve');
+  assert.deepEqual(data.get(g1.historyKey), before1.h);
+  assert.equal(store.has(BACKUP_KEY), false);
+  assert.equal(await progress.loadBackup(), null);
+});
+
+await test('importar falla a mitad y volver atrás también falla: queda la copia y se puede deshacer', async () => {
+  const [g1, g2] = games;
+  const before1 = { s: stats(1, 0, '2026-12-01'), h: hist(g1.id, { '2026-12-01': day('won', at('2026-12-01')) }) };
+  store.set(g1.statsKey, JSON.stringify(before1.s)); store.set(g1.historyKey, JSON.stringify(before1.h));
+  const { disk } = memoryDisk({ [g1.statsKey]: before1.s, [g1.historyKey]: before1.h });
+  const progress = createProgressStore({ disk });
+  const file = parseProgressFile(JSON.stringify(buildProgressFile({ games: [g1, g2].map((g) => ({ id: g.id, stats: stats(9, 0, '2026-12-09'), history: hist(g.id, { '2026-12-09': day('won', at('2026-12-09')) }) })) })));
+  const plan = planImport({ file, local: await progress.readAll(games), catalog, today: TODAY });
+  // El primer juego se escribe; el segundo falla en el historial; volver atrás sus stats
+  // (segunda escritura de esa clave) también falla.
+  let g2StatsWrites = 0;
+  failWrite = (k) => k === g2.historyKey || (k === g2.statsKey && ++g2StatsWrites > 1);
+  await assert.rejects(() => progress.applyImport(plan, games));
+  failWrite = () => false;
+  assert.ok(store.has(BACKUP_KEY), 'la copia se queda');
+  failKeys = new Set();
+  const check = await progress.checkUndo(games);
+  assert.equal(check.ok, true, `juegos como antes o como se escribieron: ${check.changed}`);
+  assert.equal((await progress.undoImport(games)).ok, true);
+  assert.deepEqual(readLocal(g1.historyKey), before1.h);
+});
+
+await test('deshacer con el disco fallando: no se da por hecho y se puede repetir; lo importado no vuelve', async () => {
+  const before = { s: stats(1, 0, '2026-12-01'), h: hist('dailygold', { '2026-12-01': day('won', at('2026-12-01')) }) };
+  store.set(gold.statsKey, JSON.stringify(before.s)); store.set(gold.historyKey, JSON.stringify(before.h));
+  const { disk, ctl } = memoryDisk({ [gold.statsKey]: before.s, [gold.historyKey]: before.h });
+  const progress = createProgressStore({ disk });
+  const file = parseProgressFile(JSON.stringify(buildProgressFile({ games: [{ id: 'dailygold', stats: stats(9, 0, '2026-12-09'), history: hist('dailygold', { '2026-12-09': day('won', at('2026-12-09')) }) }] })));
+  await progress.applyImport(planImport({ file, local: await progress.readAll(games), catalog, today: TODAY }), games);
+  ctl.failSave = new Set([gold.historyKey]);
+  const first = await progress.undoImport(games);
+  assert.equal(first.ok, false);
+  assert.equal(first.incomplete, true);
+  assert.ok(await progress.loadBackup(), 'la copia sigue para repetir');
+  ctl.failSave = false;
+  const second = await progress.undoImport(games);
+  assert.equal(second.ok, true);
+  const now = await createProgressStore({ disk }).readGame(gold);
+  assert.deepEqual(Object.keys(now.history.days), ['2026-12-01'], 'al unir local y disco no reaparece lo importado');
+  assert.equal(now.stats.wins, 1);
 });
 
 await test('historial local de una versión más nueva (launcher anterior): ese juego no se importa', async () => {
