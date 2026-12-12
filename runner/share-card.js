@@ -70,12 +70,43 @@ export function cardLayout(stampSize = { width: 55, height: 56 }) {
 export const FOOT_X = 96;
 export const FOOT_W = 168;
 
+/**
+ * Ajusta un texto al ancho `maxW`: prueba los tamaños de `scales` en orden y, si ni con el último
+ * cabe, lo recorta con «.». Sirve para cualquier daily nuevo, sea cual sea su nombre o su jefe.
+ */
+export function fitText(str, maxW, scales = [2, 1]) {
+  for (const scale of scales) {
+    if (textWidth(str) * scale <= maxW) return { text: str, scale };
+  }
+  const scale = scales.at(-1);
+  let t = str;
+  while (t.length > 1 && textWidth(t) * scale > maxW) t = t.slice(0, -2) + '.';
+  return { text: t, scale };
+}
+
 /** El @ del jugador a tamaño 2 si cabe en `maxW`; si no, a tamaño 1, recortado si hace falta. */
 export function fitHandle(handle, maxW) {
-  if (textWidth(handle) * 2 <= maxW) return { text: handle, scale: 2 };
-  let t = handle;
-  while (t.length > 1 && textWidth(t) > maxW) t = t.slice(0, -2) + '.';
-  return { text: t, scale: 1 };
+  return fitText(handle, maxW, [2, 1]);
+}
+
+// Hueco del texto de la cabecera dentro de su panel (x 30–240): a la derecha del entrenador
+// (x 14–78) si lo hay.
+export function headerTextBox(hasTrainer) {
+  const left = hasTrainer ? 82 : 36;
+  const right = 234;
+  return { cx: Math.round((left + right) / 2), w: right - left };
+}
+
+/** Las tres líneas de la cabecera (juego, contra quién, fecha), ya ajustadas al hueco. */
+export function headerLines(model, hasTrainer) {
+  const box = headerTextBox(hasTrainer);
+  return {
+    cx: box.cx,
+    w: box.w,
+    title: fitText(model.title, box.w, [2, 1]),
+    versus: fitText(model.boss ? `VICTORIA CONTRA ${model.boss}` : 'VICTORIA', box.w, [1]),
+    date: fitText(model.date, box.w, [1]),
+  };
 }
 
 const sameHandle = (a, b) => String(a || '').replace(/^@/, '').toLowerCase() === String(b || '').replace(/^@/, '').toLowerCase();
@@ -331,13 +362,16 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   const headTop = y - 4;
   const headH = GLYPH_H * 4 + 14;
   if (plates || trainer) plate(ctx, 30, headTop, W - 60, headH);
-  // Con el entrenador a la izquierda, el texto se corre a la derecha para no pisarlo.
-  const tx = trainer ? W / 2 + 18 : W / 2;
-  text(model.title, tx, y, { scale: 2, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
+  // Con el entrenador a la izquierda, el texto se corre a la derecha para no pisarlo, y cada
+  // línea se ajusta al hueco (nombre del daily y jefe pueden ser largos en un daily nuevo).
+  const head = headerLines(model, Boolean(trainer));
+  const tx = head.cx;
+  const { title, versus } = head;
+  text(title.text, tx, y + (title.scale === 1 ? GLYPH_H / 2 : 0), { scale: title.scale, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
   y += GLYPH_H * 2 + 4;
-  text(model.boss ? `VICTORIA CONTRA ${model.boss}` : 'VICTORIA', tx, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
+  text(versus.text, tx, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
   y += GLYPH_H + 2;
-  text(model.date, tx, y, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
+  text(head.date.text, tx, y, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
   y += GLYPH_H + 8;
   // El entrenador derrotado, de pie sobre el borde inferior del panel de la cabecera.
   if (trainer) ctx.drawImage(trainer, 14, headTop + headH - 64, 64, 64);

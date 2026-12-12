@@ -317,6 +317,13 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
     } else {
       days[date] = winner;
     }
+    // «DÍA N» y racha: si el intento que gana no los guardó (launcher anterior al paso 10) y el
+    // otro es el mismo combate (mismo resultado), se toman de él en vez de perderlos.
+    if (winner.result === loser.result) {
+      for (const key of ['dayNumber', 'streak']) {
+        if (days[date][key] == null && loser[key] != null) days[date] = { ...days[date], [key]: loser[key] };
+      }
+    }
   }
   const sorted = Object.fromEntries(Object.keys(days).sort().map((d) => [d, days[d]]));
   const keptPending = pending === 'newest' ? newestPending(a.pending, b.pending) : (a.pending ?? null);

@@ -9,6 +9,7 @@ import {
 import { createStatsDiskMirror } from '../shell/desktop.js';
 import { previewTeamForSeed } from './team-preview.js';
 import { createHistoryRecorder } from './history-recorder.js';
+import { createCardTrigger } from './card-trigger.js';
 import { historyKeyFor } from './history.js';
 import { loadHistory, attachTeam } from './history-store.js';
 import { hallOfFame } from './hall-of-fame.js';
@@ -87,7 +88,7 @@ let readGame = null;
 let pollTimer = null;
 let runDate = null;
 let battleSeen = false;
-let simulating = false; // ?simulate=1 en local: no publicar en el ranking
+let simulating = false; // victoria simulada (dev/simulate.js): no publicar en el ranking
 let volume = 25;
 let starting = false;
 let titleDate = null;
@@ -182,7 +183,6 @@ function renderTitle() {
 
 // --- Tarjeta para compartir (paso 10b): aparece al ganar y se puede volver a abrir.
 
-let cardShownFor = null; // fecha cuya tarjeta ya se abrió sola en esta sesión
 let cardCanvas = null;
 let cardFile = null;
 
@@ -222,11 +222,12 @@ async function openShareCard() {
   }
 }
 
-function maybeAutoOpenCard() {
-  if (cardShownFor === titleDate || resultFor(stats, titleDate) !== 'won' || !todayCardEntry()) return;
-  cardShownFor = titleDate;
-  void openShareCard();
-}
+const cardTrigger = createCardTrigger({
+  open: () => { void openShareCard(); },
+  hasEntry: () => Boolean(todayCardEntry()),
+  isTitle: () => app.dataset.state === 'title',
+  refresh: () => renderTitle(),
+});
 
 let winSubmitPending = null;
 
@@ -364,6 +365,7 @@ function watchGame() {
       const url = new URL(location.href);
       url.searchParams.delete('seed');
       history.replaceState(null, '', url);
+      cardTrigger.practiceEnded();
       endDailyGame(1000);
     }
     return;
@@ -380,7 +382,10 @@ function watchGame() {
     const won = status.result === RESULT.WON;
     const before = resultFor(stats, runDate);
     recordResult(stats, runDate, won);
-    if (!before && won) publishWinIfNeeded(runDate, true);
+    if (!before && won) {
+      cardTrigger.dailyWon(runDate);
+      publishWinIfNeeded(runDate, true);
+    }
   }
   if (status.phase === PHASE.FINISHED) endDailyGame(1000);
 }
@@ -392,7 +397,7 @@ function endDailyGame(delayMs) {
     stopEmulator();
     renderTitle();
     setState('title');
-    maybeAutoOpenCard();
+    cardTrigger.titleShown(titleDate);
   }, delayMs);
 }
 
@@ -812,6 +817,7 @@ async function boot() {
       return res.ok ? res.json() : null;
     },
     diskMirror: await createStatsDiskMirror(historyKeyFor(manifest)),
+    onTeamSaved: ({ date }) => { if (date === titleDate) cardTrigger.teamSaved(date); },
   });
   configureDaily({
     statsKey: manifest.client.statsKey,
@@ -853,25 +859,27 @@ async function boot() {
     get stats() { return { ...stats }; },
     get manifest() { return manifest; },
   };
-  // Prueba del camino «la tarjeta sale sola tras ganar» sin jugar un combate entero: solo en
-  // un servidor local y con ?simulate=1. Recorre el mismo watchGame con estados simulados
-  // (combate → victoria → fin) y no publica nada en el ranking.
+  // ?simulate=1 solo en el servidor de desarrollo: el módulo vive en dev/, que no se empaqueta.
   if (['127.0.0.1', 'localhost'].includes(location.hostname) && params.get('simulate') === '1') {
-    window.hortelano.simulateDailyWin = ({ team = null, rom = null } = {}) => {
-      simulating = true;
-      runDate = today();
-      stats = loadStats();
-      battleSeen = false;
-      const states = [
-        { phase: PHASE.BATTLE, result: RESULT.NONE },
-        { phase: PHASE.FINISHED, result: RESULT.WON },
-      ];
-      readGame = () => states.shift() ?? null;
-      setState('playing');
-      watchGame();
-      if (team) attachTeam(runDate, team, 'rom', rom);
-      pollTimer = setInterval(watchGame, 50);
-    };
+    import('../dev/simulate.js')
+      .then((m) => m.install({
+        setSimulating: (v) => { simulating = v; },
+        states: () => [
+          { phase: PHASE.BATTLE, result: RESULT.NONE },
+          { phase: PHASE.FINISHED, result: RESULT.WON },
+        ],
+        startRun: (read) => {
+          runDate = today();
+          stats = loadStats();
+          battleSeen = false;
+          readGame = read;
+          setState('playing');
+          watchGame();
+          pollTimer = setInterval(watchGame, 50);
+        },
+        attachTeam: (team, rom) => attachTeam(runDate, team, 'rom', rom),
+      }, window.hortelano))
+      .catch(() => {}); // app empaquetada: no hay dev/
   }
 }
 

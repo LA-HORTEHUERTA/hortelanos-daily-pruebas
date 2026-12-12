@@ -19,11 +19,15 @@
       "source": "pret/pokegold 5141f8d (el juego original): maps/HallOfFame.blk, data/tilesets/ice_path_metatiles.bin, gfx/tilesets/ice_path.png e ice_path_palette_map.asm (el mapa usa TILESET_ICE_PATH), colores de gfx/tilesets/bg_tiles.pal: entorno INDOOR y PALETTE_DAY → .IndoorColors de día ($20–$26 y $07)",
       "palette": "colores de 5 bits de la GBC; 9 colores",
       "script": "python -I scripts/render-hof-room.py gold <repo pokegold> runner/backgrounds/hall-of-fame/pokegold-5141f8d.png"
+    },
+    "platino-captura.png": {
+      "room": "Platino: Salón de la Fama de Sinnoh (pantalla de arriba de la DS, 256×192 px a 1×)",
+      "source": "Captura aportada por Javier (sala-platino.png, 768×576 = 256×192 ampliada ×3 sin suavizado; se reduce a 1× comprobando que cada bloque de 3×3 es de un solo color). No se puede sacar de la ROM de Daily Cintia (lleva la sala de Rojo Fuego) ni dibujar desde datos de mapa (la sala es 3D).",
+      "people": "Salen el protagonista, CINTIA y el Profesor Serbal de pie en el centro (escena del Salón de la Fama). Decisión de Javier: se usa tal cual; si estorban, la recapturará sin personajes.",
+      "palette": "colores de 5 bits; 170 colores reducidos a 16 sin tramado",
+      "script": "python -I scripts/render-hof-room.py capture <sala-platino.png> runner/backgrounds/hall-of-fame/platino-captura.png"
     }
   },
-  "missing": {
-    "dailycintia": "Sala de Platino (Sinnoh): no está en la ROM ni se puede dibujar desde datos de mapa (es 3D). Javier la capturará como sala-platino.png (256×192, pantalla de arriba de la DS, a 1×)."
-  },
   "scale": "Todas las salas se dibujan con el mismo factor entero, sea GBC, GBA o DS: ×2 en la tarjeta de 270×480 (cada píxel del juego = 2 píxeles de la tarjeta = 8 px en el PNG de 1080×1920) y ×4 en la pantalla del Hall of Fame. Así el píxel de todos los fondos mide lo mismo.",
-  "verified": "La sala de Rojo Fuego no se puede ver jugando (los dailies empiezan en su propio mapa y no llevan a la sala). Para validar el dibujo, el mismo código dibujó el mapa de inicio de Daily Red (DailyRed_Summit, tilesets general + navel_rock, map.bin del parche de Daily Red) y se comparó con dos capturas del emulador: la estructura coincide en el 98,9 % y el 99,0 % de los píxeles (cada color del dibujo corresponde siempre al mismo color del juego; lo que no coincide son el jugador y los copos de nieve). Los colores exactos no se pudieron comparar: el clima de nieve de la cima oscurece la paleta. Las salas de Oro y Esmeralda no se han comparado con el juego original (no hay ROM original en el proyecto)."
+  "verified": "La sala de Rojo Fuego no se puede ver jugando (los dailies empiezan en su propio mapa y no llevan a la sala). Para validar el dibujo, el mismo código dibujó el mapa de inicio de Daily Red (DailyRed_Summit, tilesets general + navel_rock, map.bin del parche de Daily Red) y se comparó con dos capturas del emulador: la estructura coincide en el 98,9 % y el 99,0 % de los píxeles (cada color del dibujo corresponde siempre al mismo color del juego; lo que no coincide son el jugador y los copos de nieve). Los colores exactos no se pudieron comparar: el clima de nieve de la cima oscurece la paleta. Las salas de Oro y Esmeralda no se han comparado con el juego original (no hay ROM original en el proyecto). La de Platino es una captura del juego: no hay nada que comparar, salvo que su tamaño es el de la pantalla de la DS."
 }

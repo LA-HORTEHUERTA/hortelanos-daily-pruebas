@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const { hallOfFame } = await import('../runner/hall-of-fame.js');
 const { normalizeHistory } = await import('../runner/history.js');
-const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, SERIES_HANDLE, FOOT_W, FOOT_X, fitHandle, cardLayout, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
+const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, SERIES_HANDLE, FOOT_W, FOOT_X, fitHandle, fitText, headerTextBox, headerLines, cardLayout, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
 const { hofRoomFor, HOF_ROOMS, ROOM_SCALE } = await import('../runner/hof-backgrounds.js');
 const { trainerPicFor } = await import('../runner/trainer-pics.js');
 const { existsSync } = await import('node:fs');
@@ -50,7 +50,9 @@ for (const manifest of games) {
     const stats = { wins: 7, losses: 4, winStreak: 2, dayStreak: 9, lastPlayed: '2026-12-12', lastResult: 'won', pending: null };
     const hof = hallOfFame(normalizeHistory(h, g), manifest, stats);
     assert.deepEqual(hof.entries.map((e) => e.date), ['2026-12-12', '2026-12-11', '2026-12-09']);
-    assert.deepEqual(hof.entries.map((e) => e.firstWin), [false, false, true]);
+    // 7 victorias en los contadores y 3 en el historial, que no empieza en el primer combate:
+    // no se sabe cuál fue la primera, así que no se marca ninguna.
+    assert.deepEqual(hof.entries.map((e) => e.firstWin), [false, false, false]);
     assert.equal(hof.since, '2026-12-08');
     assert.equal(hof.countedWins, 7);
     assert.equal(hof.withoutTeam, 4, 'victorias de los contadores sin equipo registrado');
@@ -189,7 +191,7 @@ for (const manifest of games) {
       assert.deepEqual([info.width, info.height], [room.width, room.height]);
       assert.ok(roomSource.files[room.path.split('/').pop()], 'SOURCE.json registra la sala');
     } else {
-      assert.ok(roomSource.missing[g], 'sin sala: SOURCE.json dice qué falta');
+      assert.ok(roomSource.missing?.[g], 'sin sala: SOURCE.json dice qué falta');
     }
   });
 
@@ -207,11 +209,12 @@ await test('daily nuevo sin imágenes extraídas: sin entrenador ni sala (fondo 
   assert.equal(hofRoomFor('dailynuevo'), null);
 });
 
-await test('salas: Red → Rojo Fuego, Gold → Oro, Steven → Esmeralda; Cintia espera la captura de Platino', () => {
+await test('salas: Red → Rojo Fuego, Gold → Oro, Steven → Esmeralda, Cintia → Platino', () => {
   assert.equal(hofRoomFor('dailyred')?.key, 'firered');
   assert.equal(hofRoomFor('dailygold')?.key, 'gold');
   assert.equal(hofRoomFor('dailysteven')?.key, 'emerald');
-  assert.equal(hofRoomFor('dailycintia'), null);
+  assert.equal(hofRoomFor('dailycintia')?.key, 'platinum');
+  assert.deepEqual([HOF_ROOMS.platinum.width, HOF_ROOMS.platinum.height], [256, 192], 'pantalla de arriba de la DS a 1×');
   assert.ok(HOF_ROOMS.firered.path.includes('pokefirered'));
   assert.ok(HOF_ROOMS.gold.path.includes('pokegold'));
   assert.ok(HOF_ROOMS.emerald.path.includes('pokeemerald'));
@@ -286,6 +289,68 @@ await test('el @ del jugador cabe a la izquierda del sello: grande si cabe, si n
   assert.ok(L.stampBottom <= CARD_H, 'el sello cabe en la tarjeta');
   assert.ok(L.seriesY + 9 <= CARD_H, 'la firma cabe debajo');
   assert.ok(FOOT_X - FOOT_W / 2 - 6 >= 0, 'ni se sale por la izquierda');
+});
+
+for (const manifest of games) {
+  const g = manifest.id;
+  await test(`[${g}] «1.ª victoria» solo si de verdad fue la primera`, () => {
+    // El historial empieza en el primer combate (dayNumber 1): la primera victoria es la de verdad.
+    const fromStart = normalizeHistory(hist(g, {
+      '2026-12-01': day('lost', '2026-12-01', team(), { dayNumber: 1, streak: 1 }),
+      '2026-12-02': day('won', '2026-12-02', team(), { dayNumber: 2, streak: 2 }),
+      '2026-12-03': day('won', '2026-12-03', team(), { dayNumber: 3, streak: 3 }),
+    }), g);
+    assert.deepEqual(hallOfFame(fromStart, manifest, { wins: 9 }).entries.map((e) => e.firstWin), [false, true]);
+    // Sin dayNumber, pero los contadores tienen las mismas victorias que el historial.
+    const same = normalizeHistory(hist(g, { '2026-12-05': day('won', '2026-12-05', team()), '2026-12-06': day('won', '2026-12-06', team()) }), g);
+    assert.deepEqual(hallOfFame(same, manifest, { wins: 2 }).entries.map((e) => e.firstWin), [false, true]);
+    // Jugador con 40 victorias antes del historial (día migrado desde las stats, sin equipo).
+    const veteran = normalizeHistory(hist(g, { '2026-12-05': day('won', '2026-12-05') }), g);
+    assert.deepEqual(hallOfFame(veteran, manifest, { wins: 40 }).entries.map((e) => e.firstWin), [false]);
+    assert.deepEqual(hallOfFame(veteran, manifest, null).entries.map((e) => e.firstWin), [false], 'sin contadores no se sabe');
+  });
+}
+
+await test('cabecera: el nombre del daily y el jefe se ajustan al hueco, con o sin entrenador, en cualquier daily', async () => {
+  const { textWidth } = await import('../runner/pixel-font.js');
+  for (const hasTrainer of [true, false]) {
+    const box = headerTextBox(hasTrainer);
+    assert.ok(box.cx - box.w / 2 >= 30 && box.cx + box.w / 2 <= CARD_W - 30, 'dentro del panel');
+    if (hasTrainer) assert.ok(box.cx - box.w / 2 >= 78, 'no pisa al entrenador');
+    const names = [...games.map((m) => m.name), 'Daily Emerald Battle Frontier Extended', 'X'.repeat(60)];
+    const bosses = [...games.map((m) => m.client.bossLabel), 'Campeona de la Liga Pokémon de Teselia', 'W'.repeat(60)];
+    for (const n of names) {
+      for (const b of bosses) {
+        // El mismo modelo que dibuja la tarjeta, para un daily inventado.
+        const model = cardModel({ date: '2026-12-13', team: [{ species: 'X', level: 5, sprite: null }] }, { game: { id: 'dailynuevo', name: n, boss: b } });
+        const h = headerLines(model, hasTrainer);
+        for (const line of [h.title, h.versus, h.date]) {
+          assert.ok(textWidth(line.text) * line.scale <= box.w, `«${line.text}» cabe (${hasTrainer ? 'con' : 'sin'} entrenador)`);
+        }
+      }
+    }
+  }
+  // Los cuatro dailies de hoy caben enteros, sin recortar.
+  for (const m of games) {
+    const model = cardModel({ date: '2026-12-13', team: [{ species: 'X', level: 5, sprite: null }] }, { game: { id: m.id, name: m.name, boss: m.client.bossLabel } });
+    const h = headerLines(model, true);
+    assert.deepEqual([h.title.text, h.title.scale], [m.name.toUpperCase(), 2]);
+    assert.equal(h.versus.text, `VICTORIA CONTRA ${m.client.bossLabel.toUpperCase()}`);
+  }
+  // El dibujo usa headerLines (no escribe el título a mano).
+  const src = readFileSync(new URL('../runner/share-card.js', import.meta.url), 'utf8');
+  const draw = src.slice(src.indexOf('export async function renderShareCard'));
+  assert.ok(draw.includes('headerLines(model'), 'renderShareCard usa headerLines');
+  assert.ok(!/text\(model\.title/.test(draw) && !/VICTORIA CONTRA \$\{model\.boss\}/.test(draw), 'sin título sin ajustar');
+});
+
+await test('la pantalla del Hall of Fame pasa los errores de lectura a los avisos', () => {
+  const src = readFileSync(new URL('../shell/hall-of-fame-ui.js', import.meta.url), 'utf8');
+  assert.match(src, /diskError: all\[g\.id\]\?\.diskError/);
+  assert.match(src, /blocked: all\[g\.id\]\?\.blocked/);
+  assert.match(src, /readWarnings\(/);
+  const html = readFileSync(new URL('../shell/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="hof-warning"/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

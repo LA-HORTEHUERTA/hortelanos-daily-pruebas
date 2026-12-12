@@ -7,6 +7,7 @@ export const HOF_ROOMS = {
   firered: { path: 'backgrounds/hall-of-fame/pokefirered-037335f.png', width: 176, height: 208 },
   emerald: { path: 'backgrounds/hall-of-fame/pokeemerald-6794a61.png', width: 240, height: 272 },
   gold: { path: 'backgrounds/hall-of-fame/pokegold-5141f8d.png', width: 160, height: 224 },
+  platinum: { path: 'backgrounds/hall-of-fame/platino-captura.png', width: 256, height: 192 },
 };
 
 // Mismo factor entero para todas las salas (GBC, GBA o DS): el píxel del juego mide igual en
@@ -15,11 +16,12 @@ export const ROOM_SCALE = 2;
 
 // Juego → sala (decisión de Javier): Red → Rojo Fuego, Gold → Oro, Steven → Esmeralda,
 // Cintia → Platino. Oro y Esmeralda no están en las ROM de los dailies: se dibujan desde los
-// datos de mapa de los juegos originales (pret). Platino espera la captura de Javier.
+// datos de mapa de los juegos originales (pret). Platino es una captura de Javier (sala en 3D).
 const ROOM_BY_GAME = {
   dailyred: 'firered',
   dailygold: 'gold',
   dailysteven: 'emerald',
+  dailycintia: 'platinum',
 };
 
 /** Sala del Hall of Fame de un daily, o null si no hay (fondo liso). */

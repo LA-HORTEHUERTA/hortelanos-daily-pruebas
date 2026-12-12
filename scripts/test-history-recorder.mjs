@@ -68,7 +68,7 @@ function memoryMirror(initial = null) {
 }
 
 // Montaje igual que boot() en runner/app.js, con piezas simuladas.
-function setup(manifest, { readResults = [TEAM], emulator = {}, diskMirror = null } = {}) {
+function setup(manifest, { readResults = [TEAM], emulator = {}, diskMirror = null, onTeamSaved = null } = {}) {
   const reads = [];
   const env = { emulator };
   const recorder = createHistoryRecorder({
@@ -79,6 +79,7 @@ function setup(manifest, { readResults = [TEAM], emulator = {}, diskMirror = nul
     diskMirror,
     retries: 3,
     retryMs: 1,
+    onTeamSaved,
     readTeam: async (emu, opts) => {
       reads.push(opts);
       const next = readResults.length > 1 ? readResults.shift() : readResults[0];
@@ -105,6 +106,20 @@ async function boot(manifest, opts) {
 
 for (const manifest of manifests) {
   const game = manifest.id;
+
+  await test(`[${game}] equipo que llega tarde: avisa al guardarlo (para repintar el botón de la tarjeta)`, async () => {
+    const saved = [];
+    // Al empezar no se puede leer (4 intentos nulos); en el respaldo, tras el resultado, sí.
+    const { recorder, stats } = await boot(manifest, { readResults: [null, null, null, null, TEAM], onTeamSaved: (e) => saved.push(e.date) });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    assert.deepEqual(saved, [], 'sin equipo todavía');
+    daily.recordResult(stats, DATE, true);
+    assert.equal(loadHistory().days[DATE].team, null, 'la victoria se registra antes que el equipo');
+    await recorder.idle();
+    assert.ok(loadHistory().days[DATE].team, 'el equipo llega después');
+    assert.deepEqual(saved, [DATE], 'y se avisa una vez');
+  });
 
   await test(`[${game}] combate normal: equipo al empezar, día con resultado y equipo`, async () => {
     const { recorder, stats, reads } = await boot(manifest);

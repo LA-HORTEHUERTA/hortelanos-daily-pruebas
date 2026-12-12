@@ -119,8 +119,27 @@ def render_gold(src):
     return img
 
 
+def load_capture(path, size=(256, 192)):
+    """Captura de la pantalla de arriba de la DS (Platino): 256×192 a 1×, o ampliada por un
+    factor entero sin suavizado, que se deshace comprobando que cada bloque es de un solo color."""
+    img = Image.open(path).convert('RGB')
+    w, h = img.size
+    k = w // size[0]
+    if (w, h) != (size[0] * k, size[1] * k) or k < 1:
+        raise SystemExit(f'{path}: {w}×{h} no es {size[0]}×{size[1]} ni un múltiplo entero')
+    small = img.resize(size, Image.NEAREST)
+    if k > 1 and small.resize((w, h), Image.NEAREST).tobytes() != img.tobytes():
+        raise SystemExit(f'{path}: ampliada ×{k} con suavizado; hace falta la captura a 1×')
+    # Colores de 5 bits, como los de la DS.
+    return small.point(lambda v: (v >> 3) * 255 // 31), k
+
+
 def main(kind, src, out):
-    img = render_gold(src) if kind == 'gold' else render_gba(src, **GBA_ROOMS[kind])
+    if kind == 'capture':
+        img, k = load_capture(src)
+        print(f'captura ×{k} -> 1×')
+    else:
+        img = render_gold(src) if kind == 'gold' else render_gba(src, **GBA_ROOMS[kind])
     colors = len(img.getcolors(1 << 16))
     # Paleta corta: como mucho 16 colores, sin tramado.
     if colors > 16:

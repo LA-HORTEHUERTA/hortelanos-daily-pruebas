@@ -5,7 +5,7 @@
 
 import { isDesktop, whenDesktopReady, loadPlayerStats, savePlayerStats, errorText } from './desktop.js';
 import { loadInstagram } from '../shared/player-profile.js';
-import { hallOfFame } from '../runner/hall-of-fame.js';
+import { hallOfFame, readWarnings } from '../runner/hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
 import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
@@ -27,6 +27,7 @@ const ui = {
   views: $('hof-views'),
   title: $('hof-title'),
   note: $('hof-note'),
+  warning: $('hof-warning'),
   list: $('hof-list'),
   detail: $('hof-detail'),
 };
@@ -230,7 +231,7 @@ function roomUrl(room) {
         ctx.putImageData(data, 0, 0);
         resolve(c.toDataURL('image/png'));
       };
-      img.onerror = () => resolve(null);
+      img.onerror = () => { roomUrls.delete(room.key); resolve(null); }; // se reintenta la próxima vez
       img.src = spriteUrl(room.path);
     }));
   }
@@ -354,8 +355,18 @@ function renderAchievements() {
   ));
 }
 
+function renderWarnings(game) {
+  if (!ui.warning) return;
+  // En Logros cuentan todos los dailies; en las otras vistas, el de la pestaña.
+  const shown = state.view === 'ach' || !game ? state.games : [game];
+  const list = readWarnings(shown.map((g) => ({ name: g.name, ...state.data[g.id] })));
+  ui.warning.textContent = list.join(' ');
+  ui.warning.hidden = list.length === 0;
+}
+
 function render() {
   renderViews();
+  renderWarnings(state.games.find((g) => g.id === state.tab));
   renderTabs();
   const game = state.games.find((g) => g.id === state.tab);
   renderBackground(state.view === 'ach' ? null : game);
@@ -380,7 +391,12 @@ async function open() {
   try {
     const progress = await store();
     const all = await progress.readAll(keys);
-    state.data = Object.fromEntries(state.games.map((g) => [g.id, { stats: all[g.id]?.stats ?? null, history: all[g.id]?.history ?? { days: {} } }]));
+    state.data = Object.fromEntries(state.games.map((g) => [g.id, {
+      stats: all[g.id]?.stats ?? null,
+      history: all[g.id]?.history ?? { days: {} },
+      diskError: all[g.id]?.diskError ?? null,
+      blocked: all[g.id]?.blocked ?? null,
+    }]));
   } catch (err) {
     ui.list.replaceChildren(el('p', 'hof-empty', `No se pudo leer el historial: ${errorText(err)}`));
     return;

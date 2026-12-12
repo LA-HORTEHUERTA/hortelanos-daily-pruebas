@@ -222,6 +222,26 @@ await test('mergeHistory: «at» desconocido pierde frente a uno conocido', () =
   assert.equal(mergeHistory(b, a).days['2026-12-01'].result, 'lost');
 });
 
+await test('mergeHistory: conserva «DÍA N» y racha del otro intento si es el mismo combate', () => {
+  for (const [first, second] of [['a', 'b'], ['b', 'a']]) {
+    const copies = {
+      a: { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 1 }) } }, // sin dayNumber (gana: empezó antes)
+      b: { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 2, dayNumber: 1, streak: 1 }) } },
+    };
+    const merged = mergeHistory(copies[first], copies[second]).days['2026-12-01'];
+    assert.deepEqual([merged.at, merged.dayNumber, merged.streak], [1, 1, 1], `${first}+${second}`);
+  }
+  // Si el ganador ya los tiene, mandan los suyos.
+  const a = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 1, dayNumber: 4, streak: 2 }) } };
+  const b = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 2, dayNumber: 9, streak: 9 }) } };
+  assert.deepEqual([mergeHistory(a, b).days['2026-12-01'].dayNumber, mergeHistory(b, a).days['2026-12-01'].streak], [4, 2]);
+  // Combate distinto (otro resultado): no se mezclan.
+  const lost = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 2, result: 'lost', dayNumber: 1, streak: 1 }) } };
+  const won = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 1 }) } };
+  const m = mergeHistory(won, lost).days['2026-12-01'];
+  assert.deepEqual([m.result, m.dayNumber ?? null], ['won', null]);
+});
+
 await test('mergeHistory: no completa con un equipo de otra versión de contenido', () => {
   const team = [{ id: 1 }];
   const a = { v: 2, game: 'dailyred', days: { '2026-12-01': day({ at: 1, content: '0.2.0' }) } };

@@ -378,6 +378,24 @@ for (const g of games) {
     assert.equal(now.diskError, null);
   });
 
+  await test(`[${g.id}] leer para el Hall of Fame: avisa si el disco falla o el historial es más nuevo`, async () => {
+    const { readWarnings } = await import('../runner/hall-of-fame.js');
+    store.set(g.historyKey, JSON.stringify(hist(g.id, { '2026-12-01': day('won', at('2026-12-01')) })));
+    const failing = { load: async () => { throw new Error('disco roto'); }, save: async () => {} };
+    const broken = await createProgressStore({ disk: failing }).readGame(g);
+    assert.ok(broken.diskError, 'el error del disco llega a quien lee');
+    assert.deepEqual(Object.keys(broken.history.days), ['2026-12-01'], 'y se muestra lo local');
+    const w1 = readWarnings([{ name: g.name, ...broken }]);
+    assert.equal(w1.length, 1);
+    assert.match(w1[0], new RegExp(`copia en disco de ${g.name}`));
+    store.set(g.historyKey, JSON.stringify({ v: 99, game: g.id, days: {} }));
+    const newer = await createProgressStore({}).readGame(g);
+    assert.ok(newer.blocked);
+    const w2 = readWarnings([{ name: g.name, ...newer }]);
+    assert.match(w2[0], /versión más nueva del launcher/);
+    assert.deepEqual(readWarnings([{ name: g.name, diskError: null, blocked: null }]), [], 'sin problemas, sin aviso');
+  });
+
   await test(`[${g.id}] importar, guardar copia y deshacer: vuelve exactamente a lo de antes (local y disco)`, async () => {
     const before = { s: stats(1, 0, '2026-12-01'), h: hist(g.id, { '2026-12-01': day('won', at('2026-12-01')) }) };
     store.set(g.statsKey, JSON.stringify(before.s));

@@ -25,6 +25,7 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
  * @param {(date: string) => number} opts.seedFor  semilla del daily de esa fecha
  * @param {() => Promise<object|null>} opts.loadSymbols  símbolos de RAM del pack
  * @param {object|null} [opts.diskMirror]   espejo en disco (escritorio)
+ * @param {(e: {date: string}) => void} [opts.onTeamSaved]  se guardó el equipo de un día (puede llegar tarde)
  */
 export function createHistoryRecorder({
   manifest,
@@ -36,6 +37,7 @@ export function createHistoryRecorder({
   now = () => Date.now(),
   retries = 5,
   retryMs = 1000,
+  onTeamSaved = null,
 }) {
   const content = manifest?.contentVersion || null;
   const reader = teamReaderFor(manifest);
@@ -71,6 +73,7 @@ export function createHistoryRecorder({
       if (getEmulator() !== emu) return null; // cambió mientras se leía
       if (team) {
         attachTeam(date, team, 'rom', syms.romSha256 ?? null);
+        try { onTeamSaved?.({ date }); } catch (err) { console.warn('Historial: aviso de equipo guardado', err); }
         return team;
       }
       if (attempt < retries) await sleep(retryMs);
