@@ -2133,6 +2133,25 @@ body {
   color: rgba(255, 212, 92, 0.95);
 }
 
+.progress-export-warning {
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-instagram {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 212, 92, 0.55);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-instagram[hidden] {
+  display: none !important;
+}
+
 .progress-warnings[hidden] {
   display: none !important;
 }

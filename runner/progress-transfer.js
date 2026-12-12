@@ -342,14 +342,20 @@ export function planImport({ file, local, catalog, today, localInstagram = null 
     games.push(planGameImport({ gameId: id, local: local[id] ?? { stats: null, history: null, blocked: null }, incoming, today }));
   }
   const mine = normalizeInstagram(localInstagram) || null;
+  // El @ del archivo nunca se activa al importar: el servidor ata el @ al código
+  // de dispositivo del PC donde se dio de alta, y ese código no viaja en el
+  // archivo (sería como regalar una contraseña). El resumen lo explica aparte.
+  let instagramNotice = null;
   if (file.instagram && file.instagram !== mine) {
-    warnings.push(mine
-      ? `El archivo es de @${file.instagram} y en este PC está @${mine}. El @ no se cambia al importar.`
-      : `El archivo es de @${file.instagram}. El @ no se pone al importar: el ranking lo asocia a cada PC.`);
+    instagramNotice = (mine
+      ? `@${file.instagram} no se ha activado en este PC: aquí sigue @${mine}.`
+      : `@${file.instagram} no se ha activado en este PC.`)
+      + ' El ranking guarda cada @ unido al PC donde se dio de alta, y desde este PC el servidor rechazaría sus victorias.'
+      + ` Las victorias de @${file.instagram} no se pierden: siguen en el ranking y su historial se importa igual.`;
   }
   return {
     exportedAt: file.exportedAt,
-    instagram: { file: file.instagram, local: mine },
+    instagram: { file: file.instagram, local: mine, notice: instagramNotice },
     games,
     warnings,
     hasChanges: games.some((g) => g.ok && g.changed),

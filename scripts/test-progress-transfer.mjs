@@ -321,8 +321,16 @@ await test('plan: juego desconocido y @ distinto se avisan; importar lo mismo qu
   assert.equal(plan.hasChanges, false);
   assert.equal(plan.games.length, games.length);
   assert.ok(plan.warnings.some((w) => /dailyfuturo/.test(w)));
-  assert.ok(plan.warnings.some((w) => /@otro_pc.*@este_pc/.test(w)));
-  assert.deepEqual(plan.instagram, { file: 'otro_pc', local: 'este_pc' });
+  assert.ok(!plan.warnings.some((w) => /@otro_pc/.test(w)), 'el @ va en su propio aviso, no entre los avisos');
+  assert.equal(plan.instagram.file, 'otro_pc');
+  assert.equal(plan.instagram.local, 'este_pc');
+  assert.match(plan.instagram.notice, /@otro_pc no se ha activado en este PC: aquí sigue @este_pc/);
+  assert.match(plan.instagram.notice, /rechazaría/);
+  assert.match(plan.instagram.notice, /no se pierden/);
+  const noLocal = planImport({ file, local, catalog, today: TODAY, localInstagram: null });
+  assert.match(noLocal.instagram.notice, /^@otro_pc no se ha activado en este PC\. /);
+  const same = planImport({ file, local, catalog, today: TODAY, localInstagram: 'otro_pc' });
+  assert.equal(same.instagram.notice, null, 'mismo @ en los dos: nada que avisar');
 });
 
 await test('importar dos veces el mismo archivo: la segunda no cambia nada', () => {

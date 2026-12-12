@@ -187,9 +187,14 @@ En vez de repetir código en los tres sitios de llamada:
 
 9. ✅ **Exportar e importar el progreso** (primera fase del brief tras el historial). Detalle en la sección 10.
 
-Después, las fases del brief: Pokédex, Hall of Fame y rachas → tarjeta y logros.
-
-Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fame y rachas.
+10. **Hall of Fame y tarjeta para compartir, solo de victorias** (pedido por Javier tras el paso 9):
+   - (a) Pantalla del launcher con una pestaña por juego: victorias del historial, la más reciente primero, equipo de 6 en sprites frontales, marcando la primera victoria de cada jefe. Cada ficha se abre en grande (nombre en español, nivel, objeto y cuatro movimientos). Aviso en pantalla: solo cuentan las victorias desde que existe la función; las anteriores están en los contadores pero no tienen equipo.
+   - (b) Tarjeta 9:16 (1080×1920) en canvas: juego, fecha, equipo en rejilla 2×3 con sprites y nombres, @ y racha de días. Aparece al ganar y desde el Hall of Fame; se guarda como PNG (en escritorio, en Descargas). Nada de derrotas.
+   - (c) Estilo pixel art GBA Gen 3, bordes nítidos, paleta corta, sin degradados ni brillos, escala entera (`image-rendering: pixelated`), reutilizando los PNG aprobados de los Reels (marco GBA, cartel «DÍA X» amarillo con contorno azul). **Bloqueado hasta que Javier pase esos PNG y su carpeta**; no se inventan piezas.
+   - (d) Sprite de hembra, manchas de SPINDA y letra de UNOWN desde la personalidad; shiny desde el campo propio (Steven/Cintia) o personalidad + id (Red/Gold). Si un caso no se puede determinar, sprite por defecto y anotado.
+   - (e) Capturas a Javier antes de cerrar el diseño.
+11. **Pokédex del daily por juego y rachas visibles** (solo anotado).
+12. **Logros**: ganar al primer intento y completar todos los dailies, calculado desde el catálogo; sin «ganar sin perder ningún Pokémon» (solo anotado).
 
 ## 7. Decisiones de Javier (12/12/2026)
 
@@ -214,6 +219,22 @@ Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fa
 19. **Paso 8**: guardar solo ids, nivel, personalidad, id de entrenador y el hash de la ROM, calcular nombre e imagen al mostrar, y migrar lo guardado sin perder datos. Hecho como esquema v2; los nombres de v1 se conservan en `legacy`.
 20. **`shiny` del bloque de archivo de Steven/Cintia también se guarda.** Nombres en mayúsculas y abreviados, como en el juego: válidos; sin nombre en español, el inglés o el número, nunca un hueco.
 21. **Paso 9: exportar e importar** (ver sección 10).
+22. **El @ del archivo solo se muestra, no se activa.** El resumen dice que no se ha activado, por qué y que sus victorias no se pierden. El botón de exportar avisa de no exportar con un combate en marcha.
+23. **Pasos 10 (Hall of Fame y tarjeta), 11 (Pokédex y rachas) y 12 (logros)**, en ese orden (sección 6).
+
+### Lo que espera al servidor (isDev / unaisdev)
+
+Nada de esto se toca desde estas ramas:
+- Estadísticas de la comunidad.
+- Ranking por rapidez.
+- Mención al primer ganador.
+- Votación.
+- **Recuperar el @ y la identidad del ranking en un PC nuevo** (por ejemplo, con un código de traspaso que dé el servidor). Hoy cambiar de PC rompe la identidad del ranking, y el archivo de progreso no puede arreglarlo: exportar el código de dispositivo sería regalar la contraseña del jugador (sección 10).
+
+### Prueba pendiente en el PC de Javier (a mano)
+
+- Selector de archivos nativo de la app de escritorio, al importar (desde fuera no se puede manejar).
+- Exportar e importar con la app real (no la de depuración): exportar, importar el archivo en otro PC o perfil, revisar el resumen (aviso del @ incluido), confirmar y deshacer.
 
 ## 8. Revisión externa del guardado y la fusión (12/12/2026)
 
@@ -280,11 +301,12 @@ Pendiente:
 
 ### Resumen, confirmación y deshacer
 
-- Antes de aplicar, un diálogo enseña por juego: días nuevos, días en las dos copias (con quién gana, por qué y las horas), combates a medias que cuentan como abandono, qué estadísticas se quedan, y los avisos (juego desconocido, @ distinto, días ilegibles o futuros, «hoy ya se jugó en el otro PC», y que Pokédex y Hall of Fame cuentan desde el primer día del historial).
+- Antes de aplicar, un diálogo enseña por juego: días nuevos, días en las dos copias (con quién gana, por qué y las horas), combates a medias que cuentan como abandono, qué estadísticas se quedan, y los avisos (juego desconocido, días ilegibles o futuros, «hoy ya se jugó en el otro PC», y que Pokédex y Hall of Fame cuentan desde el primer día del historial).
 - Al confirmar se vuelve a leer y a planificar; si algo cambió mientras el diálogo estaba abierto, se enseña el resumen nuevo y se pide confirmar otra vez.
 - Antes de escribir se guarda una copia de seguridad (`hortelano:progress:backup`, en localStorage y en disco) con lo que había y lo que se escribió. Si no se puede guardar, no se importa nada.
 - «Deshacer la importación» vuelve exactamente a lo de antes (localStorage y disco), solo si nada ha cambiado desde la importación: si se ha jugado después, deshacer borraría esas partidas y no se permite. Se guarda una sola copia (la de la última importación).
-- Botón en el menú, panel «Tu progreso» bajo el ranking, con el mismo estilo que sus pestañas. Exportar descarga `hortelanos-daily-progreso-AAAA-MM-DD.json`; importar abre el selector de archivos.
+- Si el archivo trae un @ distinto del de este PC, el diálogo lo dice aparte, destacado: el @ **no se ha activado** en este PC, porque el ranking lo guarda unido al PC donde se dio de alta y desde aquí el servidor rechazaría sus victorias; y esas victorias no se pierden (siguen en el ranking, y el historial se importa igual).
+- Botón en el menú, panel «Tu progreso» bajo el ranking, con el mismo estilo que sus pestañas. Debajo, el aviso «No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono». Exportar descarga `hortelanos-daily-progreso-AAAA-MM-DD.json`; importar abre el selector de archivos.
 
 ### Pendientes del plan que afectan a la importación
 

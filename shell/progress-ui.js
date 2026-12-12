@@ -25,6 +25,7 @@ const ui = {
   modal: $('progress-modal'),
   modalTitle: $('progress-modal-title'),
   modalFrom: $('progress-modal-from'),
+  instagram: $('progress-instagram'),
   summary: $('progress-summary'),
   warnings: $('progress-warnings'),
   modalNote: $('progress-modal-note'),
@@ -191,6 +192,8 @@ function renderPlan(plan, games) {
     for (const w of g.warnings) ui.warnings.append(el('li', null, `${gameName(games, g.id)}: ${w}`));
     ui.summary.append(card);
   }
+  ui.instagram.textContent = plan.instagram.notice || '';
+  ui.instagram.hidden = !plan.instagram.notice;
   for (const w of plan.warnings) ui.warnings.append(el('li', null, w));
   if (plan.hasChanges) {
     ui.warnings.append(el('li', null, 'Los contadores no se recalculan: el Hall of Fame y la Pokédex cuentan desde el primer día del historial, no el total.'));
@@ -202,6 +205,7 @@ function openModal(mode) {
   modalMode = mode;
   ui.modalStatus.textContent = '';
   const importing = mode === 'import';
+  if (!importing) ui.instagram.hidden = true;
   ui.modalTitle.textContent = importing ? 'Importar progreso' : 'Deshacer la importación';
   ui.modalNote.textContent = importing
     ? 'Antes de importar se guarda una copia de lo que hay en este PC, para poder deshacerlo.'
