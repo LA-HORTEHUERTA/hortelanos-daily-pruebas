@@ -20,6 +20,9 @@ const {
   migrateFromStats,
   historySince,
   isValidDate,
+  setPending,
+  completePendingTeam,
+  recordDay,
 } = await import('../runner/history.js');
 const { previewTeamForSeed } = await import('../runner/team-preview.js');
 const { configureDaily, dailySeed } = await import('../runner/daily.js');
@@ -274,6 +277,105 @@ for (const manifest of manifests) {
     h = addDay(h, '2026-12-12', day()).history;
     h = addDay(h, '2026-12-03', day()).history;
     assert.equal(historySince(h), '2026-12-03');
+  });
+
+  await test(`[${game}] setPending guarda el equipo leído al empezar el combate`, () => {
+    const { history, changed } = setPending(emptyHistory(game), date, { at: 50, content: manifest.contentVersion, team, teamSource });
+    assert.equal(changed, true);
+    assert.equal(history.pending.date, date);
+    assert.equal(history.pending.team.length, 6);
+    assert.deepEqual(history.days, {});
+  });
+
+  await test(`[${game}] setPending es idempotente y solo completa el equipo que faltaba`, () => {
+    let h = setPending(emptyHistory(game), date, { at: 50 }).history;
+    assert.equal(h.pending.team, null);
+    // markBattleStarted se repite cada tick: un segundo aviso sin equipo no cambia nada.
+    assert.equal(setPending(h, date, { at: 60 }).changed, false);
+    h = setPending(h, date, { at: 70, team, teamSource }).history;
+    assert.equal(h.pending.at, 50);
+    assert.deepEqual(h.pending.team, team);
+    const other = [{ id: 7, name: 'Squirtle', icon: 7 }];
+    assert.equal(setPending(h, date, { team: other, teamSource }).changed, false);
+  });
+
+  await test(`[${game}] completePendingTeam rellena la lectura que llega tarde`, () => {
+    const h = setPending(emptyHistory(game), date, { at: 50 }).history;
+    assert.equal(completePendingTeam(h, '2026-12-11', team, teamSource).changed, false);
+    const filled = completePendingTeam(h, date, team, teamSource);
+    assert.equal(filled.changed, true);
+    assert.equal(filled.history.pending.teamSource, teamSource);
+  });
+
+  await test(`[${game}] setPending no se crea si la fecha ya tiene resultado o es anterior`, () => {
+    const h = addDay(emptyHistory(game), date, day()).history;
+    assert.equal(setPending(h, date, { team, teamSource }).changed, false);
+    assert.equal(setPending(h, '2026-12-01', { team, teamSource }).changed, false);
+    const p = setPending(emptyHistory(game), date, {}).history;
+    assert.equal(setPending(p, '2026-12-11', {}).changed, false);
+  });
+
+  for (const end of ['battle', 'left', 'abandoned']) {
+    await test(`[${game}] recordDay (${end}) usa el equipo del pendiente y lo borra`, () => {
+      let h = setPending(emptyHistory(game), date, { at: 50, content: manifest.contentVersion, team, teamSource }).history;
+      const res = recordDay(h, date, { result: 'lost', end, at: 90, content: 'otra', team: null, teamSource: null });
+      assert.equal(res.added, true);
+      h = res.history;
+      assert.equal(h.pending, null);
+      assert.deepEqual(h.days[date].team, team);
+      assert.equal(h.days[date].teamSource, teamSource);
+      assert.equal(h.days[date].content, manifest.contentVersion);
+      assert.equal(h.days[date].end, end);
+      assert.equal(h.days[date].at, 90);
+    });
+  }
+
+  await test(`[${game}] recordDay usa la lectura al final si el pendiente no tiene equipo`, () => {
+    const h = setPending(emptyHistory(game), date, { at: 50 }).history;
+    const { history } = recordDay(h, date, day({ at: 90, team, teamSource }));
+    assert.deepEqual(history.days[date].team, team);
+    assert.equal(history.pending, null);
+  });
+
+  await test(`[${game}] recordDay sin pendiente y repetido no cambia nada`, () => {
+    let h = recordDay(emptyHistory(game), date, day({ at: 90 })).history;
+    const again = recordDay(h, date, day({ result: 'lost', at: 91 }));
+    assert.equal(again.added, false);
+    assert.equal(again.changed, false);
+    assert.equal(again.history, h);
+  });
+
+  await test(`[${game}] recordDay de otra fecha descarta un pendiente más antiguo`, () => {
+    const h = setPending(emptyHistory(game), '2026-12-10', { team, teamSource }).history;
+    const { history } = recordDay(h, date, day());
+    assert.equal(history.pending, null);
+    assert.equal(history.days['2026-12-10'], undefined);
+  });
+
+  await test(`[${game}] normalizeHistory conserva el pendiente válido y descarta el caducado`, () => {
+    const h = setPending(emptyHistory(game), date, { at: 5, team, teamSource }).history;
+    assert.deepEqual(normalizeHistory(JSON.parse(JSON.stringify(h)), game), h);
+    const stale = { v: 1, game, days: { [date]: day() }, pending: { date: '2026-12-11', at: 1 } };
+    assert.equal(normalizeHistory(stale, game).pending, null);
+    assert.equal(normalizeHistory({ v: 1, game, days: {}, pending: { date: 'mal' } }, game).pending, null);
+  });
+
+  await test(`[${game}] mergeHistory: pendiente propio al importar, el más reciente entre disco y local`, () => {
+    const ours = setPending(emptyHistory(game), '2026-12-11', { at: 1 }).history;
+    const theirs = setPending(emptyHistory(game), date, { at: 2, team, teamSource }).history;
+    assert.equal(mergeHistory(ours, theirs).pending.date, '2026-12-11');
+    assert.equal(mergeHistory(ours, theirs, { pending: 'newest' }).pending.date, date);
+    assert.equal(mergeHistory(theirs, ours, { pending: 'newest' }).pending.date, date);
+    const noTeam = setPending(emptyHistory(game), date, { at: 3 }).history;
+    assert.deepEqual(mergeHistory(noTeam, theirs, { pending: 'newest' }).pending.team, team);
+  });
+
+  await test(`[${game}] mergeHistory descarta un pendiente que el otro ya resolvió`, () => {
+    const ours = setPending(emptyHistory(game), date, { at: 1, team, teamSource }).history;
+    const theirs = addDay(emptyHistory(game), date, day({ at: 2 })).history;
+    const merged = mergeHistory(ours, theirs, { pending: 'newest' });
+    assert.equal(merged.pending, null);
+    assert.equal(merged.days[date].result, 'won');
   });
 }
 

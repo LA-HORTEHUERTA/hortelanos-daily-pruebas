@@ -4,6 +4,9 @@
 //   Day = { result: "won"|"lost", end: "battle"|"left"|"abandoned"|"migrated"|null,
 //           at: <ms epoch>|null, content: "<contentVersion>"|null,
 //           team: [{ id, name, icon }]|null, teamSource: "preview"|"rom"|null }
+//   pending = { date, at, content, team, teamSource } | null
+//     combate empezado sin resultado; guarda el equipo leído al empezar para que
+//     salir a medias o abandonar la partida también deje equipo.
 // Ver docs/PLAN-HISTORIAL.md.
 
 export const HISTORY_VERSION = 1;
@@ -46,7 +49,7 @@ export function isValidDate(date) {
 
 export function emptyHistory(game) {
   if (typeof game !== 'string' || !game) throw new HistoryError('bad-game', 'Falta el id del juego.');
-  return { v: HISTORY_VERSION, game, days: {} };
+  return { v: HISTORY_VERSION, game, days: {}, pending: null };
 }
 
 function normalizeMon(raw) {
@@ -82,6 +85,35 @@ export function normalizeDay(raw) {
   };
 }
 
+/** Pendiente válido o null. */
+export function normalizePending(raw) {
+  if (!raw || typeof raw !== 'object' || !isValidDate(raw.date)) return null;
+  const at = raw.at === null || raw.at === undefined ? null : Number(raw.at);
+  if (at !== null && (!Number.isFinite(at) || at < 0)) return null;
+  const team = normalizeTeam(raw.team);
+  return {
+    date: raw.date,
+    at,
+    content: typeof raw.content === 'string' && raw.content ? raw.content : null,
+    team,
+    teamSource: team && TEAM_SOURCES.has(raw.teamSource) ? raw.teamSource : null,
+  };
+}
+
+function latestDay(history) {
+  const dates = Object.keys(history.days).sort();
+  return dates[dates.length - 1] ?? null;
+}
+
+// Un pendiente de una fecha igual o anterior a un día ya registrado ya no sirve.
+function withoutStalePending(history) {
+  const { pending } = history;
+  if (!pending) return history;
+  const latest = latestDay(history);
+  if (latest && pending.date <= latest) return { ...history, pending: null };
+  return history;
+}
+
 /**
  * Normaliza un historial guardado o importado.
  * - Lo que no es un objeto, o no trae `v`, se trata como historial vacío.
@@ -104,7 +136,8 @@ export function normalizeHistory(raw, game) {
     const day = normalizeDay(days[date]);
     if (day) out.days[date] = day;
   }
-  return out;
+  out.pending = normalizePending(raw.pending);
+  return withoutStalePending(out);
 }
 
 /**
@@ -141,12 +174,22 @@ function sameContent(a, b) {
   return a.content === null || b.content === null || a.content === b.content;
 }
 
+function newestPending(a, b) {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  if (b.date > a.date) return b;
+  if (b.date === a.date && !a.team && b.team) return b;
+  return a;
+}
+
 /**
  * Unión por fecha de dos historiales del mismo juego.
  * Conflicto: se queda el primer intento (`at` más antiguo); si el otro tiene el mismo
  * resultado, la misma versión de contenido y un equipo que al primero le falta, se completa.
+ * Pendiente: `pending: "ours"` (por defecto, importar de otro PC) conserva el de `a`;
+ * `pending: "newest"` (disco ↔ localStorage del mismo PC) se queda con el más reciente.
  */
-export function mergeHistory(a, b) {
+export function mergeHistory(a, b, { pending = 'ours' } = {}) {
   if (a.game !== b.game) {
     throw new HistoryError('wrong-game', `No se pueden unir «${a.game}» y «${b.game}».`);
   }
@@ -166,7 +209,52 @@ export function mergeHistory(a, b) {
     }
   }
   const sorted = Object.fromEntries(Object.keys(days).sort().map((d) => [d, days[d]]));
-  return { v: HISTORY_VERSION, game: a.game, days: sorted };
+  const keptPending = pending === 'newest' ? newestPending(a.pending, b.pending) : (a.pending ?? null);
+  return withoutStalePending({ v: HISTORY_VERSION, game: a.game, days: sorted, pending: keptPending });
+}
+
+/**
+ * Combate empezado: guarda el pendiente con el equipo leído al empezar.
+ * No crea uno si la fecha ya tiene resultado (o hay días posteriores). Si ya hay uno de
+ * esa fecha no lo sustituye: solo completa el equipo si le faltaba.
+ */
+export function setPending(history, date, { at = null, content = null, team = null, teamSource = null } = {}) {
+  if (!isValidDate(date)) throw new HistoryError('bad-date', `Fecha no válida: ${date}`);
+  const latest = latestDay(history);
+  if (latest && date <= latest) return { history, changed: false };
+  const current = history.pending;
+  if (current && current.date > date) return { history, changed: false };
+  if (current && current.date === date) return completePendingTeam(history, date, team, teamSource);
+  const next = normalizePending({ date, at, content, team, teamSource });
+  if (!next) throw new HistoryError('bad-pending', `Pendiente no válido para ${date}.`);
+  return { history: { ...history, pending: next }, changed: true };
+}
+
+/** Completa el equipo del pendiente de esa fecha si le faltaba (lectura que llega tarde). */
+export function completePendingTeam(history, date, team, teamSource) {
+  const current = history.pending;
+  const clean = normalizeTeam(team);
+  if (!current || current.date !== date || current.team || !clean || !TEAM_SOURCES.has(teamSource)) {
+    return { history, changed: false };
+  }
+  return { history: { ...history, pending: { ...current, team: clean, teamSource } }, changed: true };
+}
+
+/**
+ * Registra el resultado de una fecha. Usa el equipo del pendiente de esa fecha; si no lo
+ * tiene, el que se pase en `entry` (lectura al final, respaldo). Borra el pendiente.
+ * Devuelve { history, added, changed }: `added` si se creó el día, `changed` si cambió algo.
+ */
+export function recordDay(history, date, entry) {
+  const pending = history.pending?.date === date ? history.pending : null;
+  const merged = {
+    ...entry,
+    content: pending?.content ?? entry?.content ?? null,
+    ...(pending?.team ? { team: pending.team, teamSource: pending.teamSource } : {}),
+  };
+  const { history: next, added } = addDay(history, date, merged);
+  const cleaned = withoutStalePending(next);
+  return { history: cleaned, added, changed: cleaned !== history };
 }
 
 /**

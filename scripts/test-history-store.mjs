@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+/**
+ * Unit tests for runner/history-store.js (historial en localStorage + espejo en disco),
+ * sobre los cuatro dailies.
+ * Run: node scripts/test-history-store.mjs
+ */
+
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+
+// Minimal localStorage for Node.
+const store = new Map();
+let storageBroken = false;
+globalThis.localStorage = {
+  getItem: (k) => {
+    if (storageBroken) throw new Error('blocked');
+    return store.has(k) ? store.get(k) : null;
+  },
+  setItem: (k, v) => {
+    if (storageBroken) throw new Error('blocked');
+    store.set(k, String(v));
+  },
+  removeItem: (k) => { store.delete(k); },
+  clear: () => { store.clear(); },
+};
+const quiet = console.warn;
+
+const {
+  configureHistory,
+  loadHistory,
+  hydrateHistoryFromDisk,
+  startBattle,
+  recordBattleResult,
+  attachTeam,
+  migrateHistoryFromStats,
+  historyBlocked,
+  flushHistory,
+} = await import('../runner/history-store.js');
+const { historyKeyFor, emptyHistory } = await import('../runner/history.js');
+
+let passed = 0;
+let failed = 0;
+
+async function test(name, fn) {
+  store.clear();
+  storageBroken = false;
+  console.warn = () => {};
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.error(`  FAIL ${name}`);
+    console.error(err);
+  } finally {
+    console.warn = quiet;
+  }
+}
+
+function memoryMirror(initial = null, { failLoad = false } = {}) {
+  let disk = initial ? structuredClone(initial) : null;
+  const saves = [];
+  return {
+    mirror: {
+      load: async () => {
+        if (failLoad) throw new Error('timeout');
+        return disk ? structuredClone(disk) : null;
+      },
+      save: async (h) => {
+        disk = structuredClone(h);
+        saves.push(structuredClone(h));
+      },
+    },
+    get disk() { return disk; },
+    get saves() { return saves; },
+  };
+}
+
+const gamesDir = new URL('../games/', import.meta.url);
+const manifests = readdirSync(gamesDir, { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .map((d) => JSON.parse(readFileSync(new URL(`${d.name}/game.manifest.json`, gamesDir), 'utf8')));
+
+const teamA = [
+  { id: 1, name: 'Uno', icon: 1 }, { id: 2, name: 'Dos', icon: 2 }, { id: 3, name: 'Tres', icon: 3 },
+  { id: 4, name: 'Cuatro', icon: 4 }, { id: 5, name: 'Cinco', icon: 5 }, { id: 6, name: 'Seis', icon: 6 },
+];
+const day = (overrides = {}) => ({
+  result: 'won', end: 'battle', at: 1_000, content: '0.1.0', team: null, teamSource: null, ...overrides,
+});
+
+await test('sin configureHistory() lanza', () => {
+  configureHistory({ key: null, game: null });
+  assert.throws(() => loadHistory(), /configureHistory/);
+});
+
+for (const manifest of manifests) {
+  const game = manifest.id;
+  const key = historyKeyFor(manifest);
+  const date = '2026-12-12';
+  const setup = (mirror = null) => configureHistory({ key, game, diskMirror: mirror });
+
+  await test(`[${game}] vacío al empezar`, () => {
+    setup();
+    assert.deepEqual(loadHistory(), emptyHistory(game));
+  });
+
+  await test(`[${game}] combate completo: pendiente con equipo, resultado, localStorage y disco`, async () => {
+    const bag = memoryMirror();
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    startBattle(date, { at: 10, content: manifest.contentVersion, team: teamA, teamSource: 'rom' });
+    assert.equal(JSON.parse(store.get(key)).pending.date, date);
+    recordBattleResult(date, { result: 'won', end: 'battle', at: 20, content: manifest.contentVersion });
+    await flushHistory();
+    const saved = JSON.parse(store.get(key));
+    assert.equal(saved.pending, null);
+    assert.deepEqual(saved.days[date].team, teamA);
+    assert.deepEqual(bag.disk, saved);
+    // No usa la clave de stats.
+    assert.equal(store.has(manifest.client.statsKey), false);
+  });
+
+  await test(`[${game}] partida abandonada: el equipo guardado al empezar sobrevive al reinicio`, async () => {
+    const bag = memoryMirror();
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    startBattle(date, { at: 10, team: teamA, teamSource: 'rom' });
+    await flushHistory();
+    // Se cierra la app y se borra localStorage; queda el disco.
+    store.clear();
+    setup(bag.mirror);
+    const h = await hydrateHistoryFromDisk();
+    assert.deepEqual(h.pending.team, teamA);
+    recordBattleResult(date, { result: 'lost', end: 'abandoned', at: 99 });
+    const saved = loadHistory();
+    assert.equal(saved.days[date].end, 'abandoned');
+    assert.deepEqual(saved.days[date].team, teamA);
+  });
+
+  await test(`[${game}] lectura del equipo que llega tarde completa pendiente o día`, () => {
+    setup();
+    startBattle(date, { at: 10 });
+    assert.equal(attachTeam(date, teamA, 'rom').changed, true);
+    assert.deepEqual(loadHistory().pending.team, teamA);
+    store.clear();
+    setup();
+    recordBattleResult(date, day());
+    assert.equal(attachTeam(date, teamA, 'rom').changed, true);
+    assert.deepEqual(loadHistory().days[date].team, teamA);
+    assert.equal(attachTeam(date, teamA, 'rom').changed, false);
+  });
+
+  await test(`[${game}] llamadas repetidas no escriben de nuevo`, async () => {
+    const bag = memoryMirror();
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    const before = bag.saves.length;
+    startBattle(date, { at: 10, team: teamA, teamSource: 'rom' });
+    for (let i = 0; i < 5; i++) startBattle(date, { at: 11 + i });
+    recordBattleResult(date, day({ at: 30 }));
+    for (let i = 0; i < 5; i++) recordBattleResult(date, day({ result: 'lost', at: 31 + i }));
+    await flushHistory();
+    assert.equal(bag.saves.length - before, 2);
+    assert.equal(loadHistory().days[date].result, 'won');
+  });
+
+  await test(`[${game}] hydrate une disco y localStorage por fecha`, async () => {
+    const diskCopy = { v: 1, game, days: { '2026-12-10': day({ at: 1 }) }, pending: null };
+    store.set(key, JSON.stringify({ v: 1, game, days: { '2026-12-11': day({ at: 2, result: 'lost' }) }, pending: null }));
+    const bag = memoryMirror(diskCopy);
+    setup(bag.mirror);
+    const h = await hydrateHistoryFromDisk();
+    assert.deepEqual(Object.keys(h.days), ['2026-12-10', '2026-12-11']);
+    assert.deepEqual(Object.keys(JSON.parse(store.get(key)).days), ['2026-12-10', '2026-12-11']);
+    assert.deepEqual(Object.keys(bag.disk.days), ['2026-12-10', '2026-12-11']);
+  });
+
+  await test(`[${game}] hydrate restaura el disco si localStorage está vacío`, async () => {
+    const bag = memoryMirror({ v: 1, game, days: { [date]: day({ team: teamA, teamSource: 'rom' }) }, pending: null });
+    setup(bag.mirror);
+    const h = await hydrateHistoryFromDisk();
+    assert.deepEqual(h.days[date].team, teamA);
+    assert.deepEqual(loadHistory().days[date].team, teamA);
+  });
+
+  await test(`[${game}] si leer el disco falla, esa sesión no escribe en disco`, async () => {
+    const bag = memoryMirror({ v: 1, game, days: { '2026-12-01': day() }, pending: null }, { failLoad: true });
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    recordBattleResult(date, day());
+    await flushHistory();
+    assert.equal(bag.saves.length, 0);
+    assert.deepEqual(Object.keys(bag.disk.days), ['2026-12-01']);
+    assert.ok(loadHistory().days[date]);
+  });
+
+  await test(`[${game}] un historial de versión más nueva en disco no se sobrescribe`, async () => {
+    const future = { v: 99, game, days: { '2026-12-01': { result: 'won', futuro: true } } };
+    const bag = memoryMirror(future);
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    assert.equal(historyBlocked()?.code, 'newer-version');
+    recordBattleResult(date, day());
+    startBattle('2026-12-13', { team: teamA, teamSource: 'rom' });
+    await flushHistory();
+    assert.equal(bag.saves.length, 0);
+    assert.deepEqual(bag.disk, future);
+    assert.equal(store.has(key), false);
+  });
+
+  await test(`[${game}] un historial de versión más nueva en localStorage no se sobrescribe`, async () => {
+    const future = JSON.stringify({ v: 99, game, days: {} });
+    store.set(key, future);
+    const bag = memoryMirror();
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    recordBattleResult(date, day());
+    await flushHistory();
+    assert.equal(store.get(key), future);
+    assert.equal(bag.saves.length, 0);
+  });
+
+  await test(`[${game}] localStorage bloqueado: sigue en memoria y en disco`, async () => {
+    storageBroken = true;
+    const bag = memoryMirror();
+    setup(bag.mirror);
+    await hydrateHistoryFromDisk();
+    recordBattleResult(date, day({ team: teamA, teamSource: 'rom' }));
+    await flushHistory();
+    assert.deepEqual(loadHistory().days[date].team, teamA);
+    assert.deepEqual(bag.disk.days[date].team, teamA);
+  });
+
+  await test(`[${game}] migración desde stats: solo el último día`, () => {
+    setup();
+    const res = migrateHistoryFromStats(
+      { wins: 30, losses: 4, lastPlayed: '2026-12-11', lastResult: 'lost' },
+      { content: manifest.contentVersion },
+    );
+    assert.equal(res.added, true);
+    assert.deepEqual(Object.keys(loadHistory().days), ['2026-12-11']);
+    assert.equal(migrateHistoryFromStats({ lastPlayed: '2026-12-11', lastResult: 'lost' }).added, false);
+  });
+
+  await test(`[${game}] los cuatro juegos no se pisan entre sí`, () => {
+    for (const other of manifests) {
+      configureHistory({ key: historyKeyFor(other), game: other.id });
+      recordBattleResult(date, day({ result: other.id === game ? 'won' : 'lost' }));
+    }
+    setup();
+    assert.equal(loadHistory().days[date].result, 'won');
+    assert.equal(loadHistory().game, game);
+  });
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

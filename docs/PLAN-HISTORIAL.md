@@ -1,7 +1,7 @@
 # Plan: historial por día (fase 1 del brief de funciones locales)
 
 Rama: `launcher-local/historial`. Sin cambios en `services/`, Worker, `games/*`, ROMs ni content packs.
-Estado: decisiones de Javier recogidas (sección 7). Hecho: paso 1 (`runner/history.js`) y paso 2 (`scripts/test-daily-history.mjs`, 73 tests, en `npm test`). Hecha la comparación semilla ↔ ROM (sección 4).
+Estado: decisiones de Javier recogidas (sección 7). Hecho: pasos 1–3 (`runner/history.js`, `runner/history-store.js` y sus tests, en `npm test`). Hecha la comparación semilla ↔ ROM (sección 4).
 
 ## 1. Lo que he comprobado en el código (y corrige el brief)
 
@@ -108,7 +108,7 @@ En vez de repetir código en los tres sitios de llamada:
 
 1. ✅ `runner/history.js`, lógica pura: `normalizeHistory`, `addDay`, `completeTeam`, `mergeHistory`, `migrateFromStats`, `historyKeyFor(manifest)`.
 2. ✅ `scripts/test-daily-history.mjs` al estilo de `test-daily-stats.mjs`, **parametrizado sobre los 4 juegos** (lee `games/*/game.manifest.json`; para Steven/Cintia usa una copia de su manifest con `archive.format`, porque los del repo están en `awaiting-content-pack`). Casos: idempotencia con llamadas repetidas, las tres vías de registro, fusión con conflictos, migración, import cruzado rechazado, entradas corruptas.
-3. `pending` en la lógica pura (`setPending`, `recordDay`) + persistencia con espejo en disco (`runner/history-store.js`, `hydrateHistoryFromDisk`), reutilizando `createStatsDiskMirror(historyKey)`. Tests con un espejo falso.
+3. ✅ `pending` en la lógica pura (`setPending`, `recordDay`) + persistencia con espejo en disco (`runner/history-store.js`, `hydrateHistoryFromDisk`), reutilizando `createStatsDiskMirror(historyKey)`. Tests con un espejo falso (`scripts/test-history-store.mjs`). Diferencias con `stats`, a propósito: al arrancar se **unen** las dos copias; si leer el disco falla, esa sesión no escribe en disco (para no pisar días que solo estén allí); si una copia es de una versión más nueva o de otro juego, no se escribe nada; las escrituras a disco van en cola para que no lleguen desordenadas.
 4. Lector del equipo (`runner/history-team.js`) + test de selección de lector para los 4 juegos con memoria simulada.
 5. Enganche en `daily.js`/`app.js`. Añadir el test a `npm test` y pasar `npm test` completo.
 
