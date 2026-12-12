@@ -1,6 +1,6 @@
 # Sprites frontales de los Pokémon
 
-Para el historial, la tarjeta y el Hall of Fame se usa el sprite frontal de cada Pokémon, el mismo que se ve en combate. Se sacan de las gráficas de la propia ROM: el decomp y el commit exactos con los que se compila cada content pack. No se usan sprites de webs ni generados.
+Para el historial, la tarjeta y el Hall of Fame se usa el sprite frontal de cada Pokémon, el mismo que se ve en combate, con su variante (shiny, hembra, letra de Unown, manchas de Spinda). Se sacan de las gráficas de la propia ROM: el decomp y el commit exactos con los que se compila cada content pack. No se usan sprites de webs ni generados.
 
 | Carpeta | Fuente | Packs | Id |
 |---|---|---|---|
@@ -17,11 +17,11 @@ Cada carpeta lleva un `SOURCE.json` con el commit, las reglas y lo que falta. La
 
 ## Reglas
 
-- **Paleta normal** (`normal.pal`), nunca la shiny, con 5 bits por canal, como la guarda la ROM. En el PNG cada canal se pasa a 8 bits como `(c << 3) | (c >> 2)`.
+- **Paleta normal** (`normal.pal`) en `<id>.png` y **shiny** (`shiny.pal`) en `shiny/<id>.png`, con 5 bits por canal, como la guarda la ROM. En el PNG cada canal se pasa a 8 bits como `(c << 3) | (c >> 2)`.
 - **Primer fotograma** si el sprite está animado (en la expansión, `anim_front.png` lleva dos).
 - **DEOXYS en Red y Gold (410): segundo fotograma.** Rojo Fuego copia el segundo encima del primero (`DuplicateDeoxysTiles`), así que en combate se ve la Forma Ataque. En la expansión (386) se ve la Forma Normal.
 - **CASTFORM en Red y Gold (385): forma normal.** El sprite es la concatenación de las cuatro formas (`spritesheet_rules.mk`) y la primera es la normal.
-- **Unown no tiene sprite:** la letra depende de la personalidad. Desde el paso 6b el historial la guarda, pero todavía no se usa para elegir la letra.
+- **Unown:** no tiene `<id>.png`; sus 28 letras están en `unown/<0-27>.png` (y `unown-shiny/`), con la paleta de UNOWN.
 - PNG indexado de 64×64 con el índice 0 transparente.
 
 ## Comprobación contra el juego
@@ -42,16 +42,28 @@ Se compararon con capturas reales de partidas de los cuatro juegos, hechas en el
 
 La pantalla de datos de Rojo Fuego y la de la expansión dibujan el sprite volteado en horizontal; el combate, no. Los sprites guardados están en la orientación del combate.
 
+## Variantes (paso 10d)
+
+Qué sprite le toca a cada Pokémon guardado lo decide `frontSpriteFor(lector, mon)` de [sprite-variant.js](../runner/sprite-variant.js), con las mismas reglas que el juego y lo que guarda el esquema v2. Si algo no se puede determinar, se usa el sprite por defecto y queda anotado en `unknown`:
+
+| Variante | Regla (fuente) | Si falta el dato |
+|---|---|---|
+| **Shiny**, Red/Gold | `IsShinyOtIdPersonality` de Rojo Fuego: (otId alto ^ otId bajo ^ personalidad alta ^ personalidad baja) < 8. Los parches de Red/Gold no lo cambian. | paleta normal (`shiny`) |
+| **Shiny**, Steven/Cintia | el campo `shiny` que escribe la ROM en el bloque de archivo. En la expansión la fórmula va con XOR `shinyModifier`, que no se guarda, así que con la personalidad y el id no basta. | paleta normal (`shiny`); los días guardados antes del campo `shiny` caen aquí |
+| **Hembra**, Steven/Cintia | `P_GENDER_DIFFERENCES = TRUE` (Hall of Legends no lo cambia): hembra si `genderRatio > (personalidad & 0xFF)` (`GetGenderFromSpeciesAndPersonality`), con `frontPicFemale` y `paletteFemale`/`shinyPaletteFemale` si los hay. 88 especies. | sprite por defecto (`female`) |
+| **Hembra**, Red/Gold | Rojo Fuego no tiene sprites de hembra. | — |
+| **Unown** | `GetUnownLetterByPersonality` (igual en las dos familias): 0–25 = A–Z, 26 = !, 27 = ?. | la A (`letter`) |
+| **Spinda** | las manchas se dibujan al mostrar (`spindaIndices`/`spindaPixels`) como `DrawSpindaSpots` (Rojo Fuego) / `DrawPokemonSpots` (expansión 8fb02c6): el byte k de la personalidad mueve la mancha k (x = base + nibble bajo − 8, y = base + nibble alto − 8) y donde cae sobre los índices 1–3 se suma 4. Bases y máscaras de cada familia en `variants.js` (Rojo Fuego: `spinda_spots/spot_*.bin`; expansión: `spinda/spots/spot_*.png`, con la tercera mancha en y = 27). | sin manchas (`spots`) |
+
+**No comprobado contra el juego:** las manchas de Spinda, los sprites de hembra y las letras de Unown (ningún equipo de las partidas reales los tenía). Shiny sí: el GYARADOS shiny del rival de Gold coincide al 100 % con su paleta shiny (tabla de arriba). En las máscaras de la expansión se asume que gbagfx invierte los bits de cada byte en 1bpp (bit j = columna j del PNG), como hace con el resto de gráficos 1bpp.
+
 ## Límites
 
-- **Sexo:** en la expansión hay 88 especies con sprite de hembra distinto (GARCHOMP, BLAZIKEN, HIPPOWDON…). La ROM no guarda el sexo en el bloque de archivo, así que se muestra el sprite por defecto. Desde el paso 6b el historial guarda la personalidad leída de `gPlayerParty`; falta cruzarla con la proporción de sexos de cada especie y extraer los sprites de hembra.
-- **Shiny:** se usa siempre la paleta normal, por decisión. Los dos lectores ya saben si un Pokémon es shiny, por si algún día se quiere mostrar.
-- **SPINDA:** Rojo Fuego dibuja sus manchas según la personalidad (`DrawSpindaSpots`), así que el sprite guardado no lleva las manchas de cada ejemplar (la personalidad ya se guarda desde el paso 6b; dibujarlas está pendiente). En la expansión no lo he comprobado.
 - **Formas que cambian en combate** (Castform con el tiempo, Giratina con el Griseous Orb, Arceus con tablas): se usa la forma con la que se guarda el equipo. Si la ROM guarda un id de forma fuera de rango, no hay sprite.
 
 ## Repetirlo
 
-Si un pack cambia el commit del decomp, o aparece un daily de otra familia, hay que volver a extraer. Se descargan con `git sparse-checkout` las tablas y los `front.png`, `anim_front.png`, `normal.pal` y `shiny.pal` del commit exacto, y se ejecuta:
+Si un pack cambia el commit del decomp, o aparece un daily de otra familia, hay que volver a extraer. Se descargan con `git sparse-checkout` las tablas, los `front.png`, `anim_front.png`, `anim_frontf.png`, `normal.pal`, `shiny.pal`, `normalf.pal`, `shinyf.pal` y las máscaras de Spinda (`graphics/spinda_spots/` en Rojo Fuego, `graphics/pokemon/spinda/spots/` en la expansión) del commit exacto, y se ejecuta:
 
 ```
 python -I scripts/extract-front-sprites.py pfr <árbol pokefirered> runner/sprites/front/pokefirered-<commit7> informe.json

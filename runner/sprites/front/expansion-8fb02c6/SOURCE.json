@@ -8,13 +8,12 @@
   "ids": "ID de especie de la expansión (el que guarda gDailyMaxArchive); 1–493 son las especies base.",
   "rules": [
     "Sprite frontal (el de combate), 64×64, PNG indexado con el índice 0 transparente.",
-    "Paleta normal (normal.pal), nunca la shiny, a 5 bits por canal como la guarda la ROM.",
+    "Paleta normal (normal.pal) en <id>.png; la shiny (shiny.pal) en shiny/<id>.png. A 5 bits por canal como la guarda la ROM.",
     "Primer fotograma si hay animación.",
-    "Rama de compilación P_GBA_STYLE_SPECIES_GFX = FALSE (valor por defecto; ni Hall of Legends ni los packs lo cambian): anim_front.png + normal.pal.",
-    "Sprite por defecto (macho o sin sexo): la ROM no guarda el sexo, así que las especies con sprite de hembra distinto salen con el de macho."
+    "Rama de compilación P_GBA_STYLE_SPECIES_GFX = FALSE (valor por defecto; ni Hall of Legends ni los packs lo cambian): anim_front.png + normal.pal."
   ],
   "missing": {
-    "201": "Unown: la letra depende de la personalidad, que no se guarda"
+    "201": "Unown no tiene <id>.png: se usa unown/<letra>.png"
   },
   "embeddedPaletteDiffersFromNormalPal": [
     264,
@@ -22,5 +21,11 @@
     414,
     415
   ],
-  "extractor": "scripts/extract-front-sprites.py"
+  "extractor": "scripts/extract-front-sprites.py",
+  "variants": {
+    "shiny/": "mismo sprite con shiny.pal",
+    "unown/, unown-shiny/": "letras 0–27 (A–Z, !, ?) con la paleta de UNOWN; la letra sale de la personalidad (GetUnownLetterByPersonality)",
+    "variants.js": "Spinda (índices del primer fotograma, paletas normal y shiny, manchas) para dibujar las manchas con la personalidad; proporción de sexos (genderRatio) de las especies con sprite de hembra",
+    "female/, female-shiny/": "frontPicFemale con paletteFemale/shinyPaletteFemale si existen (si no, las normales); P_GENDER_DIFFERENCES = TRUE, sin cambiar por Hall of Legends"
+  }
 }
