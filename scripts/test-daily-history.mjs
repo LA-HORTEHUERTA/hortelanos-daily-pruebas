@@ -55,13 +55,13 @@ function sampleTeam(manifest, date) {
     configureDaily({ statsKey: manifest.client.statsKey, seedPrefix: manifest.client.seedPrefix });
     // Datos parciales a propósito: nivel y "sin objeto" conocidos, movimientos no leídos.
     const team = previewTeamForSeed(dailySeed(date)).map((m) => ({
-      id: m.id, level: 100, item: false, moves: null, personality: null, otId: null,
+      id: m.id, level: 100, item: false, moves: null, personality: null, otId: null, shiny: null,
     }));
     return { team, teamSource: 'preview' };
   }
   // Steven / Cintia: especies de pokeemerald-expansion (otra numeración). Esquema v2: solo ids.
   const mon = (id, item) => ({
-    id, level: 100, item, moves: [89, 94], personality: 0xDEADBEEF - id, otId: 0x0000D41D,
+    id, level: 100, item, moves: [89, 94], personality: 0xDEADBEEF - id, otId: 0x0000D41D, shiny: id === 376,
   });
   const team = [mon(376, 472), mon(227, false), mon(306, 442), mon(346, false), mon(348, 527), mon(344, false)];
   return { team, teamSource: 'rom' };
@@ -99,8 +99,10 @@ await test('normalizeTeam: rechaza equipos mal formados en vez de recortarlos', 
   assert.equal(normalizeTeam(new Array(7).fill({ id: 1 })), null);
   assert.equal(normalizeTeam([{ id: 1 }, { id: 0 }]), null);
   assert.deepEqual(normalizeTeam([{ id: 25 }]), [{
-    id: 25, level: null, item: null, moves: null, personality: null, otId: null,
+    id: 25, level: null, item: null, moves: null, personality: null, otId: null, shiny: null,
   }]);
+  const [s1, s2, s3] = normalizeTeam([{ id: 1, shiny: true }, { id: 2, shiny: false }, { id: 3, shiny: 1 }]);
+  assert.deepEqual([s1.shiny, s2.shiny, s3.shiny], [true, false, null]); // solo booleanos
 });
 
 await test('normalizeTeam: personalidad e id de entrenador solo si son u32 válidos (0 vale; no se inventan)', () => {
@@ -127,17 +129,17 @@ await test('v1 → v2: ids fuera de los objetos, nombres e icono a legacy, nada 
   assert.equal(h.v, 2);
   const [absol, charizard, nine] = h.days['2026-12-01'].team;
   assert.deepEqual(absol, {
-    id: 376, level: 100, item: 187, moves: [13, 290], personality: 5, otId: 7,
+    id: 376, level: 100, item: 187, moves: [13, 290], personality: 5, otId: 7, shiny: null,
     legacy: { name: 'Absol', icon: 376, item: 'Kings Rock', moves: ['Razor Wind', null] }, // «#290» era un hueco
   });
   assert.deepEqual(charizard, {
-    id: 6, level: 100, item: false, moves: null, personality: null, otId: null,
+    id: 6, level: 100, item: false, moves: null, personality: null, otId: null, shiny: null,
     legacy: { name: 'Charizard', icon: 6, item: null, moves: null },
   });
   assert.equal('legacy' in nine, false);
   assert.equal(h.days['2026-12-01'].rom, null); // no se sabía: no se inventa
   assert.deepEqual(h.pending.team[0], {
-    id: 1, level: null, item: 200, moves: [33], personality: null, otId: null,
+    id: 1, level: null, item: 200, moves: [33], personality: null, otId: null, shiny: null,
     legacy: { name: 'Bulbasaur', icon: 1, item: 'Leftovers', moves: ['Tackle'] },
   });
   // Releer lo ya migrado no cambia nada (v2 → v2).

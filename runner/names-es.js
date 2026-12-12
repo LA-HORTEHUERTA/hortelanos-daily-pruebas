@@ -27,22 +27,34 @@ export const speciesNameEs = (table, id) => lookup(table, 'species', id);
 export const moveNameEs = (table, id) => lookup(table, 'moves', id);
 export const itemNameEs = (table, id) => lookup(table, 'items', id);
 
+// Sin nombre en español: el texto en inglés que da la ROM o la fuente (respaldo).
+function fallbackName(table, kind, id) {
+  if (!table?.fallback || !Number.isInteger(id) || id <= 0) return null;
+  return table.fallback[kind][id] ?? null;
+}
+
+// Orden: español de la tabla → lo que guardó v1 → inglés → «#id». Nunca un hueco.
+function shown(table, kind, id, legacyName) {
+  return lookup(table, kind, id) ?? legacyName ?? fallbackName(table, kind, id) ?? `#${id}`;
+}
+
 /**
  * Nombres para mostrar un Pokémon del historial (v2: { id, item: id|false|null, moves: [id]|null,
- * legacy? }). Si la tabla no tiene un id se usa el nombre que guardó v1 (`legacy`); si tampoco
- * hay, null. item: nombre, false (sin objeto) o null (no se sabe); moves: [nombre|null] o null.
+ * legacy? }). Cada nombre es, por orden: el español de la tabla, el que guardó v1 (`legacy`), el
+ * inglés de la ROM o de la fuente, o el número («#234»). Nunca queda en blanco.
+ * item: nombre, false (sin objeto) o null (no se sabe); moves: [nombre] o null (no se leyeron).
  */
 export function monNamesEs(mon, table) {
   if (!mon || !Number.isInteger(mon.id)) return null;
   const legacy = mon.legacy || {};
   let item = null;
   if (mon.item === false) item = false;
-  else if (Number.isInteger(mon.item)) item = itemNameEs(table, mon.item) ?? legacy.item ?? null;
+  else if (Number.isInteger(mon.item)) item = shown(table, 'items', mon.item, legacy.item);
   const moves = Array.isArray(mon.moves)
-    ? mon.moves.map((id, i) => moveNameEs(table, id) ?? legacy.moves?.[i] ?? null)
+    ? mon.moves.map((id, i) => shown(table, 'moves', id, legacy.moves?.[i]))
     : null;
   return {
-    species: speciesNameEs(table, mon.id) ?? legacy.name ?? null,
+    species: shown(table, 'species', mon.id, legacy.name),
     item,
     moves,
   };

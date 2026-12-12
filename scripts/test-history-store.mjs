@@ -94,7 +94,7 @@ const teamA = [1, 2, 3, 4, 5, 6].map((id, i) => ({
   id, level: 100,
   item: i % 2 ? false : 100 + i,
   moves: [10 + i],
-  personality: 0x80000000 + i, otId: i % 2 ? null : 0x0001E240,
+  personality: 0x80000000 + i, otId: i % 2 ? null : 0x0001E240, shiny: i === 0 ? true : null,
 }));
 const day = (overrides = {}) => ({
   result: 'won', end: 'battle', at: 1_000, content: '0.1.0', team: null, teamSource: null, ...overrides,
@@ -211,11 +211,11 @@ for (const manifest of manifests) {
     assert.equal(h.v, 2);
     const [shuckle, glaceon] = h.days['2026-12-10'].team;
     assert.deepEqual(shuckle, {
-      id: 213, level: 100, item: 472, moves: [360, 445], personality: 1788796307, otId: 106102784,
+      id: 213, level: 100, item: 472, moves: [360, 445], personality: 1788796307, otId: 106102784, shiny: null,
       legacy: { name: 'SHUCKLE', icon: 'a91', item: 'RESTOS', moves: ['GIRO BOLA', 'SEDUCCIÓN'] },
     });
     assert.deepEqual(glaceon, {
-      id: 471, level: 100, item: false, moves: null, personality: null, otId: null, legacy: { name: 'GLACEON', icon: null, item: null, moves: null },
+      id: 471, level: 100, item: false, moves: null, personality: null, otId: null, shiny: null, legacy: { name: 'GLACEON', icon: null, item: null, moves: null },
     });
     assert.deepEqual(h.pending.team, h.days['2026-12-10'].team);
     assert.equal(h.days['2026-12-11'].result, 'lost'); // el día que solo estaba en localStorage

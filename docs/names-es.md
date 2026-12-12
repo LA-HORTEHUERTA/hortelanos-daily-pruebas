@@ -7,7 +7,7 @@ El historial guarda solo ids (esquema v2). Para mostrar un equipo, el nombre de 
 | `GEN3_NAMES_ES` | Decompilación abierta [Acimut/pokefirered](https://github.com/Acimut/pokefirered), rama `pret_europe`, commit `6651454608dcc61356b60c20154214d773689730`: tablas oficiales de Rojo Fuego ES-ES (rama `GAME_LANGUAGE == LANGUAGE_SPANISH` de `species_names.h` y `move_names.h`, campo `spanish` de `items.json`) | Daily Red y Daily Gold (cualquier versión con ids de Rojo Fuego) | Ids de Rojo Fuego, cruzados por constante con las tablas del launcher (`archive-data.js`) |
 | `EXPANSION_NAMES_ES` | El texto de la propia ROM de cada pack | Daily Steven 0.1.11 y Daily Cintia 0.1.3, una tabla por ROM (SHA-256) | Ids de la expansión |
 
-Los nombres son el texto del juego, tal cual: en mayúsculas y con las abreviaturas de la ROM (`REV.METÁLICO`, `CAMP. CONCHA`, `HIER. BLANCA`). Si un id no está en la tabla se usa el nombre que guardó v1 (`legacy`, solo en días migrados), y si tampoco hay, nada. No se inventa.
+Los nombres son el texto del juego, tal cual: en mayúsculas y con las abreviaturas de la ROM (`REV.METÁLICO`, `CAMP. CONCHA`, `HIER. BLANCA`). Nunca queda un hueco. Si un id no está en la tabla en español, se usa por este orden: el nombre que guardó v1 (`legacy`, solo en días migrados), el texto en inglés de la ROM o de la fuente (p. ej. `Prism Scale`) y, si tampoco hay, el número (`#234`). Decisión de Javier: los nombres en mayúsculas y abreviados, como en el juego, valen.
 
 ## Red y Gold: la ROM ya está en español
 
@@ -35,7 +35,7 @@ El script busca la base y el tamaño de estructura con los que todos los nombres
 | Cintia 0.1.3 (`131961127d0a…`) | `0x877d664`/264, `0x8760344`/64, `0x8731fd8`/48 | 493 | 847 | 370 de 873 |
 | Steven 0.1.11 (`e17e37919fbd…`) | `0x8772d94`/264, `0x8755a9c`/64, `0x8727764`/48 | 386 (no tiene 4.ª gen) | 847 | 353 de 873 |
 
-Los objetos que la ROM no tiene traducidos siguen con el texto en inglés de la expansión, con minúsculas (`Prism Scale`, `N-Solarizer`…). Se quedan fuera de la tabla, porque no son español. Ninguno lo puede dar el generador de Cintia: los 43 objetos de su `team.c` están traducidos. En Steven están traducidos los 33 de esos que son de 3.ª generación. El generador de Steven no lo he podido leer, porque no está en los repos que tengo; sus objetos vistos en partidas reales sí están todos.
+Los objetos que la ROM no tiene traducidos siguen con el texto en inglés de la expansión, con minúsculas (`Prism Scale`, `N-Solarizer`…). Se quedan fuera de la tabla en español, pero se guardan como respaldo (`fallback`), así que se muestran en inglés, como en el juego. Ninguno lo puede dar el generador de Cintia: los 43 objetos de su `team.c` están traducidos. En Steven están traducidos los 33 que puede dar su generador (`overlay/src/dailymaximo_team.c` de unaisdev/dailysteven, `content-v0.1.11`: `sBattleItems` y `sTypeBoostItems`).
 
 ## Cruce con Steven y Cintia
 
@@ -58,7 +58,7 @@ Los nombres que en España son iguales que en inglés (`SURF`, `AMNESIA`, `TRANS
 
 ## Límites
 
-- **Packs de Steven o Cintia sin tabla** (versiones anteriores o nuevas): los días migrados de v1 muestran el nombre que guardaron, que en estos dos juegos ya era el de la ROM. Los días nuevos solo tienen ids y el SHA-256 de la ROM, así que **hasta extraer la tabla de ese pack no muestran nombres** (no se pierde nada: con la tabla, salen). Con un pack nuevo hay que extraerla (abajo).
+- **Packs de Steven o Cintia sin tabla** (versiones anteriores o nuevas): los días migrados de v1 muestran el nombre que guardaron, que en estos dos juegos ya era el de la ROM. Los días nuevos solo tienen ids y el SHA-256 de la ROM, así que **hasta extraer la tabla de ese pack se muestran con su número** (`#213`). No se pierde nada: con la tabla, salen los nombres. Con un pack nuevo hay que extraerla (abajo).
 - **Formato:** mayúsculas y abreviaturas del juego. Si la tarjeta necesitara los nombres completos y en minúsculas («Revestimiento Metálico»), habría que usar otra fuente.
 
 ## Repetir con un pack nuevo

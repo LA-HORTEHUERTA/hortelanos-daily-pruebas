@@ -44,6 +44,10 @@ export function toHistoryTeam(party) {
     moves: movesOf(mon.moves),
     personality: mon.personality ?? null,
     otId: mon.otId ?? null,
+    // Solo Steven/Cintia: el campo shiny que escribe la ROM en el bloque de archivo (en la
+    // expansión un Pokémon puede ser shiny por shinyModifier aunque personality/otId digan que
+    // no). En Red/Gold no hay campo: null, y se deriva de personality y otId.
+    shiny: typeof mon.archiveShiny === 'boolean' ? mon.archiveShiny : null,
   })));
 }
 
@@ -76,7 +80,8 @@ export function readTeamFromMemory(mem, { reader, symbols, seed }) {
     const party = readStevenParty(mem, symbols, seed);
     if (party.length !== PARTY_SIZE) return null;
     // El bloque de archivo no lleva personalidad ni id de entrenador: salen de gPlayerParty.
-    return toHistoryTeam(withIdentities(party, readIdentities(mem, symbols)));
+    const withShiny = party.map((mon) => ({ ...mon, archiveShiny: mon.shiny }));
+    return toHistoryTeam(withIdentities(withShiny, readIdentities(mem, symbols)));
   }
   if (reader === 'gen3-party') {
     const count = mem.read(symbols.gPlayerPartyCount, 1)[0];

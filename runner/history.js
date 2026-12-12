@@ -6,7 +6,9 @@
 //           content: "<contentVersion>"|null, rom: "<sha256 de la ROM>"|null,
 //           team: [Mon]|null, teamSource: "preview"|"rom"|null }
 //   Mon = { id, level|null, item: <id>|false|null, moves: [<id>]|null,
-//           personality: u32|null, otId: u32|null, legacy? }
+//           personality: u32|null, otId: u32|null, shiny: boolean|null, legacy? }
+//     shiny: el campo del bloque de archivo de Steven/Cintia; null en Red/Gold (se deriva de
+//     personality y otId) o si no se pudo leer.
 //     Solo ids: el nombre y la imagen se calculan al mostrar (names-es.js, front-sprites.js) con
 //     el lector del juego y `rom`. false = sin objeto; null = no se pudo leer. personality y otId
 //     salen de gPlayerParty con la suma de control comprobada.
@@ -109,6 +111,7 @@ function normalizeMon(raw) {
   const mon = {
     id, level, item: normalizeItem(raw.item), moves: normalizeMoves(raw.moves),
     personality: u32OrNull(raw.personality), otId: u32OrNull(raw.otId),
+    shiny: typeof raw.shiny === 'boolean' ? raw.shiny : null,
   };
   const legacy = normalizeLegacy(raw.legacy);
   if (legacy) mon.legacy = legacy;

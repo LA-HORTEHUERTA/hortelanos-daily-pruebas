@@ -54,7 +54,7 @@ const manifests = repoManifests.map((m) => (m.protocolId === 'dailymax-conf-v1+s
 // Esquema v2: solo ids.
 const TEAM = [1, 2, 3, 4, 5, 6].map((id, i) => ({
   id, level: 100, item: false, moves: [10 + i],
-  personality: 1000 + i, otId: 0xFFFFFFFF,
+  personality: 1000 + i, otId: 0xFFFFFFFF, shiny: false,
 }));
 const DATE = '2026-12-12';
 const ROM = 'c0ffee'.padEnd(64, '0'); // SHA-256 que da archive/symbols.json

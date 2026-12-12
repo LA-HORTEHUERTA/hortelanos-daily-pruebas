@@ -141,17 +141,20 @@ await test('Steven y Cintia: los nombres que da el bloque de archivo en partidas
 // Objetos que puede dar el generador de equipos de Cintia (team.c), con sus ids de la expansión 8fb02c6.
 const CINTIA_ITEMS = [431, 440, 459, 426, 515, 442, 444, 443, 576, 439, 477, 469, 481, 437, 465, 472, 567, 479, 522,
   428, 464, 441, 429, 475, 427, 430, 570, 432, 462, 492, 569, 471, 434, 473, 425, 436, 523, 433, 438, 435, 460, 474, 476];
-// De ellos, los de cuarta generación: Steven (equipos de 3.ª gen) no los tiene traducidos ni los da.
-const GEN4_ITEMS = [444, 443, 576, 477, 481, 479, 475, 492, 474, 476];
+// Objetos que puede dar el generador de Steven (unaisdev/dailysteven content-v0.1.11,
+// overlay/src/dailymaximo_team.c: sBattleItems + sTypeBoostItems), con sus ids de la expansión 8fb02c6.
+const STEVEN_ITEMS = [431, 440, 459, 426, 515, 442, 439, 469, 437, 465, 472, 567, 522, 428, 464, 441, 429,
+  427, 430, 570, 432, 462, 569, 471, 434, 473, 425, 436, 523, 433, 438, 435, 460];
 
 await test('Cintia: todos los objetos que puede dar su generador tienen nombre en español', () => {
   const c = tableOf('dailycintia');
   assert.deepEqual(CINTIA_ITEMS.filter((id) => !itemNameEs(c, id)), []);
 });
 
-await test('Steven: los mismos objetos de 3.ª generación también tienen nombre', () => {
+await test('Steven: los 33 objetos que puede dar su generador tienen nombre en español', () => {
   const s = tableOf('dailysteven');
-  assert.deepEqual(CINTIA_ITEMS.filter((id) => !GEN4_ITEMS.includes(id) && !itemNameEs(s, id)), []);
+  assert.equal(STEVEN_ITEMS.length, 33);
+  assert.deepEqual(STEVEN_ITEMS.filter((id) => !itemNameEs(s, id)), []);
 });
 
 await test('cruce entre familias: movimientos 1–354 iguales por id en Rojo Fuego, Steven y Cintia', () => {
@@ -185,12 +188,21 @@ await test('monNamesEs: sin objeto, objeto desconocido, movimientos sin leer', (
   assert.equal(monNamesEs({ id: 6, item: false, moves: null }, t).moves, null);
 });
 
-await test('monNamesEs: si la tabla no tiene el id, lo que guardó v1; si tampoco hay, null (no se inventa)', () => {
+await test('monNamesEs: nunca un hueco — español, lo que guardó v1, inglés de la ROM o el número', () => {
   const t = tableOf('dailycintia');
   assert.equal(itemNameEs(t, 234), null); // «Prism Scale» no está traducido en la ROM
-  assert.equal(monNamesEs({ id: 1, item: 234, moves: null, legacy: { name: null, icon: null, item: 'Prism Scale', moves: null } }, t).item, 'Prism Scale');
-  assert.equal(monNamesEs({ id: 1, item: 234, moves: null }, t).item, null);
-  assert.deepEqual(monNamesEs({ id: 9999, item: false, moves: [9999] }, t), { species: null, item: false, moves: [null] });
+  assert.equal(monNamesEs({ id: 1, item: 234, moves: null, legacy: { name: null, icon: null, item: 'ESCAMA', moves: null } }, t).item, 'ESCAMA');
+  assert.equal(monNamesEs({ id: 1, item: 234, moves: null }, t).item, 'Prism Scale'); // inglés, como en el juego
+  assert.deepEqual(monNamesEs({ id: 9999, item: 9999, moves: [9999] }, t), { species: '#9999', item: '#9999', moves: ['#9999'] });
+  // Rojo Fuego: un objeto sin nombre en ninguna lengua (hueco ITEM_034) sale con su número.
+  assert.equal(monNamesEs({ id: 1, item: 52, moves: null }, tableOf('dailyred')).item, '#52');
+  // Ningún objeto posible queda en blanco en ninguna tabla.
+  for (const table of [GEN3_NAMES_ES, ...EXPANSION_NAMES_ES]) {
+    for (let id = 1; id <= 900; id++) {
+      const name = monNamesEs({ id: 1, item: id, moves: null }, table).item;
+      assert.ok(typeof name === 'string' && name.trim(), `objeto ${id}`);
+    }
+  }
   // Sin tabla (pack sin tabla): todo sale de legacy.
   const old = { id: 213, item: 472, moves: [360], legacy: { name: 'SHUCKLE', icon: 'a91', item: 'RESTOS', moves: ['GIRO BOLA'] } };
   assert.deepEqual(monNamesEs(old, null), { species: 'SHUCKLE', item: 'RESTOS', moves: ['GIRO BOLA'] });
@@ -242,7 +254,7 @@ await test('teamView: una ROM desconocida no usa la tabla de otra; tira de legac
   const [view] = teamView(day, manifest);
   assert.equal(view.species, 'SHUCKLE');
   const [bare] = teamView({ ...day, team: [{ id: 213, level: 100, item: 472, moves: [360] }] }, manifest);
-  assert.equal(bare.species, null);
+  assert.equal(bare.species, '#213'); // sin tabla ni legacy: el número, no un hueco
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

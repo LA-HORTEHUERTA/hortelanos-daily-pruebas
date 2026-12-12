@@ -115,6 +115,7 @@ function stevenMemory(seed, mons, { count = 6, archiveSeed = seed, party = PARTY
     v.setUint16(base + 4, m.item ?? 0, true);
     (m.moves ?? []).forEach((mv, i) => v.setUint16(base + 6 + i * 2, mv.id, true));
     bytes[base + 27] = m.level ?? 100;
+    bytes[base + 28] = m.shiny ? 1 : 0;
     const texts = [m.name, 'HABILIDAD', m.itemName ?? '', ...(m.moves ?? []).map((mv) => mv.name)];
     texts.forEach((t, i) => {
       const start = base + 45 + i * 24;
@@ -128,7 +129,7 @@ function stevenMemory(seed, mons, { count = 6, archiveSeed = seed, party = PARTY
 }
 const stevenTeam = [
   { species: 213, name: 'SHUCKLE', item: 234, itemName: 'RESTOS', moves: [{ id: 360, name: 'GIRO BOLA' }, { id: 186, name: 'SEDUCCION' }], personality: 0xC0DE_0001, otId: 0x0BEE_F00D },
-  { species: 471, name: 'GLACEON', item: 0, moves: [{ id: 63, name: 'HIPERRAYO' }], personality: 0x0000_0017, otId: 0x0BEE_F00D },
+  { species: 471, name: 'GLACEON', item: 0, shiny: true, moves: [{ id: 63, name: 'HIPERRAYO' }], personality: 0x0000_0017, otId: 0x0BEE_F00D },
   { species: 101, name: 'ELECTRODE', item: 200, itemName: 'PANUELO SEDA', moves: [{ id: 113, name: 'PANTALLA LUZ' }], personality: 0x8765_4321, otId: 0x0BEE_F00D },
   { species: 71, name: 'VICTREEBEL', item: 201, itemName: 'BAYA', moves: [{ id: 447, name: 'HIERBA LAZO' }], personality: 0x0000_0000, otId: 0x0BEE_F00D },
   { species: 38, name: 'NINETALES', item: 287, itemName: 'GAFAS ELECCION', moves: [{ id: 290, name: 'DANO SECRETO' }], personality: 0x2222_000B, otId: 0x0BEE_F00D },
@@ -169,6 +170,7 @@ for (const game of ['dailyred', 'dailygold']) {
     assert.deepEqual(team[0], {
       id: 376, level: 100, item: 187, moves: [13, 290, 216, 258],
       personality: gen3Team[0].personality, otId: gen3Team[0].otId,
+      shiny: null, // Rojo Fuego no tiene campo: se deriva de personality y otId
     });
     assert.equal(team[1].item, false); // sin objeto, sabido
   });
@@ -210,7 +212,8 @@ for (const game of ['dailysteven', 'dailycintia']) {
     assert.equal(team[0].item, 234);
     assert.deepEqual(team[0].moves, [360, 186]);
     assert.equal(team[1].item, false);
-    for (const mon of team) assert.deepEqual(Object.keys(mon).sort(), ['id', 'item', 'level', 'moves', 'otId', 'personality']);
+    for (const mon of team) assert.deepEqual(Object.keys(mon).sort(), ['id', 'item', 'level', 'moves', 'otId', 'personality', 'shiny']);
+    assert.deepEqual(team.map((m) => m.shiny), stevenTeam.map((m) => Boolean(m.shiny)));
   });
 
   await test(`[${game}] personalidad e id de entrenador de gPlayerParty, emparejados por especie`, () => {
@@ -296,7 +299,7 @@ await test('toHistoryTeam no inventa: nivel u objeto ilegibles quedan en null', 
 
 await test('toHistoryTeam no guarda nombres ni iconos aunque el lector los dé', () => {
   const [mon] = toHistoryTeam([{ species: 386, name: 'DEOXYS', archiveIconId: 'a1', level: 100, heldItemId: 0, heldItem: '—', moves: [{ id: 1, name: 'DESTRUCTOR' }] }]);
-  assert.deepEqual(mon, { id: 386, level: 100, item: false, moves: [1], personality: null, otId: null });
+  assert.deepEqual(mon, { id: 386, level: 100, item: false, moves: [1], personality: null, otId: null, shiny: null });
 });
 
 await test('lector desconocido → null', () => {

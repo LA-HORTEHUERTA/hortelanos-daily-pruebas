@@ -76,21 +76,27 @@ export function buildGen3(acimutDir) {
   const moves = parseNameTable(readFileSync(join(acimutDir, 'src/data/text/move_names.h'), 'utf8'), 'MOVE_');
   const itemsJson = JSON.parse(readFileSync(join(acimutDir, 'src/data/items.json'), 'utf8'));
   const items = Object.fromEntries(itemsJson.items.map((it) => [it.itemId, it.spanish]));
-  const byId = (consts, prefix, table) => {
+  const itemsEnglish = Object.fromEntries(itemsJson.items.map((it) => [it.itemId, it.english]));
+  const byId = (consts, prefix, table, english = {}) => {
     const out = {};
+    const fallback = {};
     const missing = [];
     consts.forEach((c, id) => {
       if (!id || !c || c === 'NONE') return;
       const name = table[`${prefix}${c}`];
       if (usable(name)) out[id] = name;
-      else missing.push({ id, const: `${prefix}${c}`, name: name ?? null });
+      else {
+        missing.push({ id, const: `${prefix}${c}`, name: name ?? null });
+        // Sin nombre en español: el inglés de Rojo Fuego, si lo hay (si no, se mostrará el número).
+        if (usable(english[`${prefix}${c}`])) fallback[id] = english[`${prefix}${c}`];
+      }
     });
-    return { names: out, missing };
+    return { names: out, fallback, missing };
   };
   return {
     species: byId(SPECIES_NAMES, 'SPECIES_', species),
     moves: byId(MOVE_NAMES, 'MOVE_', moves),
-    items: byId(ITEM_NAMES, 'ITEM_', items),
+    items: byId(ITEM_NAMES, 'ITEM_', items, itemsEnglish),
   };
 }
 
@@ -103,13 +109,18 @@ export function buildExpansion(tablePath) {
   const pick = (rows) => {
     const names = {};
     const consts = {};
+    const fallback = {};
     const untranslated = [];
     for (const [id, row] of Object.entries(rows)) {
       if (translated(row.name)) names[id] = row.name;
-      else untranslated.push(Number(id));
+      else {
+        untranslated.push(Number(id));
+        // Lo que muestra el juego, en inglés: respaldo para no dejar un hueco.
+        if (usable(row.name)) fallback[id] = row.name;
+      }
       if (row.const) consts[id] = row.const;
     }
-    return { names, consts, untranslated };
+    return { names, fallback, consts, untranslated };
   };
   return { romSha256: t.romSha256, layout: t.layout, species: pick(t.species), moves: pick(t.moves), items: pick(t.items) };
 }
@@ -170,6 +181,8 @@ function main() {
       species: gen3.species.names,
       moves: gen3.moves.names,
       items: gen3.items.names,
+      // Sin nombre en español: texto en inglés (se muestra antes que el número).
+      fallback: { species: gen3.species.fallback, moves: gen3.moves.fallback, items: gen3.items.fallback },
     },
     expansion: builds.map((b) => ({
       game: b.game,
@@ -179,6 +192,7 @@ function main() {
       species: b.species.names,
       moves: b.moves.names,
       items: b.items.names,
+      fallback: { species: b.species.fallback, moves: b.moves.fallback, items: b.items.fallback },
     })),
   };
   const js = [
