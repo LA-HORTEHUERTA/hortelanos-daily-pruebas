@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 const { hallOfFame } = await import('../runner/hall-of-fame.js');
 const { normalizeHistory } = await import('../runner/history.js');
 const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
-const { hofRoomFor, HOF_ROOMS } = await import('../runner/hof-backgrounds.js');
+const { hofRoomFor, HOF_ROOMS, ROOM_SCALE } = await import('../runner/hof-backgrounds.js');
 const { trainerPicFor } = await import('../runner/trainer-pics.js');
 const { existsSync } = await import('node:fs');
 const { teamReaderFor } = await import('../runner/history-team.js');
@@ -207,10 +207,21 @@ await test('daily nuevo sin imágenes extraídas: sin entrenador ni sala (fondo 
   assert.equal(hofRoomFor('dailynuevo'), null);
 });
 
-await test('Red usa la sala de Rojo Fuego; Gold, Steven y Cintia esperan captura', () => {
+await test('salas: Red → Rojo Fuego, Gold → Oro, Steven → Esmeralda; Cintia espera la captura de Platino', () => {
   assert.equal(hofRoomFor('dailyred')?.key, 'firered');
-  for (const g of ['dailygold', 'dailysteven', 'dailycintia']) assert.equal(hofRoomFor(g), null, g);
+  assert.equal(hofRoomFor('dailygold')?.key, 'gold');
+  assert.equal(hofRoomFor('dailysteven')?.key, 'emerald');
+  assert.equal(hofRoomFor('dailycintia'), null);
   assert.ok(HOF_ROOMS.firered.path.includes('pokefirered'));
+  assert.ok(HOF_ROOMS.gold.path.includes('pokegold'));
+  assert.ok(HOF_ROOMS.emerald.path.includes('pokeemerald'));
+});
+
+await test('salas: el mismo factor entero para todas, y a ese factor cubren el ancho de la tarjeta', () => {
+  assert.ok(Number.isInteger(ROOM_SCALE) && ROOM_SCALE >= 1);
+  for (const [key, room] of Object.entries(HOF_ROOMS)) {
+    assert.ok(room.width * ROOM_SCALE >= CARD_W, `${key}: ${room.width}×${ROOM_SCALE} no cubre ${CARD_W}`);
+  }
 });
 
 await test('oscurecido de la sala: colores de 5 bits y siempre más cerca del azul de la tarjeta', () => {

@@ -1,17 +1,25 @@
-"""Dibuja la sala del Hall of Fame vacía a partir de los datos de mapa de la ROM.
+"""Dibuja la sala del Hall of Fame vacía a partir de los datos de mapa del juego.
 
-Lee la disposición (map.bin), los metatiles, los tiles (tiles.png indexado) y las
-paletas (.pal JASC) del código fuente con el que se compiló la ROM, igual que
-extract-front-sprites.py con los sprites. Sin jugador, NPC ni cuadros de texto.
+Lee la disposición del mapa, los metatiles (bloques), los tiles y las paletas del código
+fuente del juego (proyectos pret), igual que extract-front-sprites.py con los sprites.
+Sin jugador, NPC ni cuadros de texto, y sin emulador.
 
-Uso: python -I scripts/render-hof-room.py <repo pokefirered> <salida.png>
+  firered  pret/pokefirered: PokemonLeague_HallOfFame (GBA, bloques de 16 px)
+  emerald  pret/pokeemerald: EverGrandeCity_HallOfFame (GBA, bloques de 16 px)
+  gold     pret/pokegold:    HallOfFame (GBC, bloques de 32 px, paletas «indoor» de día)
+
+Uso: python -I scripts/render-hof-room.py <firered|emerald|gold> <repo pret> <salida.png>
 """
 import sys
 from PIL import Image
 
-NUM_TILES_PRIMARY = 640       # pokefirered include/fieldmap.h
-NUM_METATILES_PRIMARY = 640
-NUM_PALS_PRIMARY = 7
+# include/fieldmap.h de cada proyecto: (tiles, metatiles, paletas) de la tileset primaria.
+GBA_ROOMS = {
+    'firered': dict(layout='PokemonLeague_HallOfFame', w=11, h=13, primary='primary/building',
+                    secondary='secondary/hall_of_fame', prim=(640, 640, 7)),
+    'emerald': dict(layout='EverGrandeCity_HallOfFame', w=15, h=17, primary='primary/building',
+                    secondary='secondary/cable_club', prim=(512, 512, 6)),
+}
 
 def read_pal(path):
     lines = open(path, encoding='ascii').read().split('\n')[3:19]
@@ -22,8 +30,8 @@ def u16s(path):
     b = open(path, 'rb').read()
     return [int.from_bytes(b[i:i + 2], 'little') for i in range(0, len(b), 2)]
 
-def main(src, out, layout='PokemonLeague_HallOfFame', w=11, h=13,
-         primary='primary/building', secondary='secondary/hall_of_fame'):
+def render_gba(src, layout, w, h, primary, secondary, prim):
+    NUM_TILES_PRIMARY, NUM_METATILES_PRIMARY, NUM_PALS_PRIMARY = prim
     ts = f'{src}/data/tilesets'
     tiles = []
     for name in (primary, secondary):
@@ -67,6 +75,52 @@ def main(src, out, layout='PokemonLeague_HallOfFame', w=11, h=13,
                             out_px[ox + x, oy + y] = pal[c]
                         elif layer == 0:
                             out_px[ox + x, oy + y] = backdrop
+    return img
+
+
+def render_gold(src):
+    """GBC: bloque de 4×4 tiles (metatiles.bin, 16 bytes), tiles 2bpp en PNG gris (blanco = color 0),
+    paleta de cada tile en ice_path_palette_map.asm y colores de bg_tiles.pal. El mapa HallOfFame
+    usa TILESET_ICE_PATH, entorno INDOOR y PALETTE_DAY: EnvironmentColorsPointers → .IndoorColors
+    (día) = paletas $20–$26 y $07 de bg_tiles.pal."""
+    blk = open(f'{src}/maps/HallOfFame.blk', 'rb').read()
+    w, h = 5, 7  # constants/map_constants.asm: map_const HALL_OF_FAME, 5, 7
+    assert len(blk) == w * h
+    meta = open(f'{src}/data/tilesets/ice_path_metatiles.bin', 'rb').read()
+    im = Image.open(f'{src}/gfx/tilesets/ice_path.png').convert('L')
+    cols = im.size[0] // 8
+    gpx = im.load()
+    tile_pal = []
+    names = ['GRAY', 'RED', 'GREEN', 'WATER', 'YELLOW', 'BROWN', 'ROOF', 'TEXT']
+    for line in open(f'{src}/gfx/tilesets/ice_path_palette_map.asm', encoding='ascii'):
+        line = line.strip()
+        if line.startswith('tilepal'):
+            parts = [p.strip() for p in line[len('tilepal'):].split(',')]
+            tile_pal += [names.index(p) for p in parts[1:]]
+    pals = []
+    for line in open(f'{src}/gfx/tilesets/bg_tiles.pal', encoding='ascii'):
+        line = line.split(';')[0].strip()
+        if line.startswith('RGB'):
+            v = [int(x) for x in line[3:].replace(',', ' ').split()]
+            pals.append([tuple(c * 255 // 31 for c in v[i:i + 3]) for i in range(0, 12, 3)])
+    indoor_day = [0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x07]
+    img = Image.new('RGB', (w * 32, h * 32))
+    out_px = img.load()
+    for by in range(h):
+        for bx in range(w):
+            ids = meta[blk[by * w + bx] * 16: blk[by * w + bx] * 16 + 16]
+            for k, t in enumerate(ids):
+                pal = pals[indoor_day[tile_pal[t]]]
+                ox, oy = bx * 32 + (k % 4) * 8, by * 32 + (k // 4) * 8
+                for y in range(8):
+                    for x in range(8):
+                        v = gpx[(t % cols) * 8 + x, (t // cols) * 8 + y]
+                        out_px[ox + x, oy + y] = pal[(255 - v) * 3 // 255]
+    return img
+
+
+def main(kind, src, out):
+    img = render_gold(src) if kind == 'gold' else render_gba(src, **GBA_ROOMS[kind])
     colors = len(img.getcolors(1 << 16))
     # Paleta corta: como mucho 16 colores, sin tramado.
     if colors > 16:
@@ -75,4 +129,4 @@ def main(src, out, layout='PokemonLeague_HallOfFame', w=11, h=13,
     print('ok', out, img.size, f'{colors} colores ->', len(img.convert('RGB').getcolors(1 << 16)))
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

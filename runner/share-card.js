@@ -7,7 +7,7 @@
 
 import { spindaPixels } from './sprite-variant.js';
 import { drawText, textWidth, GLYPH_H } from './pixel-font.js';
-import { hofRoomFor } from './hof-backgrounds.js';
+import { hofRoomFor, ROOM_SCALE } from './hof-backgrounds.js';
 import { trainerPicFor } from './trainer-pics.js';
 
 export const CARD_W = 270;
@@ -212,8 +212,8 @@ function drawRoom(ctx, doc, img, W, H) {
     px[i] = r; px[i + 1] = g; px[i + 2] = b;
   }
   rctx.putImageData(data, 0, 0);
-  const w = img.width * 2;
-  const h = img.height * 2;
+  const w = img.width * ROOM_SCALE;
+  const h = img.height * ROOM_SCALE;
   ctx.drawImage(c, Math.floor((W - w) / 2), Math.floor((H - h) / 2), w, h);
   // Copia del fondo ya pintado (sala incluida), para verla dentro de la ventana del equipo.
   const full = canvasOf(doc, W, H);
@@ -278,7 +278,7 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   // Fondo liso con una trama de puntos de 2 colores (sin degradado).
   rect(ctx, 0, 0, W, CARD_H, PAL.bg);
   for (let y = 2; y < CARD_H; y += 8) for (let x = (y / 8) % 2 ? 6 : 2; x < W; x += 8) rect(ctx, x, y, 1, 1, PAL.bgDot);
-  // Sala del Hall of Fame del juego, ×2, centrada y oscurecida (si la hay).
+  // Sala del Hall of Fame del juego, ×ROOM_SCALE, centrada y oscurecida (si la hay).
   const room = model.room ? await loadImage(doc, resolveUrl(model.room.path)) : null;
   const backdrop = room ? drawRoom(ctx, doc, room, W, CARD_H) : null;
   // Paneles sólidos detrás del texto, para que se lea sobre la sala.

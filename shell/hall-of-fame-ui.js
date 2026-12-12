@@ -7,7 +7,7 @@ import { isDesktop, whenDesktopReady, loadPlayerStats, savePlayerStats, errorTex
 import { loadInstagram } from '../shared/player-profile.js';
 import { hallOfFame } from '../runner/hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
-import { hofRoomFor } from '../runner/hof-backgrounds.js';
+import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
 import { createProgressStore, gamesFromCatalog } from './progress-store.js';
@@ -240,7 +240,7 @@ async function renderBackground(game) {
   if (state.tab !== game?.id) return; // cambió de pestaña mientras cargaba
   body.classList.toggle('hof-body-room', Boolean(url));
   body.style.backgroundImage = url ? `url("${url}")` : '';
-  body.style.backgroundSize = room ? `${room.width * 4}px ${room.height * 4}px` : '';
+  body.style.backgroundSize = room ? `${room.width * ROOM_SCALE * 2}px ${room.height * ROOM_SCALE * 2}px` : '';
 }
 
 function render() {
