@@ -141,12 +141,12 @@ En vez de repetir código en los tres sitios de llamada:
 
 ### Pasos añadidos por Javier (antes de la tarjeta)
 
-6. **Iconos de Cintia y de DEOXYS en Steven**, replicando de dónde salen los de Steven. Lo que hay hoy (`runner/steven-archive-sprites.js`, [steven-archive-icons.md](steven-archive-icons.md)):
-   - Los iconos de Steven/Cintia no son propios: el id de especie de la expansión se pasa a una clave canónica (`STEVEN_SPECIES`, de `include/constants/species.h` de la expansión fijada 8fb02c6) y se busca en el catálogo de iconos de Gold (`runner/archive/dailygold/icons/`, 386 iconos, generaciones 1–3).
-   - Solo se activa para los SHA-256 de ROM verificados. Cintia 0.1.3 no está en la lista: hay que comprobar que usa la misma expansión fijada y añadir su hash.
-   - **Las especies de cuarta generación de Cintia (p. ej. GLACEON, 471) no tienen icono en el launcher.** Añadir el hash no basta: hacen falta iconos nuevos con la misma procedencia que los actuales (extraídos del proyecto del juego con un script, como `gen-archive-assets.mjs`), y decidir de qué repositorio salen. Consultar con Javier antes de añadir recursos gráficos.
-   - DEOXYS (y Castform, Unown) se excluyen a propósito (`FORM_SPECIFIC`): el catálogo de Gold tiene un solo icono y no garantiza la forma. Hay que comprobar qué forma usa el daily (si es siempre la Normal, se puede activar su icono) o leer la forma de la ROM.
-   - Tests al estilo de la prueba actual (todos los ids resuelven a un icono existente y distinto), extendidos a las especies de Cintia.
+6. ✅ **Sprites frontales de los cuatro dailies** (cambiado por Javier: en vez de los iconos del menú, el sprite frontal de combate, con la paleta normal y el primer fotograma). Detalle en [front-sprites.md](front-sprites.md):
+   - Fuente: las gráficas de la propia ROM, del decomp y commit exactos de cada pack. Para Red y Gold, `pret/pokefirered` en `037335f`. Para Steven y Cintia, `pokeemerald-expansion` en `8fb02c6`, confirmado en `scripts/get-expansion.sh` de Cintia `content-v0.1.3`. El repo `elhortelanoo/dailycintia` no lleva gráficas de Pokémon propias, y ningún parche ni overlay las cambia.
+   - 385 sprites de Rojo Fuego y 492 de la expansión (todas las especies jugables salvo Unown), con DEOXYS en las dos familias: Forma Ataque en Red/Gold, porque es la que dibuja Rojo Fuego, y Forma Normal en Steven/Cintia.
+   - Comprobado contra capturas reales de los cuatro juegos: coinciden píxel a píxel con la paleta normal, y un GYARADOS shiny del juego coincide con su paleta shiny.
+   - `runner/front-sprites.js` da el sprite según el lector del equipo. Tests: `scripts/test-front-sprites.mjs`.
+   - La vista de días pasados sigue con sus iconos de siempre; los sprites son para el historial, la tarjeta y el Hall of Fame. Límites (sexo, SPINDA, formas de combate) en front-sprites.md.
 7. **Nombres en español de España en la interfaz**, a partir de los ids guardados (no se cambia lo guardado):
    - Fuente: las tablas oficiales de Rojo Fuego ES-ES que ya usa Daily Gold (`dailygold-es-reference/locale/es`: `species_names.h`, `move_names.h`, `items.json`; origen Acimut/pokefirered `pret_europe`), cruzadas por constante con las tablas del launcher (`SPECIES_NAMES`, `MOVE_NAMES`, `ITEM_NAMES`). Generar con un script una tabla id → nombre, como las demás tablas generadas.
    - Red y Gold: se traduce por id. Steven y Cintia: la ROM ya da los nombres en español; se usan tal cual, y la tabla solo sirve de respaldo para las especies de las tres primeras generaciones.
@@ -155,7 +155,7 @@ En vez de repetir código en los tres sitios de llamada:
 
 8. **Guardar solo ids, nivel, objeto y movimientos** (propuesta de Javier, 12/12/2026), y calcular nombres e iconos al mostrar. **Va antes de la tarjeta, después de los pasos 6 y 7**, porque depende de ellos:
    - A favor: un solo origen para los nombres (paso 7) y para los iconos (paso 6); lo que se mejore en esas tablas (iconos de Cintia, nombres en español de Red/Gold) se aplica también a los días ya guardados, que hoy se quedarían con `icon: null` o con nombres en inglés para siempre. El archivo baja de ~450–560 KB a ~150 KB por juego y año, lo que también aleja el límite de localStorage.
-   - Por qué no ahora: en Steven y Cintia los nombres solo salen hoy de la ROM (texto con su charmap). El launcher no tiene tablas id → nombre de la expansión (especies de cuarta generación, sus movimientos y objetos). Quitar los nombres antes de tener esas tablas sería perder datos. Los iconos de Steven/Cintia, además, dependen del SHA-256 exacto de la ROM, que no se guarda.
+   - Por qué no ahora: en Steven y Cintia los nombres solo salen hoy de la ROM (texto con su charmap). El launcher no tiene tablas id → nombre de la expansión (especies de cuarta generación, sus movimientos y objetos). Quitar los nombres antes de tener esas tablas sería perder datos. Los sprites ya no lo impiden: salen del id y del lector (paso 6). Guardar `rom` serviría para detectar un pack compilado con otro commit.
    - Cómo: cada Pokémon pasa a `{ id, level, item: id|false|null, moves: [id] }`; el día guarda también `rom` (SHA-256 de la ROM, o el que da `archive/symbols.json`) para resolver nombres e iconos de esa compilación exacta. Las tablas id → nombre/icono salen de los pasos 6 y 7 (para Steven/Cintia, generadas desde la expansión fijada 8fb02c6). Los nombres ya guardados se conservan como respaldo solo para ids que las tablas no cubran, y se dejan de escribir. Si la v1 ya se hubiera publicado, esto sería v2 con migración.
 
 Después, las fases del brief: exportar/importar → Pokédex, Hall of Fame y rachas → tarjeta y logros.
@@ -177,6 +177,8 @@ Sin interfaz en esta fase: el historial se ve en la fase de Pokédex, Hall of Fa
 11. **Pasos 6 (iconos) y 7 (nombres en español)** antes de la tarjeta.
 12. **Arreglar los cuatro fallos de la revisión externa** con tests (sección 8). **No tocar `stats.rs`**: el archivo dañado queda pendiente, con aviso claro en consola.
 13. **Guardar solo ids** (sin nombres ni iconos): anotado como paso 8, previo a la tarjeta, porque depende de las tablas de los pasos 6 y 7.
+14. **Sprites frontales en vez de iconos del menú** (paso 6): los de combate, con la paleta normal y no la shiny, el primer fotograma si hay animación, y sacados de las gráficas de la propia ROM, nunca de webs ni generados.
+15. **La tarjeta y el Hall of Fame son solo de victorias.**
 
 ## 8. Revisión externa del guardado y la fusión (12/12/2026)
 

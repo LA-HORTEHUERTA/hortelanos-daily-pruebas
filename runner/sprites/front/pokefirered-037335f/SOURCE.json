@@ -1,0 +1,21 @@
+{
+  "source": "https://github.com/pret/pokefirered",
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "packs": [
+    "Daily Red content-v0.2.1 y v0.2.2",
+    "Daily Gold content-v0.1.17"
+  ],
+  "ids": "ID interno de especie de Rojo Fuego (el que guarda gPlayerParty); 252–276 son huecos sin especie.",
+  "rules": [
+    "Sprite frontal (el de combate), 64×64, PNG indexado con el índice 0 transparente.",
+    "Paleta normal (normal.pal), nunca la shiny, a 5 bits por canal como la guarda la ROM.",
+    "Primer fotograma si hay animación.",
+    "DEOXYS (410): segundo fotograma, porque Rojo Fuego lo copia encima del primero (DuplicateDeoxysTiles): Forma Ataque.",
+    "CASTFORM (385): forma normal (castform/normal/front.png + normal.pal, primera parte de la concatenación de spritesheet_rules.mk)."
+  ],
+  "missing": {
+    "201": "Unown: la letra depende de la personalidad, que no se guarda"
+  },
+  "embeddedPaletteDiffersFromNormalPal": [],
+  "extractor": "scripts/extract-front-sprites.py"
+}

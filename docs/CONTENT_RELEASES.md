@@ -40,3 +40,7 @@ Arranca la ROM del pack en un Chrome sin ventana, lee el equipo de la memoria y 
 3. Nunca al revés (el menú bloqueará packs cuyo adapter no exista).
 
 Ver [PROTOCOL.md](PROTOCOL.md).
+
+## Sprites frontales con cada pack nuevo
+
+Los sprites del historial y la tarjeta (`runner/sprites/front/`) salen del decomp y el commit exactos con los que se compila cada pack. Si un pack nuevo cambia `PRET_COMMIT` (Red, Gold) o `RHH_COMMIT` (Steven, Cintia), o toca `graphics/pokemon/` o `P_GBA_STYLE_SPECIES_GFX`, hay que volver a extraerlos y compararlos con el juego: ver [front-sprites.md](front-sprites.md).
