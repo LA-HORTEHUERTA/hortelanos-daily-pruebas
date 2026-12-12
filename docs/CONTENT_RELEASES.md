@@ -44,3 +44,7 @@ Ver [PROTOCOL.md](PROTOCOL.md).
 ## Sprites frontales con cada pack nuevo
 
 Los sprites del historial y la tarjeta (`runner/sprites/front/`) salen del decomp y el commit exactos con los que se compila cada pack. Si un pack nuevo cambia `PRET_COMMIT` (Red, Gold) o `RHH_COMMIT` (Steven, Cintia), o toca `graphics/pokemon/` o `P_GBA_STYLE_SPECIES_GFX`, hay que volver a extraerlos y compararlos con el juego: ver [front-sprites.md](front-sprites.md).
+
+## Nombres en español con cada pack nuevo
+
+Los nombres de especies, objetos y movimientos del historial salen de tablas estáticas (`runner/names-es-data.js`). Con cada pack nuevo de Steven o Cintia hay que extraer la tabla de su ROM, porque va por SHA-256 de la ROM. Con uno de Red o Gold, hay que comprobar con `scripts/verify-names-es.py` que la ROM sigue llevando las mismas tablas de Rojo Fuego ES-ES. Pasos en [names-es.md](names-es.md#repetir-con-un-pack-nuevo).
