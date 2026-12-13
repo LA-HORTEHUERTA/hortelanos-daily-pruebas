@@ -337,13 +337,16 @@ for (const manifest of manifests) {
   await test(`[${game}] derrota, salir a medias y abandono: sin final y sin leer la memoria`, async () => {
     for (const [won, end] of [[false, 'battle'], [false, 'left'], [false, 'abandoned']]) {
       store.clear();
-      const { recorder, stats, env } = await boot({ memory: endMemory(FULL, 1, 0) });
+      const memory = endMemory(FULL, 1, 0);
+      let resultReads = 0;
+      const counted = { read(addr, len) { if (addr === layout.battleResults) resultReads += 1; return memory.read(addr, len); } };
+      const { recorder, stats } = await boot({ memory: counted });
       daily.markBattleStarted(stats, DATE);
       await recorder.idle();
       daily.recordResult(stats, DATE, won, end);
       await recorder.idle();
       assert.equal(loadHistory().days[DATE].final, undefined, end);
-      assert.equal(env.snapshots, 0, end);
+      assert.equal(resultReads, 0, `${end}: no se leen turnos ni PS`);
     }
   });
 

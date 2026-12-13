@@ -434,3 +434,38 @@ Subagente Sonnet sin contexto previo, sobre `a188777` y lo que guarda estos dato
 4. **Si los debilitados no cuadran con el contador del juego se descarta todo, también los turnos.** Que no cuadren es la señal de que la dirección leída puede no ser la buena, y entonces los turnos tampoco son fiables. El coste: una victoria tras revivir a un Pokémon en combate (si el daily lo permitiera) se queda sin `final`.
 5. **Un Pokémon que cambia de nivel antes de leer queda con PS `null`**, y entonces el control cruzado no se aplica a los demás. Los dailies juegan a nivel fijo, así que no debería pasar.
 6. **Bajar de versión:** la 2.5.9 no tiene historial y no lo reescribe, así que no borra `final`. Solo afectaría a una 3.x futura anterior que no conociera algún campo nuevo; por eso el esquema lleva versión.
+
+## 13. Variante del rival (sello de la tarjeta), fase A: guardar el dato
+
+Javier quiere que la tarjeta y el Hall of Fame muestren, como sello, contra qué variante del rival se ganó: en Cintia, cuál de sus tres equipos (DP → Gastrodon, Platino → Togekiss, nuevo → Porygon-Z); en Steven, quién era el compañero (Aura o Blasco), dibujando a los dos. Red y Gold no tienen variantes. El evento especial de Cintia (VOLUS) no lleva sello: ya tiene la insignia del ranking.
+
+### Qué se guarda
+
+- **`rival: { v }`** en el día y en el pendiente, opcional: `dp`, `pt`, `new` (Cintia) o `aura`, `blasco` (Steven). Solo el id; el sello se calcula al mostrar (`variantInfo`).
+- **Sin subir la versión del esquema (sigue en v2).** Es un campo opcional más, como `final`: lo que no lo trae se queda igual, y ningún launcher publicado tiene todavía historial (la 2.5.9 no lo conoce), así que no hay nadie que lo pueda borrar al reescribir.
+- Se guarda en victorias y derrotas (es un dato del combate, como el equipo); solo las victorias tendrán sello.
+
+### De dónde sale (`runner/rival-variant.js`)
+
+- **De la RAM, no de la semilla.** En la familia pokeemerald-expansion los equipos rivales están en `gParties[OPPONENT_A]` y `gParties[OPPONENT_B]`, a +600 y +1800 bytes de `gPlayerParty` (orden de `B_TRAINER_*` en 8fb02c6). Se juntan las especies de los dos (con su suma de control) y se comparan con la tabla de la ROM.
+- **Por el equipo entero, nunca por una especie:** tienen que coincidir todas las especies, con sus repeticiones, con exactamente una variante. Togekiss está en dos equipos de Cintia y en el de VOLUS, y no basta.
+- **Cuándo:** al empezar el combate, con los mismos reintentos que el equipo propio; si no llegó, al registrar el resultado (respaldo), solo del mismo emulador y nunca en una partida abandonada. Copia de memoria con límite de 3 s y errores atrapados: nada de esto toca la victoria ni las stats.
+- **Fusión:** solo se toma de la otra copia si es el mismo combate (misma hora de empezar y mismo resultado), como el final.
+- **Tabla por ROM** (Cintia 0.1.3 y Steven 0.1.11). Un pack nuevo necesita su entrada o declararla en `symbols.json` (`docs/CONTENT_RELEASES.md`).
+
+### Comprobado con partidas reales (13/12/2026, Chrome aislado, copias de los packs, ranking bloqueado y sin @)
+
+| Juego | Fecha (semilla) | Equipo rival leído de la RAM | Variante |
+|---|---|---|---|
+| Cintia | 2026-12-06, práctica | Spiritomb, Roserade, Gastrodon, Lucario, Milotic, Garchomp | `dp` |
+| Cintia | 2026-12-11, práctica | Spiritomb, Roserade, Lucario, Togekiss, Milotic, Garchomp | `pt` |
+| Cintia | 2026-12-13, daily real | el equipo nuevo (con Porygon-Z y Glaceon) | `new`, guardado por el launcher en el pendiente |
+| Cintia | 2026-06-09, práctica (día de evento) | Spiritomb, Dialga-O, Palkia-O, Togekiss, Garchomp, Giratina-O | ninguna (correcto) |
+| Steven | 2026-12-08, práctica | A: Skarmory, Metagross, Aggron · B: Altaria, Gardevoir, Dusclops | `blasco`; en pantalla, «STEVEN … y ASPIRANTE BLASCO» |
+| Steven | 2026-12-13, daily real | — | `aura`, guardado por el launcher en el pendiente; al recargar, el día abandonado lo conserva |
+
+Los equipos aparecen en la RAM durante la animación de entrada al combate, antes del primer texto. Solo comprobado con tests: que el equipo rival siga en la RAM al terminar el combate (lectura de respaldo).
+
+### Pendiente: fase B (dibujar el sello)
+
+Se decidirá si entra en la 3.0.0 o en la 3.1.0.

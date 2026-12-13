@@ -5,6 +5,8 @@
 // - Al registrar una victoria: lee turnos y PS finales (runner/battle-end.js) en ese momento,
 //   antes de que el juego cierre la partida, y los guarda en el día.
 // Igual para todos los dailies: el lector sale del manifest (runner/history-team.js).
+// - Variante del rival (runner/rival-variant.js): al empezar el combate, con reintentos; si no
+//   llegó, al registrar el resultado, solo del mismo emulador.
 // Un fallo aquí nunca afecta a stats ni a la partida.
 
 import { historyKeyFor } from './history.js';
@@ -16,11 +18,13 @@ import {
   recordBattleResult,
   attachTeam,
   attachFinal,
+  attachRival,
   loadHistory,
 } from './history-store.js';
 import { teamReaderFor, readTeamFromEmulator } from './history-team.js';
 import { unwrapSaveState } from './archive-party.js';
 import { battleEndLayout, readBattleEndFromMemory } from './battle-end.js';
+import { rivalLayout, readRivalFromMemory } from './rival-variant.js';
 
 async function snapshotFromEmulator(emu) {
   const { state } = await emu.saveState();
@@ -132,6 +136,44 @@ export function createHistoryRecorder({
     return final;
   }
 
+  // Variante del rival: el equipo rival entra en la RAM al empezar el combate, quizá un poco
+  // después del aviso; se reintenta como el equipo propio. Siempre el mismo emulador.
+  async function captureRival(date) {
+    const emu = getEmulator();
+    if (!emu) return null;
+    const layout = rivalLayout(reader, await symbols());
+    if (!layout) return null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      if (getEmulator() !== emu) return null;
+      let rival = null;
+      try {
+        const mem = await withTimeout(snapshotMemory(emu), finalTimeoutMs);
+        if (getEmulator() !== emu) return null;
+        rival = readRivalFromMemory(mem, layout);
+      } catch (err) {
+        console.warn('Historial: no se pudo leer el rival', err);
+      }
+      if (rival) {
+        attachRival(date, rival);
+        return rival;
+      }
+      if (attempt < retries) await sleep(retryMs);
+    }
+    return null;
+  }
+
+  function trackRival(date) {
+    if (!enabled || !reader) return Promise.resolve(null);
+    const key = `rival:${date}`;
+    if (!capturing.has(key)) {
+      const job = captureRival(date)
+        .catch((err) => { console.warn('Historial: no se pudo guardar el rival', err); return null; })
+        .finally(() => capturing.delete(key));
+      capturing.set(key, job);
+    }
+    return capturing.get(key);
+  }
+
   function trackFinal(date) {
     const key = `final:${date}`;
     if (!capturing.has(key)) {
@@ -147,7 +189,10 @@ export function createHistoryRecorder({
   function captureTeam(date) {
     if (!enabled || !reader) return Promise.resolve(null);
     if (!capturing.has(date)) {
-      capturing.set(date, capture(date).finally(() => capturing.delete(date)));
+      const job = capture(date)
+        .catch((err) => { console.warn('Historial: no se pudo guardar el equipo', err); return null; })
+        .finally(() => capturing.delete(date));
+      capturing.set(date, job);
     }
     return capturing.get(date);
   }
@@ -172,6 +217,7 @@ export function createHistoryRecorder({
       if (!enabled) return;
       startBattle(date, { at: now(), content });
       captureTeam(date);
+      trackRival(date);
     },
 
     onRecorded({ date, won, end, dayNumber, streak }) {
@@ -179,6 +225,7 @@ export function createHistoryRecorder({
       const { history } = recordBattleResult(date, { result: won ? 'won' : 'lost', end, at: now(), content, dayNumber, streak });
       // Respaldo: si el día se quedó sin equipo y aún hay partida, leerlo ahora.
       if (!history.days[date]?.team && end !== 'abandoned') captureTeam(date);
+      if (!history.days[date]?.rival && end !== 'abandoned') trackRival(date);
       // Turnos y PS: solo de una victoria recién terminada en combate (no de días que se cierran
       // al volver a abrir el launcher, cuando ya no hay partida).
       if (won && end === 'battle' && history.days[date]?.result === 'won' && !history.days[date]?.final) trackFinal(date);

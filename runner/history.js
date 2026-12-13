@@ -181,7 +181,19 @@ export function normalizeDay(raw) {
     ...(positiveInt(raw.dayNumber) ? { dayNumber: raw.dayNumber } : {}),
     ...(positiveInt(raw.streak) ? { streak: raw.streak } : {}),
     ...withFinal(raw, team),
+    ...withRival(raw),
   };
+}
+
+/** Variante del rival (qué equipo o qué compañero): solo un id corto, nunca nombres ni imágenes. */
+export function normalizeRival(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.v !== 'string') return null;
+  return /^[a-z0-9][a-z0-9-]{0,23}$/.test(raw.v) ? { v: raw.v } : null;
+}
+
+function withRival(raw) {
+  const rival = normalizeRival(raw?.rival);
+  return rival ? { rival } : {};
 }
 
 function withFinal(raw, team) {
@@ -231,6 +243,7 @@ export function normalizePending(raw) {
     rom: normalizeRom(raw.rom),
     team,
     teamSource: team && TEAM_SOURCES.has(raw.teamSource) ? raw.teamSource : null,
+    ...withRival(raw),
   };
 }
 
@@ -387,6 +400,10 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
     } else {
       days[date] = winner;
     }
+    // Variante del rival: solo del mismo combate (misma hora de empezar y resultado), como el final.
+    if (!days[date].rival && loser.rival && sameAttempt(winner, loser)) {
+      days[date] = { ...days[date], rival: loser.rival };
+    }
     // «DÍA N» y racha: si el intento que gana no los guardó (launcher anterior al paso 10) y el
     // otro es el mismo combate (mismo resultado), se toman de él en vez de perderlos.
     if (winner.result === loser.result) {
@@ -419,6 +436,23 @@ export function setPending(history, date, {
   return { history: { ...history, pending: next }, changed: true };
 }
 
+/**
+ * Variante del rival leída de la RAM: completa el pendiente de esa fecha o, si ya hay resultado,
+ * el día. Nunca sustituye una ya guardada.
+ */
+export function completeRival(history, date, rival) {
+  const clean = normalizeRival(rival);
+  if (!clean) return { history, changed: false };
+  const current = history.pending;
+  if (current && current.date === date && !history.days[date]) {
+    if (current.rival) return { history, changed: false };
+    return { history: { ...history, pending: { ...current, rival: clean } }, changed: true };
+  }
+  const day = history.days[date];
+  if (!day || day.rival) return { history, changed: false };
+  return { history: { ...history, days: { ...history.days, [date]: { ...day, rival: clean } } }, changed: true };
+}
+
 /** Completa el equipo del pendiente de esa fecha si le faltaba (lectura que llega tarde). */
 export function completePendingTeam(history, date, team, teamSource, rom = null) {
   const current = history.pending;
@@ -446,6 +480,7 @@ export function recordDay(history, date, entry) {
     ...(pending?.team
       ? { team: pending.team, teamSource: pending.teamSource, rom: pending.rom }
       : { rom: entry?.rom ?? pending?.rom ?? null }),
+    rival: pending?.rival ?? entry?.rival ?? null,
   };
   const { history: next, added } = addDay(history, date, merged);
   const cleaned = withoutStalePending(next);

@@ -57,3 +57,11 @@ Al ganar, el historial guarda los turnos del combate y los PS de cada Pokémon (
 
 - **Mejor:** que el pack añada `gBattleResults` a su `archive/symbols.json` (sale del `.map` de la compilación). El launcher lo usa antes que la tabla, y así un daily nuevo funciona solo con su pack.
 - **Si no:** localizarlo en la ROM nueva viendo subir el contador turno a turno en un combate de práctica (procedimiento en `docs/PLAN-HISTORIAL.md`, sección 12) y añadir la entrada a la tabla.
+
+## Variante del rival con cada pack nuevo (Daily Cintia y Daily Steven)
+
+El historial guarda qué equipo de CINTIA o qué compañero de STEVEN tocó cada día (`rival: { v }`), y la tarjeta y el Hall of Fame lo usarán como sello. Se reconoce por el **equipo entero** del rival leído de la RAM, comparado con una tabla por ROM en `runner/rival-variant.js` (`RIVAL_VARIANTS_BY_ROM`, clave: SHA-256 de `archive/symbols.json`).
+
+- **Con cada pack nuevo de Cintia o Steven** (cambie o no `dailymax_rivals.party`), hay que añadir su entrada a la tabla con las especies de cada variante, o el pack puede traerlas en su `symbols.json` como `rivalVariants: [{ "id": "dp", "species": [442, …] }]`. Sin entrada, esos días se guardan sin variante (sin sello), y no se puede recuperar después.
+- **Comprobarlo jugando** cada variante (práctica con `?seed=` de una fecha que la elija): el equipo leído debe coincidir con la tabla. El evento especial de Cintia (VOLUS) no debe dar ninguna variante.
+- **Un daily nuevo con variantes** declara su tabla igual; uno sin variantes no necesita nada.

@@ -22,6 +22,7 @@ import {
   completeTeam,
   migrateFromStats,
   completeFinal,
+  completeRival,
 } from './history.js';
 
 let activeKey = null;
@@ -189,6 +190,11 @@ export function attachTeam(date, team, teamSource, rom = null) {
     if (pending.changed) return pending;
     return completeTeam(h, date, team, teamSource, rom);
   });
+}
+
+/** Variante del rival del combate de esa fecha (pendiente o día). */
+export function attachRival(date, rival) {
+  return update((h) => completeRival(h, date, rival));
 }
 
 /** Final del combate ganado (turnos y PS), leído al registrar el resultado. */
