@@ -6,8 +6,9 @@ Respuesta a `cloudflare-tareas-isdev.md`. Este documento cuenta qué se ha hecho
 
 El servidor (`services/ranking-api/`) ya tiene las cinco funciones preparadas, compatibles hacia atrás. **No se ha desplegado nada ni se ha tocado producción**: ningún comando con `--remote` y ningún `deploy`. **No se ha tocado el cliente** (`shell/`, `runner/`, `shared/`). La sección 3 es el runbook para quien tenga la cuenta de Cloudflare.
 
-- Rama: `habilitar-funcionalidades-cyntia`, sin commit todavía.
-- Comprobado en local: `npm test` (13 tests en verde: los 9 de antes y 4 nuevos, uno por tarea) y `wrangler dev` con la D1 local, con las 8 migraciones aplicadas y llamadas reales a todos los endpoints nuevos.
+- Funciones 4.1 a 4.5: commit `0817bca`, integrado en `main` (PR #45, merge `e50280a`).
+- Correcciones de la revisión previa al despliegue (A1, A2, M1 a M3, B3 a B9): rama `ranking-correcciones-revision`, con la migración `0009_review_fixes.sql`. Ver la **sección 7**.
+- Comprobado en local: `npm test` (21 tests en verde) y `wrangler dev --local` con las 9 migraciones aplicadas, `npm run smoke:local` (reclamaciones concurrentes reales) y `admin-polls` contra la D1 local.
 
 ---
 
@@ -147,15 +148,21 @@ PC nuevo, botón «Usar código» (sin @ todavía):
 ```
 POST /identity/transfer/claim   { "device_id": "…", "code": "q5ytp-mqpc3" }
 200 { "ok": true, "instagram": "usuario", "renames_today": 0, "renames_left": 2 }
+200 { "ok": true, "instagram": "usuario", …, "already": true }   ← el mismo PC repite el mismo código ya usado
 400 { "error": "invalid_code" }           ← mal escrito, caducado, usado o anulado (no se distingue)
 409 { "error": "device_in_use" }          ← este PC ya tiene @, victorias, insignia o foto propios
 429 { "error": "rate_limited" }
 ```
 
+`start` puede dar también `429 { "error": "transfer_limit" }`: como mucho 3 códigos por PC y día UTC.
+
+El PC antiguo, si intenta volver a registrar el @ traspasado, recibe `409 { "error": "identity_transferred" }`. Ese error no está en `IDENTITY_ERRORS` de `shared/ranking-client.js`; el launcher lo tratará en la 3.1.0 (hoy lo muestra como error genérico, sin romperse).
+
 Qué tiene que hacer el cliente:
 - Mostrar el código grande, con una cuenta atrás de 10 minutos. Avisar claramente de que **el PC antiguo perderá el @**, sus victorias, la insignia y la foto.
 - Tras un claim correcto, guardar `instagram` como identidad local, igual que tras `POST /identity`.
 - `device_in_use`: explicar que el código solo se puede usar en un PC que no haya jugado con otro @. Hoy no hay forma de «vaciar» un PC; si hiciera falta, sería una función nueva.
+- Si la respuesta del claim se pierde (red caída), el cliente puede **repetir el mismo claim** desde el mismo PC: recibe `200` con `already: true` y la misma identidad, sin límite de tiempo.
 
 ### 2.4 Estadísticas (4.4)
 
@@ -196,6 +203,8 @@ Qué tiene que hacer el cliente:
 - Mostrar una tarjeta de votación cuando `poll.open` sea `true`, y los resultados cuando sea `false`.
 - Guardar `my_vote` en local por `poll.id`, para marcar la opción elegida sin pedir nada más al servidor.
 - `option_index` tiene que ser un número entero: `"1"` se rechaza.
+- Un voto por PC **y** por @: si el @ se traspasa a otro PC, el voto se queda donde estaba (no viaja), pero el PC nuevo con ese @ recibe `already_voted`.
+- `GET /poll/current` no recibe `device_id` (no va nunca en una URL), así que no devuelve `my_vote`: el cliente lo recuerda de su `POST /vote`.
 
 ### 2.6 Administración de encuestas (con la cuenta de Cloudflare)
 
@@ -207,7 +216,10 @@ npm run admin:poll-list                 # encuestas con los votos por opción
 npm run admin:poll-close -- jefe-daily-5
 ```
 
-- `--local` lo ejecuta contra la D1 de `wrangler dev`.
+- **Por defecto va contra la D1 local** de `wrangler dev`. Para producción hay que añadir `--remote`, y `create`/`close` piden confirmación: escribir el id de la encuesta cuando lo pregunta, o pasar `--confirm <id>` (sin terminal interactivo, sin `--confirm` se niega). `list --remote` solo lee y no pide nada.
+- Ejemplo en producción: `npm run admin:poll-create -- jefe-daily-5 "¿…?" "Lance" "Clair" --days 7 --remote --confirm jefe-daily-5`.
+- `--days` acepta números mayores que 0 y hasta 365; otra cosa se rechaza antes de tocar nada.
+- Ejecuta el `wrangler` de `node_modules` con el propio Node (sin `npx`), así que funciona igual en Windows. Hace falta `npm ci` antes.
 - La pregunta y las opciones viajan en un `.sql` temporal con las comillas escapadas, así que se pueden usar comillas y tildes.
 - Límites: id `[a-z0-9_-]{1,40}`, de 2 a 10 opciones de hasta 80 caracteres y pregunta de hasta 200.
 
@@ -252,12 +264,16 @@ Guarda el fichero fuera del repo, porque contiene `device_id`. Apunta también e
 
 ```sh
 npm test                       # en verde antes de subir nada
-npm run db:migrate:remote      # aplica 0001…0008 las que falten, en orden
+npm run db:migrate:remote      # aplica 0001…0009 las que falten, en orden
 npm run deploy
 npx wrangler deployments list --name hortelanos-daily-ranking   # anota el id de versión NUEVA
 ```
 
-El orden importa poco: el código nuevo tolera que falten 0006 a 0008 (el traspaso, las estadísticas y las votaciones dan `503`, y las victorias siguen funcionando), y las migraciones nuevas no rompen el código antiguo. Aun así, **primero migrar y después desplegar**.
+**Primero migrar y después desplegar.** Comprobado qué pasa al revés:
+- El Worker nuevo sin la 0009: los GET, `POST /win` y `POST /identity` siguen funcionando; `transfer/claim` y `POST /vote` dan `503 db_unavailable` hasta que se aplique. El límite de cambios tras un traspaso (A1) no se aplica mientras falte (falla en abierto, sin romper nada).
+- El Worker antiguo con la 0009 ya aplicada: no se rompe. Solo añade índices y columnas que admiten `NULL`; los votos que meta el Worker antiguo quedan con `instagram` a `NULL` y el índice único los ignora.
+
+Coste de la 0009 al aplicarla: crea 6 índices y recorre una vez `daily_wins`, `identity_transfers` y `votes`. Cuenta como filas leídas y escritas del día; con los volúmenes actuales queda muy por debajo del límite.
 
 **5. Comprobar** (solo GET; nada de victorias de prueba en producción):
 
@@ -284,8 +300,8 @@ npx wrangler rollback <id-versión-anterior> --name hortelanos-daily-ranking
 curl -s $API/health && curl -s "$API/ranking?game=dailygold&date=$D"
 ```
 
-- Las migraciones 0006 a 0008 solo añaden tablas, y el código antiguo no las usa: **no hace falta deshacerlas** para volver atrás.
-- Solo si se quisiera borrarlas: `DROP TABLE votes; DROP TABLE polls; DROP TABLE day_teams; DROP TABLE identity_transfers;`, y quitar sus filas de `d1_migrations`.
+- Las migraciones 0006 a 0009 solo añaden tablas, índices y columnas que el código antiguo no usa: **no hace falta deshacerlas** para volver atrás.
+- Solo si se quisiera borrarlas: `DROP TABLE votes; DROP TABLE polls; DROP TABLE day_teams; DROP TABLE identity_transfers;` (se llevan sus índices y columnas de la 0009), los índices de la 0009 sobre `daily_wins` (`DROP INDEX idx_wins_date_game_ig; DROP INDEX idx_wins_game_won; DROP INDEX idx_wins_game_ig; DROP INDEX idx_wins_game_ig_turns;`), y quitar sus filas de `d1_migrations`.
 - Para restaurar datos: `npx wrangler d1 execute hortelanos-daily-ranking --remote --file backup-….sql`, sobre una base vacía, y solo como último recurso.
 
 **7. Entregar** (sección 7 del MD original): el commit desplegado, las migraciones aplicadas (`migrations list`), los ids de versión antes y después, y lo que se comprobó en el paso 5.
@@ -297,7 +313,7 @@ curl -s $API/health && curl -s "$API/ranking?game=dailygold&date=$D"
 - **Turnos y equipo**: lo que envía el cliente no tiene prueba criptográfica. Se rechazan los valores imposibles y las marcas no se pueden reescribir, pero un cliente modificado puede enviar un número de turnos falso que sea verosímil. El equipo es más difícil de falsear, porque se usa el más enviado de cada día.
 - **Estadísticas**: solo llegan victorias, así que se sabe qué especies aparecen en equipos ganadores, pero **no** la tasa de victoria por Pokémon ni el «% de jugadores que ganó hoy». Para eso habría que enviar también los intentos o las derrotas, y eso es una decisión de producto de Javier (privacidad y volumen en el plan Free).
 - **Votaciones**: un `device_id` se puede inventar, y con un @ nuevo se vota otra vez. El resultado es orientativo y no es un recuento auditable.
-- **Límite por IP**: es «soft», en memoria de cada isolate del Worker, como el que ya había. Frena el abuso casual, pero no es un límite global. En el traspaso, lo que de verdad protege son los ~50 bits del código y sus 10 minutos de vida. El MD pedía también «intentos por código»: no tiene sentido aquí, porque quien prueba códigos no sabe a cuál está atacando. Los intentos fallidos no se guardan.
+- **Límite por IP** (M4): es «soft», en memoria de cada isolate del Worker, como el que ya había. Frena el abuso casual, pero no es un límite global. En el traspaso, lo que de verdad protege son los ~50 bits del código y sus 10 minutos de vida. El MD pedía también «intentos por código»: no tiene sentido aquí, porque quien prueba códigos no sabe a cuál está atacando. Los intentos fallidos no se guardan. Si hiciera falta un límite global, la opción del plan Free es el binding de Rate Limiting de Workers (`[[ratelimits]]` en `wrangler.toml`, wrangler 4.36 o posterior), que no gasta filas de D1; no se ha añadido.
 - **Traspaso**: el PC nuevo no puede tener datos propios. Quien ya jugó con un @ provisional en el PC nuevo no puede recibir el antiguo sin un paso extra que hoy no existe.
 
 ---
@@ -314,8 +330,9 @@ No comprobado, para mirar antes de actuar:
 - **El estado real de producción**: qué migraciones tiene, qué anuncia `/health`, qué versión está activa y a qué D1 apunta el binding. Sin acceso a la cuenta. Ver `docs/PENDIENTE-CLOUDFLARE-STEVEN.md`.
 - **Los rangos de especie por ROM** (`SPECIES_MAX` en `src/seed.js`):
   - `dailygold`, 1 a 411: verificado con `NUM_SPECIES = 412` en `runner/team-preview-data.js`.
-  - `dailysteven`, `dailyred` y `dailycintia`: puestos a 2047 de forma provisional. **[comprobar]** con la tabla de especies de cada pack, y ajustarlo antes de que el launcher envíe `team`. Un rango demasiado amplio solo deja pasar ids raros; no rompe nada.
-- **Los límites vigentes del plan Free** de Workers y D1. Las consultas nuevas son ligeras (agregados sobre `day_teams` y `daily_wins` por juego, con caché de 60 a 300 s), pero conviene revisar las cifras actuales en la documentación de Cloudflare.
+  - `dailyred`, 1 a 411: también es una build de FireRed (`pokefirered`, `SPECIES_EGG = 412`).
+  - `dailysteven` y `dailycintia`, 1 a 1572: pokeemerald-expansion fijado en el commit `8fb02c6f2b81` (el de `runner/steven-archive-sprites.js`), cuyo `include/constants/species.h` termina en `SPECIES_GLIMMORA_MEGA = 1572` y `NUM_SPECIES = SPECIES_EGG = 1573`. Si un pack cambia de commit de expansion, hay que volver a mirarlo.
+- **Límites del plan Free**, según la documentación de Cloudflare: D1, 5 millones de filas leídas y 100 000 escritas al día, 50 consultas por invocación y 100 parámetros por consulta; Workers, 100 000 peticiones al día y 10 ms de CPU por petición. Al llegar a un límite diario da error (no cobra) hasta las 00:00 UTC. Ver la sección 7 para lo que lee cada endpoint.
 
 ---
 
@@ -324,8 +341,70 @@ No comprobado, para mirar antes de actuar:
 | Tarea | Commit | Migración | Versión antes → después | Comprobado | Sin comprobar |
 |---|---|---|---|---|---|
 | 0 | — | (las que falten de 0001 a 0005) | sin desplegar | runbook escrito (sección 3) | todo lo de producción |
-| 4.1 | pendiente | — | sin desplegar | tests y `wrangler dev` local | producción |
-| 4.2 | pendiente | — | sin desplegar | tests (rangos, `already`, `sort`) y local | producción; lectura de turnos en el cliente |
-| 4.3 | pendiente | 0006 | sin desplegar | tests (flujo, caducado, usado, anulado, renombrado, `device_in_use`, `identity_transferred`, sin `device_id`) y local | producción |
-| 4.4 | pendiente | 0007 | sin desplegar | tests (inválidos, mayoría, ponderación) y local | producción; `SPECIES_MAX` de Steven, Red y Cintia |
-| 4.5 | pendiente | 0008 | sin desplegar | tests (cerrada, doble voto, índice) y local, con `admin-polls --local` | producción |
+| Revisión | rama `ranking-correcciones-revision` | 0009 | sin desplegar | tests, planes de consulta y `wrangler dev --local` (sección 7) | producción |
+| 4.1 | `0817bca` | — | sin desplegar | tests y `wrangler dev` local | producción |
+| 4.2 | `0817bca` | — | sin desplegar | tests (rangos, `already`, `sort`) y local | producción; lectura de turnos en el cliente |
+| 4.3 | `0817bca` | 0006 | sin desplegar | tests (flujo, caducado, usado, anulado, renombrado, `device_in_use`, `identity_transferred`, sin `device_id`) y local | producción |
+| 4.4 | `0817bca` | 0007 | sin desplegar | tests (inválidos, mayoría, ponderación) y local | producción |
+| 4.5 | `0817bca` | 0008 | sin desplegar | tests (cerrada, doble voto, índice) y local, con `admin-polls --local` | producción |
+
+---
+
+## 7. Correcciones de la revisión previa al despliegue
+
+Rama `ranking-correcciones-revision`, desde `main` (`e50280a`). Para cada punto bloqueante (A1, A2, M2, M3 y B7) primero se escribió un test que fallaba, después el arreglo y después se comprobó que el test pasaba. Están en `services/ranking-api/test/review-fixes.test.js`. Todo es compatible hacia atrás: ninguna respuesta que ya existía cambia de forma, y ninguna devuelve un `device_id`.
+
+### Bloqueantes
+
+| Punto | Qué pasaba | Arreglo |
+|---|---|---|
+| **A1** | Traspasar el @ dejaba el PC antiguo sin fila de identidad, así que su siguiente @ empezaba con el contador de cambios a 0: era una forma de saltarse el límite de 2 al día. | El traspaso cuenta como **un cambio del PC antiguo** en el día UTC en que se reclama. Si el PC ya había gastado los 2, su siguiente @ se rechaza con `429 rename_limit` hasta el día siguiente. Si no, el nuevo @ empieza con los cambios que llevaba más uno. El claim guarda en `identity_transfers` cuántos llevaba (`from_change_date`, `from_renames_today`). |
+| **A2** | `/stats/today` recorría `daily_wins` entera (SCAN) cada vez que se ejecutaba. | Índice `idx_wins_date_game_ig (play_date, game_id, instagram)`: las dos consultas pasan a ser una búsqueda que lee solo las victorias de ese día. `/stats/pokemon?game=` ya iba por índice (lee las victorias de ese juego). |
+| **M2** | La limpieza de traspasos caducados recorría `identity_transfers` entera en cada `start`, y un PC podía generar códigos sin límite. | Índice parcial `idx_transfers_live_expiry` para la limpieza y `idx_transfers_device_created` para contar. **Como mucho 3 códigos por PC y día UTC** (`429 transfer_limit`); el código anterior solo se anula si el nuevo llega a crearse. |
+| **M3** | Si la respuesta del claim se perdía, repetirlo daba `invalid_code` aunque el traspaso se hubiera hecho. Los votos se quedaban en el PC antiguo y el @ podía votar otra vez desde el nuevo. | Decidido: **el claim es idempotente** para el mismo PC y el mismo código (`200` con `already: true`, sin límite de tiempo); otro PC recibe `invalid_code`. **Los votos no viajan**: hay un voto por PC y otro por @ (columna `votes.instagram` con índice único parcial), así que ni el PC nuevo con ese @ ni el antiguo con otro @ vuelven a votar. Al renombrar el @, la marca del voto pasa al @ nuevo, para que «votar, renombrar y traspasar» no dé un segundo voto. El claim es un único `batch` de D1, que es atómico: no puede quedar a medias. |
+| **B7** | `admin-polls` iba contra producción por defecto, sin confirmar, aceptaba `--days abc` (fecha `NaN`) y usaba `npx`, que falla en Windows. | Local por defecto; `--remote` pide escribir el id (o `--confirm <id>`) para `create` y `close`; `--days` tiene que estar entre 0 (sin incluir) y 365; se ejecuta el `wrangler` de `node_modules` con el propio Node. |
+
+### Revisados (no bloqueaban)
+
+| Punto | Resultado |
+|---|---|
+| **M1** `/ranking/all` | Con `?game=` (lo único que pide el launcher, un ROM cada vez) ahora va por índice: `idx_wins_game_ig` para el ranking y el recuento, `idx_wins_game_won` para `first_ever` (sin ordenar en memoria) e `idx_wins_game_ig_turns` para `sort=turns`. La ficha `/player/<@>?game=` (la que abre el launcher) calculaba su puesto recorriendo todas las victorias; ahora va por el mismo índice. Sin `game`, `/ranking/all` y `/player` siguen recorriendo el índice de `instagram` entero: es el agregado de siempre de todas las ROM y el launcher no lo pide así. Se deja así y queda dicho (ver «Riesgo conocido» más abajo). |
+| **M4** límite por IP en memoria | Sin cambios; ver la sección 4 (opción del binding de Rate Limiting). |
+| **B1** carrera en los cambios de @ | Dos cambios simultáneos del mismo PC pueden leer el mismo contador y pasar los dos. La ventana es de milisegundos y lo peor que pasa es un cambio de más ese día. Parecido, y ya en `main`: si un PC renombra su @ justo mientras otro PC reclama ese @ con un código, el @ puede quedar quemado aunque el PC nuevo lo tenga. Hace falta que la misma persona use sus dos PCs a la vez en el mismo instante. Se acepta y no se cambia. |
+| **B2** hash del código sin sal | El código tiene ~50 bits aleatorios y vive 10 minutos; una sal no añade nada frente a eso. Sin cambios. |
+| **B3** marca `identity_transferred` permanente | Ahora solo se aplica mientras otro PC tenga ese @. Si el dueño nuevo se lo cambia, el @ queda en `released_handles` (`handle_released`, como cualquier @ abandonado), y si se libera a mano, el PC antiguo puede volver a registrarlo. |
+| **B4** empates en `sort=turns` | Se elige la victoria con menos turnos de cada @ y, a igualdad, la más antigua (`ROW_NUMBER`). Se ordena por turnos, después por hora y después por @. `best_play_date` es siempre el de esa victoria. |
+| **B5** fechas como texto en `polls` | El `CHECK` de la 0008 compara texto, pero el script de administración siempre escribe ISO completos en UTC, así que el orden de texto coincide con el de fechas. El Worker compara con `julianday`. `idx_polls_window` no lo usa el planificador (la tabla tendrá pocas filas); no se borra para no tocar una migración ya en `main`. |
+| **B6** `device_in_use` antes que el código | Ahora primero se valida el código: un PC ocupado con un código inventado recibe `invalid_code`, sin revelar nada del código. |
+| **B8** documentación y `SPECIES_MAX` | El estado de la rama está corregido en este documento. `SPECIES_MAX` queda con los valores reales (sección 5): 411 para Gold y Red, 1572 para Steven y Cintia. |
+| **B9** prueba con concurrencia | `npm run smoke:local -- http://127.0.0.1:8799` contra `wrangler dev --local`. Se niega a ir contra nada que no sea localhost. Lanza 4 claims simultáneos del mismo código desde PCs distintos (exactamente uno da 200, el resto `invalid_code`), y 3 simultáneos desde el mismo PC (los 3 dan 200, dos con `already`). Pasó 6 veces seguidas. No envía victorias. |
+
+### Errores nuevos (los clientes antiguos los ven como error genérico, sin romperse)
+
+- `429 transfer_limit` en `transfer/start`.
+- `429 rename_limit` en `POST /identity` o `POST /win` del PC antiguo tras un traspaso, si ya había gastado los 2 cambios del día.
+- `409 identity_transferred` (ya existía en `main`): no está en `IDENTITY_ERRORS` de `shared/ranking-client.js`. Se arreglará en el launcher 3.1.0; el servidor no cambia por ello.
+
+### Qué lee y escribe cada endpoint (plan Free)
+
+Las cabeceras `max-age` (de 30 a 300 s) solo las respeta el cliente: el Worker no usa la Cache API, así que cada petición que llega al Worker hace sus consultas. Comprobado con `EXPLAIN QUERY PLAN` sobre las migraciones reales (los tests fallan si vuelve a aparecer un `SCAN daily_wins` en estos caminos):
+- `/stats/today`: las victorias de un día.
+- `/stats/pokemon?game=`: las victorias de ese juego más sus filas de `day_teams`.
+- `/ranking/all?game=`: las victorias de ese juego.
+- `transfer/start`: los códigos de ese PC más los caducados que borra.
+- Cada victoria nueva escribe unas 4 filas más que antes, por los índices nuevos de `daily_wins`. Con 100 000 filas escritas al día de límite, sigue habiendo margen para miles de victorias diarias.
+
+### Riesgo conocido: lecturas por petición
+
+El límite por IP (60 GET por minuto en cada isolate) no impide que un cliente insistente gaste filas leídas. Con `?game=`, `/ranking/all` lee las victorias de esa ROM unas 2 o 3 veces por petición; sin `game`, todas las de todas las ROM. Con 10 000 victorias en una ROM, un solo bucle a 60 peticiones por minuto leería ~1,8 millones de filas por minuto, y el límite diario de 5 millones se agotaría en pocos minutos (las lecturas darían error hasta las 00:00 UTC; no se cobra). Hoy el volumen es mucho menor. Si llega a importar, las opciones son guardar el resultado en la Cache API delante de esos endpoints (comprobar antes que funciona en `workers.dev`, porque la documentación no lo deja claro) o el binding de Rate Limiting (sección 4).
+
+### Antes de aplicar la 0009 (para quien despliega)
+
+- **Contar las victorias**: `npx wrangler d1 execute hortelanos-daily-ranking --remote --command "SELECT COUNT(*) FROM daily_wins"`. Construir los 4 índices nuevos de `daily_wins` puede contar como ~4 filas escritas por victoria. Por encima de ~20 000 victorias eso se acercaría al límite de 100 000 escritas al día: en ese caso, aplicarla justo después de las 00:00 UTC.
+- **Desplegar el Worker justo después de migrar.** Si en producción estuviera ya el Worker de la PR #45 (el de `main`), mientras conviven con la 0009 sus votos no guardan el @ y sus traspasos no guardan el cupo del PC antiguo. Los traspasos reclamados en ese rato no aplicarían el límite de A1. Con el Worker anterior a la #45 (sin traspasos ni votaciones) no pasa nada.
+
+### Lo que no se ha comprobado
+
+- Nada en producción: no se ha ejecutado ningún comando con `--remote`, ni `deploy`, ni `d1 export`. No hay ids de versión que entregar todavía.
+- `scripts/admin-handles.mjs` sigue yendo contra producción por defecto y usa `npx`: no entraba en B7. Conviene darle el mismo trato.
+- Los planes de consulta se han mirado con el SQLite de Node; D1 es SQLite, pero su versión exacta puede elegir otro plan.
