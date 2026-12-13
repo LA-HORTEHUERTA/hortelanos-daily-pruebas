@@ -228,22 +228,29 @@ await test('Hall of Fame: el día reservado sale con su sello; un día viejo sin
   assert.deepEqual(hof.entries.map((e) => [e.date, e.rival?.id ?? null]), [['2026-12-13', 'ev'], ['2026-06-09', null]], 'lo guardado sin variante no se inventa');
 });
 
-await test('el nombre del rival reservado no aparece en nada de lo que se empaqueta (runner, shell, docs, README)', () => {
-  const bad = /volus|dailymax_special|giratina|dialga|palkia/i;
+await test('el nombre del rival reservado no aparece en nada de lo que se empaqueta ni en el repo público (todas las coincidencias, cualquier texto)', () => {
+  const bad = /volus|dailymax_special/i;
+  const skip = /\/(node_modules|target|vendor|games|\.git|dailygold-es-reference|dailyred-es-verify|gen)\/|package-lock|names-es-data/;
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const f = new URL(e.name + (e.isDirectory() ? '/' : ''), dir);
-    return e.isDirectory() ? walk(f) : [f];
+    return skip.test(f.pathname) ? [] : e.isDirectory() ? walk(f) : [f];
   });
-  const roots = ['../runner/', '../shell/', '../docs/'].map((r) => new URL(r, import.meta.url));
+  const roots = ['../runner/', '../shell/', '../docs/', '../shared/', '../catalog/'].map((r) => new URL(r, import.meta.url));
   const files = [...roots.flatMap(walk), new URL('../README.md', import.meta.url)]
-    .filter((f) => /\.(js|json|md|html|css|txt)$/.test(f.pathname))
-    .filter((f) => !/names-es-data\.js|\/runner\/vendor\//.test(f.pathname));
+    .filter((f) => /\.(m?js|json|md|html|css|txt|yml|yaml|toml)$/.test(f.pathname));
+  assert.ok(files.length > 50, 'el recorrido encuentra los archivos');
   for (const f of files) {
-    const text = readFileSync(f, 'utf8');
-    const m = text.match(bad);
-    // Las especies sueltas de las tablas de nombres son datos de la ROM; aquí solo vale el rival.
-    if (m && /volus|dailymax_special/i.test(m[0])) assert.fail(`${f.pathname}: «${m[0]}»`);
+    const hit = readFileSync(f, 'utf8').split('\n').findIndex((l) => bad.test(l));
+    if (hit >= 0) assert.fail(`${f.pathname}:${hit + 1}`);
   }
+});
+
+await test('una variante sin `onCard: true` (dato incompleto) nunca sale en la tarjeta', () => {
+  const team = [{ species: 'X', level: 100, sprite: null }];
+  const game = { id: 'dailycintia', name: 'Daily Cintia', boss: 'CINTIA' };
+  const view = S.rivalStampView(dayWith(CINTIA, 'pt'), cintia);
+  const { onCard, ...partial } = view;
+  assert.equal(C.cardModel({ date: '2026-12-13', dayNumber: 4, team, rival: partial }, { game }).rivalStamp, null);
 });
 
 await test('Hall of Fame: cada victoria lleva su sello si tiene el dato; las demás, null', () => {

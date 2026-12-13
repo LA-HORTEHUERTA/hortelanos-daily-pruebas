@@ -460,7 +460,7 @@ Javier quiere que la tarjeta y el Hall of Fame muestren, como sello, contra qué
 | Cintia | 2026-12-06, práctica | Spiritomb, Roserade, Gastrodon, Lucario, Milotic, Garchomp | `dp` |
 | Cintia | 2026-12-11, práctica | Spiritomb, Roserade, Lucario, Togekiss, Milotic, Garchomp | `pt` |
 | Cintia | 2026-12-13, daily real | el equipo nuevo (con Porygon-Z y Glaceon) | `new`, guardado por el launcher en el pendiente |
-| Cintia | 2026-06-09, práctica | variante reservada (Spiritomb, Togekiss, Garchomp y tres formas Origen) | `ev` (desde la rama `launcher-local/evento-secreto`; antes: ninguna) |
+| Cintia | 2026-06-09, práctica | reservada | `ev` |
 | Steven | 2026-12-08, práctica | A: Skarmory, Metagross, Aggron · B: Altaria, Gardevoir, Dusclops | `blasco`; en pantalla, «STEVEN … y ASPIRANTE BLASCO» |
 | Steven | 2026-12-13, daily real | — | `aura`, guardado por el launcher en el pendiente; al recargar, el día abandonado lo conserva |
 
@@ -495,12 +495,4 @@ Subagente Sonnet sin contexto previo. No encontró solapes ni fallos en el uso n
 
 ## 14. Variante reservada `ev` (rama `launcher-local/evento-secreto`)
 
-Una cuarta variante del equipo de Cintia, con id neutro `ev`, que se reconoce y se guarda igual que las otras (equipo entero leído de la RAM, tabla por ROM, mismas lecturas, fusión e importación). La diferencia está en cómo se muestra, y va declarada en su entrada de la tabla (`hideOnCard`, `achievement`):
-
-- **Hall of Fame:** sello propio (sprite frontal 493 de la ROM, el mismo tamaño y estilo que los demás) en la miniatura de la entrada.
-- **Tarjeta para compartir:** nunca lleva sello de esta variante (`onCard: false`). La tarjeta se publica en redes y el sello la delataría.
-- **Logros:** un logro que no existe en la lista hasta conseguirlo (ni marcador ni pistas). Sale de `achievementsFor(...).secret`, solo con una victoria guardada con la variante y su ROM; sin servidor ni conexión.
-- **Lo ya guardado sin variante** no se reinterpreta: sin sello ni logro.
-- **Claves estables:** cada logro lleva ahora `key` (`firstTry:<daily>`, `complete`, `secret:<id>`), por si un día el servidor los enlaza con insignias. No se envía nada a ningún sitio.
-- **Verificado con partidas reales** (Daily Cintia 0.1.3 en el emulador, Chrome aislado, ranking bloqueado): el equipo de un día de práctica con esa variante da `ev`, y uno normal (`pt`) sigue dando `pt`.
-- **Tests con prueba de rotura:** ver `scripts/test-rival-variant.mjs`, `test-rival-stamp.mjs` y `test-dex-achievements.mjs`; un test impide que el nombre del rival reservado aparezca en `runner/`, `shell/`, `docs/` o el README.
+Una cuarta variante del equipo de Cintia, con id neutro `ev`, que se reconoce y se guarda igual que las otras (equipo entero leído de la RAM, tabla por ROM, mismas lecturas, fusión e importación). Cómo se muestra va declarado en su entrada de la tabla de `runner/rival-variant.js`. Lo ya guardado sin variante no se reinterpreta. Cada logro lleva ahora una clave estable (`firstTry:<daily>`, `complete`, …). Tests: `test-rival-variant.mjs`, `test-rival-stamp.mjs` y `test-dex-achievements.mjs`.

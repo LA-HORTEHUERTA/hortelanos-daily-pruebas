@@ -235,7 +235,7 @@ export function cardModel(entry, { game, instagram = null }) {
     stamp: { ...STAMP, seed: Number(entry.date.replaceAll('-', '')) },
     // Sello del rival: solo si el día lo trae (fase A), la variante se muestra en la tarjeta y no
     // pisa el cartel.
-    rivalStamp: entry.rival?.parts?.length && entry.rival.onCard !== false && rivalSealFits(banner)
+    rivalStamp: entry.rival?.parts?.length && entry.rival.onCard === true && rivalSealFits(banner)
       ? { view: entry.rival, ...RIVAL_SEAL, seed: Number(entry.date.replaceAll('-', '')) ^ 0x5eed }
       : null,
     filename: cardFileName(game.id, entry.date),
