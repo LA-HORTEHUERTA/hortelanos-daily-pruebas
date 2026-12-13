@@ -35,7 +35,8 @@ Recomendación que no es del protocolo: si sale un pack nuevo de **Steven o Cint
 - **Pokédex del daily y rachas.** La racha actual sale de los contadores; las mejores, del historial, marcando «desde [fecha]».
 - **Logros:** primer intento, y completar todos los dailies, con el total sacado del catálogo.
 - **Turnos y PS finales de cada victoria** (`runner/battle-end.js`), guardados en el día (`final`) sin usarse aún en la interfaz: base para el logro «sin perder ningún Pokémon», los turnos en la tarjeta y un ranking por rapidez. Comprobado con victorias reales en los cuatro dailies (`docs/PLAN-HISTORIAL.md`, sección 12).
-- **Variante del rival** (`runner/rival-variant.js`): qué equipo de CINTIA (DP, Platino o el nuevo) o qué compañero de STEVEN (AURA o BLASCO) tocó cada día, leído de la RAM por el equipo entero y guardado en el día (`rival`), sin usarse aún en la interfaz: base del sello de la tarjeta (fase B). Comprobado con partidas reales de todas las variantes (`docs/PLAN-HISTORIAL.md`, sección 13). Cada logro lleva una clave estable. Con cada pack nuevo de Cintia o Steven hay que añadir su tabla (`docs/CONTENT_RELEASES.md`).
+- **Variante del rival** (`runner/rival-variant.js`): qué equipo de CINTIA (DP, Platino o el nuevo) o qué compañero de STEVEN (AURA o BLASCO) tocó cada día, leído de la RAM por el equipo entero y guardado en el día (`rival`). Comprobado con partidas reales de todas las variantes (`docs/PLAN-HISTORIAL.md`, sección 13). Cada logro lleva una clave estable. Con cada pack nuevo de Cintia o Steven hay que añadir su tabla (`docs/CONTENT_RELEASES.md`); sin ella, los días nuevos salen sin sello.
+- **Sello del rival** (`runner/rival-stamp.js`, fase B): dibujo en miniatura de la variante, con imágenes extraídas de las ROM. Va en la tarjeta (arriba a la derecha, girado y desgastado, solo si cabe junto al cartel «DÍA N») y en cada entrada del Hall of Fame que tenga el dato. Red y Gold no llevan. Los días guardados antes de esta función no tienen variante y salen sin sello. Si el sello falla al dibujarse, la tarjeta sale igual, sin él. Tests: `scripts/test-rival-stamp.mjs`.
 - **Exportar e importar el progreso** (JSON versionado): resumen, confirmación, copia de seguridad y deshacer. El identificador de dispositivo (credencial del ranking) no se exporta; el @ importado se muestra pero no se activa.
 
 **Revisiones.** Tres revisiones con ojos nuevos (subagentes): todo lo que encontraron está arreglado con test, y cada arreglo se rompió a propósito para ver fallar su test. Detalle en `docs/PLAN-HISTORIAL.md`, secciones 8, 10 y 11.
@@ -67,6 +68,7 @@ La versión de depuración es `src-tauri\target\debug\hortelanos-daily.exe`. Tie
      - tus seis Pokémon con su nombre y su nivel;
      - «RACHA DE DÍAS: 1»;
      - el sello y `@ELHORTELANOO` abajo a la derecha.
+   - en Steven y Cintia, el sello del rival arriba a la derecha, sin tapar «DÍA N».
    - Pulsa **Guardar PNG** y mira que la imagen está en Descargas y se ve igual.
    - Si pierdes, no debe salir ninguna tarjeta: es lo correcto. Para probar la tarjeta hace falta ganar en algún juego.
 2. **Daily Gold** y **Daily Steven**: lo mismo. En Steven, el entrenador de la tarjeta es STEVEN aunque el combate sea doble.
