@@ -118,6 +118,7 @@ export function readRivalFromMemory(mem, layout) {
 
 /** Datos de una variante guardada (para el sello), o null si este juego/ROM no la conoce. */
 export function variantInfo(rom, id, symbols = null) {
-  const list = validVariants(symbols?.rivalVariants) ?? RIVAL_VARIANTS_BY_ROM[rom] ?? null;
+  const byRom = typeof rom === 'string' && Object.hasOwn(RIVAL_VARIANTS_BY_ROM, rom) ? RIVAL_VARIANTS_BY_ROM[rom] : null;
+  const list = validVariants(symbols?.rivalVariants) ?? byRom;
   return list?.find((v) => v.id === id) ?? null;
 }

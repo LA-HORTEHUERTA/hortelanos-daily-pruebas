@@ -286,10 +286,10 @@ function gbaWindow(ctx, x, y, w, h, backdrop = null) {
 
 /** Cartel «DÍA N»: placa azul con borde, y el texto amarillo con contorno azul oscuro. */
 function banner(ctx, text, cx, y) {
-  const scale = 3;
+  const scale = BANNER_SCALE;
   const tw = textWidth(text) * scale;
   const th = (GLYPH_H - 2) * scale; // sin la zona de acentos
-  const w = tw + 24;
+  const w = tw + BANNER_PAD;
   const h = th + 2 * scale + 16; // sitio para el acento de «DÍA»
   const x = Math.round(cx - w / 2);
   rect(ctx, x + 2, y, w - 4, h, PAL.ink);
@@ -470,7 +470,10 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
 
   // Sello del logo, estampado encima de todo, y la firma de la serie debajo.
   if (model.stamp) await drawStamp(ctx, doc, model.stamp, resolveUrl);
-  if (model.rivalStamp) await drawRivalSeal(ctx, doc, model.rivalStamp, resolveUrl);
+  // El sello del rival es un adorno: si algo falla al dibujarlo, la tarjeta sale igual, sin él.
+  if (model.rivalStamp) {
+    try { await drawRivalSeal(ctx, doc, model.rivalStamp, resolveUrl); } catch (err) { console.warn('Tarjeta: no se pudo dibujar el sello del rival', err); }
+  }
   if (model.series) {
     text(model.series, model.stamp ? model.stamp.cx : W / 2, CARD_H - 10, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
   }

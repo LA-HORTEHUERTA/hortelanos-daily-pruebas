@@ -204,7 +204,10 @@ export async function loadSealImages(doc, view, resolveUrl) {
 export async function renderSeal(doc, view, resolveUrl) {
   const images = await loadSealImages(doc, view, resolveUrl);
   const px = images ? sealPixels(images) : null;
-  if (!px) return null;
+  if (!px) {
+    if (images) console.warn(`Sello del rival: ${view.id} no cabe en la placa`);
+    return null;
+  }
   const c = canvasOf(doc, px.width, px.height);
   const ctx = c.getContext('2d');
   const data = ctx.createImageData(px.width, px.height);

@@ -113,6 +113,11 @@ await test('sin dato, sin sello: día sin rival, id desconocido, ROM sin tabla (
   assert.equal(S.rivalStampView(dayWith(RED, 'aura'), manifests.dailygold), null, 'Gold tampoco');
   assert.equal(S.rivalStampView(dayWith(null, 'dp'), cintia), null, 'sin ROM no se entiende el id');
   assert.equal(S.rivalStampView(null, cintia), null);
+  for (const rom of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    assert.equal(S.rivalStampView(dayWith(rom, 'dp'), cintia), null, `ROM «${rom}» no debe tirar el Hall of Fame`);
+  }
+  // Evento especial de Cintia: no guarda variante (equipo que no coincide con ninguna), así que sin sello.
+  assert.equal(V.matchVariant([442, 483, 484, 468, 445, 487], V.RIVAL_VARIANTS_BY_ROM[CINTIA]), null, 'el equipo de VOLUS no es ninguna variante');
   assert.equal(S.rivalStampView({ rival: { v: 'dp' }, rom: CINTIA }, { id: 'otro' }), null, 'sin lector de sprites no hay sello de Pokémon');
 });
 
@@ -219,6 +224,10 @@ await test('la tarjeta dibuja el sello después del logo y el Hall of Fame pone 
   const card = readFileSync(new URL('../runner/share-card.js', import.meta.url), 'utf8');
   assert.ok(card.indexOf('drawRivalSeal(ctx, doc, model.rivalStamp') > card.indexOf('drawStamp(ctx, doc, model.stamp'), 'sello del rival tras el logo');
   assert.match(card, /if \(!plate\) return;/, 'sin todas las imágenes no se dibuja a medias');
+  assert.match(card, /try \{ await drawRivalSeal\([^)]*\); \} catch/, 'un fallo del sello no tumba la tarjeta');
+  // el cartel dibujado y el que mide bannerRect usan las mismas constantes
+  assert.match(card, /const scale = BANNER_SCALE;/);
+  assert.match(card, /const w = tw \+ BANNER_PAD;/);
   const ui = readFileSync(new URL('../shell/hall-of-fame-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /if \(entry\.rival\) head\.append\(sealThumb\(entry\.rival\)\)/);
   assert.match(ui, /if \(!canvas\) \{ wrap\.remove\(\)/, 'miniatura sin imágenes: se quita');
