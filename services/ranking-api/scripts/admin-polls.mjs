@@ -162,7 +162,7 @@ if (command === 'create') {
     `UPDATE polls SET closes_at = '${now}' WHERE id = '${id}'` +
       ` AND julianday(closes_at) > julianday('${now}') AND julianday(opens_at) < julianday('${now}')`,
   );
-  console.log(`\nEncuesta «${id}» cerrada (si estaba abierta). Los resultados siguen visibles.`);
+  console.log(`\nEncuesta «${id}» cerrada en ${remote ? 'PRODUCCIÓN' : 'local'} (si estaba abierta). Los resultados siguen visibles.`);
 } else {
   fail('Comandos: create <id> "<pregunta>" "<op1>" "<op2>" [...] [--days N | --opens F --closes F] | list | close <id>  [--remote [--confirm <id>]]');
 }

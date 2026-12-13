@@ -115,6 +115,7 @@ test('A2/M1: stats and per-ROM rankings read through indexes, never a full scan 
       '/stats/pokemon?game=dailygold&date=2027-03-10',
       '/ranking/all?game=dailygold',
       '/ranking/all?game=dailygold&sort=turns',
+      '/player/planner?game=dailygold',
     ]) {
       assert.equal((await call(path))[0], 200, path);
     }
@@ -124,6 +125,10 @@ test('A2/M1: stats and per-ROM rankings read through indexes, never a full scan 
       const detail = plan(sql).join(' ; ');
       assert.doesNotMatch(detail, /SCAN daily_wins/, `${sql}\n→ ${detail}`);
     }
+    // Stats of one day read that day, not every win of the ROM.
+    const oneDay = checked.find((sql) => /day_teams/.test(sql) && /play_date = \?2/.test(sql) && !/IS NULL/.test(sql));
+    assert.ok(oneDay, 'a query for one day of /stats/pokemon');
+    assert.match(plan(oneDay).join(' ; '), /daily_wins .*play_date=\?/);
     // First winner ever: one index lookup, no sort of every win of the ROM.
     const firstEver = checked.find((sql) => /ORDER BY won_at ASC LIMIT 1/.test(sql));
     assert.doesNotMatch(plan(firstEver).join(' ; '), /TEMP B-TREE/);
@@ -219,6 +224,18 @@ test('M3: a vote stays with the @; the PC that receives it cannot vote again', a
     // The old PC with a new @ is still the PC that voted.
     await call('/identity', { device_id: OLD, instagram: 'voter.two' });
     assert.equal((await vote(OLD, 1))[1].error, 'already_voted');
+
+    // A rename keeps the vote with the person: vote as @a, rename to @b, give @b away.
+    const A = 'vote-ren-pc-01';
+    const B = 'vote-ren-pc-02';
+    await call('/identity', { device_id: A, instagram: 'renamer.a' });
+    assert.equal((await vote(A, 1))[0], 201);
+    assert.equal((await call('/identity', { device_id: A, instagram: 'renamer.b' }))[0], 200);
+    await transfer(call, A, B);
+    const [status, body] = await vote(B, 0);
+    assert.equal(status, 409);
+    assert.equal(body.error, 'already_voted');
+    assert.equal(body.my_vote, 1);
   } finally {
     clock.restore();
     close();

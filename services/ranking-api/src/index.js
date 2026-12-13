@@ -393,6 +393,7 @@ async function claimIdentity(db, { deviceId, instagram, day }) {
       )
       .bind(instagram, day, renamesToday, nowIso, deviceId),
   ]);
+  await moveVoteMark(db, row.instagram, instagram);
 
   return {
     ok: true,
@@ -810,7 +811,7 @@ async function handlePlayer(request, env, rawHandle) {
     const above = await env.DB.prepare(
       `SELECT COUNT(*) AS n FROM (
          SELECT COUNT(*) AS w, MIN(won_at) AS m FROM daily_wins
-         WHERE (?1 IS NULL OR game_id = ?1) GROUP BY instagram
+         WHERE ${gameId ? 'game_id = ?1' : '?1 IS NULL'} GROUP BY instagram
        ) WHERE w > ?2 OR (w = ?2 AND m < ?3)`,
     )
       .bind(gameId, mine.wins, mine.first_win)
@@ -1001,6 +1002,20 @@ async function transferredAway(db, deviceId, instagram) {
 }
 
 /**
+ * The per-@ vote mark (votes.instagram, 0009) follows a rename, or rename + transfer would give
+ * the same person a second vote. Outside the rename batch and fail-open, so a missing 0008/0009
+ * never blocks a rename. OR IGNORE: a released @ coming back may already hold a vote in that
+ * poll; that one is kept.
+ */
+async function moveVoteMark(db, fromHandle, toHandle) {
+  try {
+    await db.prepare(`UPDATE OR IGNORE votes SET instagram = ?1 WHERE instagram = ?2`).bind(toHandle, fromHandle).run();
+  } catch (err) {
+    console.error('vote_mark_move_failed', err);
+  }
+}
+
+/**
  * Changes already spent today by a PC with no identity row: 0, unless it gave its @ away today,
  * in which case it is the budget it had then plus one for the transfer (A1). Used for its next @.
  */
@@ -1084,13 +1099,7 @@ async function handleTransferStart(request, env) {
   }
 }
 
-/**
- * NEW PC: `{ code, device_id }` → the identity (and its wins, event badge and photo) moves to
- * this device in ONE atomic batch; the old PC loses it. The new device must be unused, so
- * nothing collides with the unique indexes and two identities never merge.
- * The rename budget (change_date, renames_today) travels with the row and burned handles are
- * keyed by @, so a transfer cannot be used to dodge either limit.
- */
+/** 200 answer of a claim: the identity now on this device. */
 function claimAnswer(identity, extra = {}) {
   const renamesToday = identity?.change_date === utcToday() ? Number(identity.renames_today) || 0 : 0;
   return json(
@@ -1106,6 +1115,13 @@ function claimAnswer(identity, extra = {}) {
   );
 }
 
+/**
+ * NEW PC: `{ code, device_id }` → the identity (and its wins, event badge and photo) moves to
+ * this device in ONE atomic batch; the old PC loses it. The new device must be unused, so
+ * nothing collides with the unique indexes and two identities never merge.
+ * The rename budget (change_date, renames_today) travels with the row and burned handles are
+ * keyed by @, so a transfer cannot be used to dodge either limit.
+ */
 async function handleTransferClaim(request, env) {
   const ip = clientIp(request);
   if (!rateLimit(`claim:${ip}`, RATE.claimPerIp)) {
@@ -1268,17 +1284,19 @@ async function handleStatsPokemon(request, env) {
   if (date && !DATE_RE.test(date)) {
     return json({ error: 'invalid_date' }, 400, { 'cache-control': 'no-store' });
   }
+  // Two query texts: `(?2 IS NULL OR play_date = ?2)` would stop the index seek on the day.
+  const onDay = date ? 'play_date = ?2' : '?2 IS NULL';
 
   try {
     const { results } = await env.DB.prepare(
       `WITH ranked AS (
          SELECT play_date, species,
                 ROW_NUMBER() OVER (PARTITION BY play_date ORDER BY reports DESC, species ASC) AS rn
-         FROM day_teams WHERE game_id = ?1 AND (?2 IS NULL OR play_date = ?2)
+         FROM day_teams WHERE game_id = ?1 AND ${onDay}
        ),
        wins AS (
          SELECT play_date, COUNT(*) AS n FROM daily_wins
-         WHERE game_id = ?1 AND (?2 IS NULL OR play_date = ?2) GROUP BY play_date
+         WHERE game_id = ?1 AND ${onDay} GROUP BY play_date
        )
        SELECT r.play_date AS play_date, r.species AS species, COALESCE(w.n, 0) AS wins
        FROM ranked r LEFT JOIN wins w ON w.play_date = r.play_date
