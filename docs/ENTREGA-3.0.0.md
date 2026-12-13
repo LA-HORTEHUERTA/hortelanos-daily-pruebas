@@ -149,10 +149,15 @@ Todo lo de esta sección se ha leído en el código del repo: `.github/workflows
    - Con una copia del portable 2.5.9 abierta debe salir «Actualizar launcher a 3.0.0 y reiniciar».
    - Al pulsarlo, se reinicia ya en 3.0.0 conservando stats e historial.
    - Haz lo mismo con una instalación 2.5.9.
+   - **Este paso solo se puede hacer cuando la 3.0.0 ya es la última** (ver abajo), así que en ese momento ya la están recibiendo los jugadores. Por eso conviene hacer los pasos 8 y 9 seguidos y a una hora de pocos jugadores, que no sea justo alrededor de la medianoche en la que cambia el daily, y no publicar hasta tener tiempo de vigilar la primera hora.
 
 **Lo que no se puede probar antes del paso 8:** el botón de actualizar de verdad. Tanto el actualizador del instalador (`…/releases/latest/download/latest.json`) como el del portable (`…/releases/latest/download/portable.json`) leen solo la release marcada como última. Mientras es pre-release, solo se puede probar instalando a mano.
 
-**Si algo va mal después del paso 8:** se vuelve a marcar la 2.5.9 como última. Los que no hayan actualizado no verán nada. Quien ya tenga la 3.0.0 se queda en ella, porque el actualizador nunca baja de versión: hará falta una 3.0.1.
+**Si algo va mal después del paso 8, la salida es una 3.0.1, no volver a la 2.5.9.**
+
+- **Volver a marcar la 2.5.9 como última solo frena a quien aún no se ha actualizado:** deja de ver el botón. A quien ya tiene la 3.0.0 no le baja de versión, porque el actualizador solo ofrece versiones más nuevas que la instalada.
+- **Bajar a mano a la 2.5.9 tampoco es una salida para los jugadores:** la 2.5.9 no conoce el historial, así que no enseña nada de lo guardado (Hall of Fame, Pokédex, logros, tarjetas). No lo borra, pero mientras se juegue con ella los días nuevos se registran solo en las stats y no en el historial, y esos días quedarían sin equipo para siempre.
+- **Por tanto:** si el fallo es grave, marcar la 2.5.9 como última solo sirve para parar la propagación mientras se prepara una **3.0.1** con el arreglo, que es la que llega a todos con el botón de actualizar (tanto a los de 3.0.0 como a los de 2.5.x).
 
 ### Qué ve un jugador con una versión antigua
 
