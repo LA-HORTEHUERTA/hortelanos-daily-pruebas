@@ -1,10 +1,10 @@
 # Entrega 3.0.0: historial, Hall of Fame, tarjeta, Pokédex, logros y exportar/importar
 
-Preparada, **sin publicar**: ni push, ni release, ni content packs. Rama `launcher-local/historial`.
+Preparada, **sin publicar**: ni push, ni petición de cambios abierta, ni release, ni content packs. Rama `launcher-local/historial`, lista para una petición de cambios hacia `main` (la descripción de abajo sirve de cuerpo).
 
 ## Subida de versión: 2.5.9 → 3.0.0
 
-Javier eligió 3.0.0 (la propuesta inicial era 2.6.0, porque no cambia el protocolo de las ROM). La comparación de versiones del launcher es semver normal (`is_newer` en `src-tauri/src/updates.rs`): la 3.0.0 se detecta como más nueva que cualquier 2.x. **Los números aún no se han cambiado: se cambian cuando Javier termine la prueba a mano.** Al aprobarla, se cambian los mismos siete sitios que en la 2.5.9 (commit `1d880cb`):
+Javier eligió 3.0.0 (la propuesta inicial era 2.6.0, porque no cambia el protocolo de las ROM). La comparación de versiones del launcher es semver normal (`is_newer` en `src-tauri/src/updates.rs`): la 3.0.0 se detecta como más nueva que cualquier 2.x. **Cambiados a 3.0.0 el 13/12/2026, después de la prueba a mano de Javier**, en los mismos siete sitios que en la 2.5.9 (commit `1d880cb`):
 
 | Archivo | Campo |
 |---|---|
@@ -34,6 +34,7 @@ Recomendación que no es del protocolo: si sale un pack nuevo de **Steven o Cint
 - **Tarjeta para compartir** (solo victorias) de 1080×1920 en canvas, pixel art a escala entera, con el sello del logo y la firma `@ELHORTELANOO`. Se abre sola al ganar y se guarda como PNG en Descargas.
 - **Pokédex del daily y rachas.** La racha actual sale de los contadores; las mejores, del historial, marcando «desde [fecha]».
 - **Logros:** primer intento, y completar todos los dailies, con el total sacado del catálogo.
+- **Turnos y PS finales de cada victoria** (`runner/battle-end.js`), guardados en el día (`final`) sin usarse aún en la interfaz: base para el logro «sin perder ningún Pokémon», los turnos en la tarjeta y un ranking por rapidez. Comprobado con victorias reales en los cuatro dailies (`docs/PLAN-HISTORIAL.md`, sección 12).
 - **Exportar e importar el progreso** (JSON versionado): resumen, confirmación, copia de seguridad y deshacer. El identificador de dispositivo (credencial del ranking) no se exporta; el @ importado se muestra pero no se activa.
 
 **Revisiones.** Tres revisiones con ojos nuevos (subagentes): todo lo que encontraron está arreglado con test, y cada arreglo se rompió a propósito para ver fallar su test. Detalle en `docs/PLAN-HISTORIAL.md`, secciones 8, 10 y 11.
@@ -44,7 +45,9 @@ Recomendación que no es del protocolo: si sale un pack nuevo de **Steven o Cint
 
 **Riesgos y lo que no está verificado:**
 
-- La prueba a mano en la app de escritorio. Ver abajo.
+- La prueba a mano en la app de escritorio la hizo Javier el 13/12 y fue bien (importar, deshacer, Hall of Fame, Pokédex, logros, tarjetas, Guardar PNG, exportar, reinicio). **No incluía turnos y PS**, que se añadieron después: esos se comprobaron en Chrome con victorias reales, no en la app de escritorio.
+- Turnos y PS: los turnos dependen de una tabla de direcciones por ROM (`BATTLE_RESULTS_BY_ROM`). Con cualquier pack nuevo esos días se guardan sin turnos hasta añadir su dirección o que el pack traiga `gBattleResults` en sus símbolos (`docs/CONTENT_RELEASES.md`). Las victorias de prueba se lograron bajando en la RAM los PS y el ataque de los rivales; la lectura no depende de eso, pero ninguna fue una partida «normal» de principio a fin.
+- Turnos y PS: en Steven y Cintia el launcher cierra el emulador 1 s después de que el juego termine; la lectura tarda unos 150 ms y en la prueba de Steven entró de sobra, pero en un PC muy lento podría quedarse sin leer (el día se guarda igual, sin `final`).
 - Las salas de Oro y Esmeralda no se han comparado con los juegos originales. La de Platino es una captura con tres personajes en el centro.
 - Hembra, Unown y Spinda no se han comparado con una captura del juego; el shiny sí.
 - Dos ventanas abiertas a la vez durante una importación: no hay bloqueo entre ventanas (está en el plan).
