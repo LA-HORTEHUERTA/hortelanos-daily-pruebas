@@ -38,6 +38,14 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
  * @param {object|null} [opts.diskMirror]   espejo en disco (escritorio)
  * @param {(e: {date: string}) => void} [opts.onTeamSaved]  se guardó el equipo de un día (puede llegar tarde)
  */
+function withTimeout(promise, ms) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`sin respuesta en ${ms} ms`)), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 export function createHistoryRecorder({
   manifest,
   getEmulator,
@@ -50,6 +58,7 @@ export function createHistoryRecorder({
   retries = 5,
   retryMs = 1000,
   onTeamSaved = null,
+  finalTimeoutMs = 3000,
 }) {
   const content = manifest?.contentVersion || null;
   const reader = teamReaderFor(manifest);
@@ -103,7 +112,9 @@ export function createHistoryRecorder({
     if (!layout || getEmulator() !== emu) return null;
     let mem;
     try {
-      mem = await snapshotMemory(emu);
+      // Con tiempo límite: si el emulador se cierra a mitad del save state y este no responde,
+      // la captura no debe quedarse colgada (bloquearía idle()).
+      mem = await withTimeout(snapshotMemory(emu), finalTimeoutMs);
     } catch (err) {
       console.warn('Historial: no se pudo leer el final del combate', err);
       return null;
@@ -123,7 +134,12 @@ export function createHistoryRecorder({
 
   function trackFinal(date) {
     const key = `final:${date}`;
-    if (!capturing.has(key)) capturing.set(key, captureFinal(date).finally(() => capturing.delete(key)));
+    if (!capturing.has(key)) {
+      const job = captureFinal(date)
+        .catch((err) => { console.warn('Historial: no se pudo guardar el final del combate', err); return null; })
+        .finally(() => capturing.delete(key));
+      capturing.set(key, job);
+    }
     return capturing.get(key);
   }
 

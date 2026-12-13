@@ -324,6 +324,19 @@ function sameContent(a, b) {
   return a.content === null || b.content === null || a.content === b.content;
 }
 
+/** Mismo intento: misma hora de empezar y mismo resultado (dos copias del mismo combate). */
+function sameAttempt(a, b) {
+  return a.at !== null && a.at === b.at && a.result === b.result && sameContent(a, b);
+}
+
+function teamKey(team) {
+  return Array.isArray(team) ? JSON.stringify(team.map((m) => [m?.species ?? null, m?.personality ?? null, m?.level ?? null])) : null;
+}
+
+function sameTeam(a, b) {
+  return teamKey(a) !== null && teamKey(a) === teamKey(b);
+}
+
 function newestPending(a, b) {
   if (!a) return b ?? null;
   if (!b) return a;
@@ -360,8 +373,16 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
         teamSource: loser.teamSource,
         content: winner.content ?? loser.content,
         rom: winner.rom ?? loser.rom,
-        // El final va con el equipo: es del mismo intento.
-        ...(loser.final && !winner.final ? { final: loser.final } : {}),
+        // El final va con el equipo: es del mismo intento. Si el ganador solo tenía turnos (sin
+        // equipo no puede tener PS), manda el del otro, que trae los PS de ese equipo.
+        ...(loser.final || winner.final ? { final: loser.final ?? winner.final } : {}),
+      };
+    } else if (!winner.final && loser.final && winner.result === 'won' && sameAttempt(winner, loser)) {
+      // El mismo combate guardado en dos copias (p. ej. el otro PC sí leyó el final): se completa.
+      // Los PS solo valen si el equipo es el mismo; si no, solo los turnos.
+      days[date] = {
+        ...winner,
+        final: { turns: loser.final.turns ?? null, hp: sameTeam(winner.team, loser.team) ? loser.final.hp ?? null : null },
       };
     } else {
       days[date] = winner;

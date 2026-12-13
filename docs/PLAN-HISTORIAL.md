@@ -418,3 +418,19 @@ Daily de hoy (13/12) en perfiles de Chrome aislados con copias de los packs inst
 - **Tarjeta:** «GANADO EN 13 TURNOS» y «6/6 EN PIE» (o «1/6»).
 - **Ranking por rapidez** (espera a isDev): los turnos son una medida de rapidez que no depende de la velocidad del jugador con los botones; habría que enviarlos y validarlos en el servidor, que hoy no los recibe.
 - Estadísticas personales: media de turnos, Pokémon que más veces acaba en pie.
+
+### 12.1 Cuarta revisión con ojos nuevos (turnos y PS, 13/12/2026)
+
+Subagente Sonnet sin contexto previo, sobre `a188777` y lo que guarda estos datos. Sin fallos de gravedad alta.
+
+**Arreglados, con test y prueba de rotura:**
+
+1. **La fusión perdía `final`** (media-baja, reproducido). Ahora, si el mismo combate (misma hora de empezar y mismo resultado) está en dos copias y solo una tiene `final`, se completa; los PS solo si el equipo guardado es el mismo, si no solo los turnos. Y si el intento que gana solo tenía turnos y se le copia el equipo del otro, llegan también los PS de ese equipo.
+2. **`idle()` podía quedarse colgado** si el save state no responde al cerrarse el emulador (baja, reproducido con un save state que nunca termina). La copia de memoria tiene ahora un límite de 3 s; pasado ese tiempo el día queda sin `final`.
+3. **Rechazo sin capturar** si algo inesperado falla al guardar el final (baja, probable). La captura ahora lo atrapa y avisa en consola.
+
+**Se quedan como están, a propósito:**
+
+4. **Si los debilitados no cuadran con el contador del juego se descarta todo, también los turnos.** Que no cuadren es la señal de que la dirección leída puede no ser la buena, y entonces los turnos tampoco son fiables. El coste: una victoria tras revivir a un Pokémon en combate (si el daily lo permitiera) se queda sin `final`.
+5. **Un Pokémon que cambia de nivel antes de leer queda con PS `null`**, y entonces el control cruzado no se aplica a los demás. Los dailies juegan a nivel fijo, así que no debería pasar.
+6. **Bajar de versión:** la 2.5.9 no tiene historial y no lo reescribe, así que no borra `final`. Solo afectaría a una 3.x futura anterior que no conociera algún campo nuevo; por eso el esquema lleva versión.

@@ -266,6 +266,32 @@ await test('fusión: el final va con el intento que gana o con el equipo que se 
   assert.deepEqual(merged.final, FINAL, 'se copia junto al equipo');
 });
 
+await test('fusión: el mismo combate guardado en dos copias completa el final que falte', () => {
+  // Otro PC (misma hora de empezar) sí guardó el final; el de aquí no.
+  const here = addDay(emptyHistory('g'), '2026-12-01', { ...WON, at: 5 }).history;
+  const there = addDay(emptyHistory('g'), '2026-12-01', { ...WON, at: 5, final: FINAL }).history;
+  assert.deepEqual(mergeHistory(here, there).days['2026-12-01'].final, FINAL);
+  assert.deepEqual(mergeHistory(there, here).days['2026-12-01'].final, FINAL);
+  // Intentos distintos (otra hora): el final del otro es de otro combate y no se copia.
+  const later = addDay(emptyHistory('g'), '2026-12-01', { ...WON, at: 9, final: FINAL }).history;
+  assert.equal(mergeHistory(here, later).days['2026-12-01'].final, undefined);
+  // Mismo combate pero otro equipo guardado: solo los turnos.
+  const otherTeam = TEAM.map((m, i) => (i === 0 ? { ...m, personality: (m.personality ^ 1) >>> 0 } : m));
+  const there2 = addDay(emptyHistory('g'), '2026-12-01', { ...WON, at: 5, team: otherTeam, final: FINAL }).history;
+  assert.deepEqual(mergeHistory(here, there2).days['2026-12-01'].final, { turns: FINAL.turns, hp: null });
+});
+
+await test('fusión: si el ganador solo tenía turnos y se copia el equipo del otro, llegan sus PS', () => {
+  const noTeam = addDay(emptyHistory('g'), '2026-12-01', { ...WON, at: 1, team: null, teamSource: null, final: { turns: 7, hp: null } }).history;
+  const full = addDay(emptyHistory('g'), '2026-12-01', { ...WON, at: 5, final: FINAL }).history;
+  const merged = mergeHistory(noTeam, full).days['2026-12-01'];
+  assert.deepEqual(merged.team, TEAM);
+  assert.deepEqual(merged.final, FINAL);
+  // Si el otro no tiene final, se conservan los turnos del ganador.
+  const fullNoFinal = addDay(emptyHistory('g'), '2026-12-01', { ...WON, at: 5 }).history;
+  assert.deepEqual(mergeHistory(noTeam, fullNoFinal).days['2026-12-01'].final, { turns: 7, hp: null });
+});
+
 // --- registrador conectado a daily.js
 const DATE = '2026-12-12';
 for (const manifest of manifests) {
@@ -277,17 +303,18 @@ for (const manifest of manifests) {
     [layout.battleResults, battleResults(layout.turnOffset, { faint, counter })],
   ]);
 
-  async function boot({ snapshots = 0, memory, emulator = {} } = {}) {
+  async function boot({ snapshots = 0, memory, emulator = {}, snapshotMemory = null, finalTimeoutMs } = {}) {
     const env = { emulator, snapshots };
     const recorder = createHistoryRecorder({
       manifest,
-      getEmulator: () => env.emulator,
+      getEmulator: () => { if (env.throwOnEmulator) throw new Error('getEmulator roto'); return env.emulator; },
       seedFor: (date) => daily.dailySeed(date),
       loadSymbols: async () => symbols,
       retries: 1,
       retryMs: 1,
       readTeam: async () => TEAM,
-      snapshotMemory: async () => { env.snapshots += 1; if (env.onSnapshot) env.onSnapshot(); return memory; },
+      snapshotMemory: snapshotMemory ?? (async () => { env.snapshots += 1; if (env.onSnapshot) env.onSnapshot(); return memory; }),
+      ...(finalTimeoutMs ? { finalTimeoutMs } : {}),
     });
     daily.configureDaily({ statsKey: manifest.client.statsKey, seedPrefix: manifest.client.seedPrefix, onBattleStarted: recorder.onBattleStarted, onRecorded: recorder.onRecorded });
     const loaded = daily.loadStats();
@@ -338,6 +365,40 @@ for (const manifest of manifests) {
     daily.recordResult(stats, DATE, true);
     await recorder.idle();
     assert.equal(loadHistory().days[DATE].final, undefined);
+  });
+
+  await test(`[${game}] save state colgado al cerrar el emulador: idle() termina y el día se guarda sin final`, async () => {
+    const { recorder, stats } = await boot({ snapshotMemory: () => new Promise(() => {}), finalTimeoutMs: 30 });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, true);
+    const done = await Promise.race([recorder.idle().then(() => true), new Promise((r) => setTimeout(() => r(false), 1000))]);
+    assert.equal(done, true, 'idle() no debe quedarse colgado');
+    assert.equal(loadHistory().days[DATE].result, 'won');
+    assert.equal(loadHistory().days[DATE].final, undefined);
+  });
+
+  await test(`[${game}] un error inesperado al guardar el final no deja un rechazo sin capturar`, async () => {
+    const { recorder, stats, env } = await boot({ memory: endMemory(FULL, 3, 0) });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    env.onSnapshot = () => { env.throwOnEmulator = true; };
+    let unhandled = 0;
+    const onUnhandled = () => { unhandled += 1; };
+    process.on('unhandledRejection', onUnhandled);
+    const warn = console.warn; console.warn = () => {};
+    try {
+      // Sin llamar a idle(): en la app nadie espera la captura, así que nadie más maneja el error.
+      daily.recordResult(stats, DATE, true);
+      await new Promise((r) => setTimeout(r, 50));
+      await recorder.idle();
+    } finally {
+      console.warn = warn;
+      process.off('unhandledRejection', onUnhandled);
+      env.throwOnEmulator = false;
+    }
+    assert.equal(unhandled, 0);
+    assert.equal(loadHistory().days[DATE].result, 'won');
   });
 }
 
