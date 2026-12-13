@@ -12,6 +12,8 @@ export function createHarness(extraEnv = {}) {
   }
   // D1's run() reports affected rows as `meta.changes`; node:sqlite reports `changes`.
   const asD1 = (result) => ({ ...result, meta: { changes: Number(result.changes) } });
+  // Every SQL text the Worker prepared, in order (to check query plans).
+  const sqlLog = [];
   const DB = {
     // D1 batches are atomic; mirror that with a transaction.
     async batch(statements) {
@@ -26,6 +28,7 @@ export function createHarness(extraEnv = {}) {
       }
     },
     prepare(sql) {
+      sqlLog.push(sql);
       // D1 uses numbered params (?1, ?2, a number may repeat); SQLite's driver here is positional,
       // so expand the arguments in order of appearance.
       const order = [...sql.matchAll(/\?(\d+)/g)].map((m) => Number(m[1]) - 1);
@@ -61,7 +64,12 @@ export function createHarness(extraEnv = {}) {
   const exec = (sql) => sqlite.exec(sql);
   // Read rows straight from the database (to check what was stored).
   const query = (sql) => sqlite.prepare(sql).all().map((row) => ({ ...row }));
-  return { call, raw, exec, query, close: () => sqlite.close() };
+  // SQLite's plan for one statement ("SCAN t" = reads the whole table or index).
+  const plan = (sql) => sqlite
+    .prepare(`EXPLAIN QUERY PLAN ${sql.replace(/\?\d+/g, '?')}`)
+    .all()
+    .map((row) => row.detail);
+  return { call, raw, exec, query, plan, sqlLog, close: () => sqlite.close() };
 }
 
 /**

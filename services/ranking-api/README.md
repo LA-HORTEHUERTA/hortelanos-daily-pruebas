@@ -56,7 +56,7 @@ Luego el cliente tendría que enviar header `x-hortelano-submit` (aún no cablea
 | GET | `/stats/pokemon?game=[&date=]` | Especies más presentes en equipos ganadores |
 | GET | `/stats/today[?date=]` | Victorias del día por ROM y jugadores distintos |
 | GET | `/poll/current` | Encuesta abierta (o la última cerrada) con recuentos |
-| POST | `/vote` | Votar en la encuesta abierta (un voto por dispositivo con `@`) |
+| POST | `/vote` | Votar en la encuesta abierta (un voto por dispositivo y por `@`) |
 
 Contrato completo (ejemplos, errores y qué tiene que hacer el cliente): [`docs/RANKING-SERVIDOR-FUNCIONES.md`](../../docs/RANKING-SERVIDOR-FUNCIONES.md).
 
@@ -145,17 +145,19 @@ Instagram no ofrece una API pública estable para obtener la foto de cualquier @
 
 El `device_id` es la contraseña de la identidad y nunca se exporta. En su lugar:
 
-1. PC antiguo: `POST /identity/transfer/start { device_id }` → `{ code: "Q5YTPMQPC3", expires_at }` (10 min, un solo uso; pedir otro anula el anterior). Solo se guarda el SHA-256 del código.
+1. PC antiguo: `POST /identity/transfer/start { device_id }` → `{ code: "Q5YTPMQPC3", expires_at }` (10 min, un solo uso; pedir otro anula el anterior). Como mucho 3 códigos por PC y día UTC (`429 transfer_limit`). Solo se guarda el SHA-256 del código.
 2. PC nuevo (sin victorias, `@`, insignia ni foto propios): `POST /identity/transfer/claim { device_id, code }`. Admite minúsculas, guiones, O→0 e I/L→1.
-3. En un solo lote atómico se mueven `device_identities`, `daily_wins`, `event_clears` y `device_avatars`. El PC antiguo recibe `409 identity_transferred` si vuelve a usar ese `@`.
+3. En un solo lote atómico se mueven `device_identities`, `daily_wins`, `event_clears` y `device_avatars`. El PC antiguo recibe `409 identity_transferred` si vuelve a usar ese `@` mientras otro PC lo tenga.
 
-El cupo de renombres del día y los `@` quemados viajan con la identidad: un traspaso no sirve para saltarse ningún límite. Cualquier fallo del código responde `400 invalid_code`, sin decir el motivo. Hay un límite propio de 5 canjes por minuto e IP.
+El cupo de renombres del día y los `@` quemados viajan con la identidad. Además, el traspaso **cuenta como un cambio del PC antiguo** ese día UTC: si ya había gastado los 2, su siguiente `@` da `429 rename_limit` hasta mañana. Un traspaso no sirve para saltarse ningún límite.
+
+Primero se valida el código: cualquier fallo responde `400 invalid_code`, sin decir el motivo, y solo después `409 device_in_use`. Si el mismo PC repite el mismo código ya canjeado (respuesta perdida), recibe `200` con la misma identidad y `already: true`. Hay un límite propio de 5 canjes por minuto e IP.
 
 ## Estadísticas por Pokémon
 
 El equipo de cada día sale de la seed, así que todos los ganadores de un día tienen el mismo. `day_teams` guarda **un equipo por día** con cuántos clientes lo han enviado. `/stats/pokemon` usa el más enviado de cada día y lo pondera por las victorias de ese día: un cliente falso no lo cambia. No se guarda `device_id` ni IP.
 
-> Límite honesto: solo llegan victorias, así que no hay «tasa de victoria por Pokémon». Los rangos de especie por ROM están en `SPECIES_MAX` (`src/seed.js`); solo el de Gold está verificado.
+> Límite honesto: solo llegan victorias, así que no hay «tasa de victoria por Pokémon». Los rangos de especie por ROM están en `SPECIES_MAX` (`src/seed.js`); Gold y Red (FireRed) llegan a 411; Steven y Cintia (pokeemerald-expansion `8fb02c6`), a 1572.
 
 ## Votaciones
 
@@ -168,7 +170,13 @@ npm run admin:poll-list
 npm run admin:poll-close -- jefe-daily-5      # cierra ya; los resultados siguen visibles
 ```
 
-Añade `--local` para la D1 de `wrangler dev`. Para votar hace falta un `@` registrado, y se admite un voto por dispositivo (`409 already_voted` devuelve el voto ya hecho). `my_vote` solo llega en la respuesta de `POST /vote`: el `device_id` nunca va en una URL.
+**Por defecto van contra la D1 local** de `wrangler dev`. Para producción, añade `--remote`: `create` y `close` piden escribir el id de la encuesta (o `--confirm <id>`; sin terminal, sin `--confirm` se niegan). `list --remote` solo lee. `--days` va de más de 0 a 365. Usan el `wrangler` de `node_modules` con el propio Node, sin `npx` (funciona en Windows).
+
+```sh
+npm run admin:poll-create -- jefe-daily-5 "¿…?" "Lance" "Clair" --days 7 --remote --confirm jefe-daily-5
+```
+
+Para votar hace falta un `@` registrado. Se admite un voto por dispositivo y otro por `@`: traspasar el `@` no da un voto nuevo (`409 already_voted` devuelve el voto ya hecho). `my_vote` solo llega en la respuesta de `POST /vote`: el `device_id` nunca va en una URL.
 
 > Límite honesto: un `device_id` se puede inventar, así que el resultado es orientativo y no es un recuento auditable.
 
@@ -176,7 +184,9 @@ Añade `--local` para la D1 de `wrangler dev`. Para votar hace falta un `@` regi
 
 `0006_identity_transfers.sql` (códigos de traspaso), `0007_day_teams.sql` (equipo del día) y `0008_polls.sql` (`polls` + `votes`) solo **añaden** tablas. El código tolera que falten 0006 a 0008: el traspaso, las estadísticas y las votaciones fallan con `503`, pero las identidades y las victorias siguen funcionando. Runbook de despliegue: [`docs/RANKING-SERVIDOR-FUNCIONES.md`](../../docs/RANKING-SERVIDOR-FUNCIONES.md#3-runbook-de-despliegue-tarea-0).
 
-Tests: `npm test` (Node 22.5+, usa `node:sqlite`).
+`0009_review_fixes.sql` (correcciones de la revisión) añade índices sobre `daily_wins` (para que `/stats/today` y `/ranking/all?game=` no recorran la tabla), índices de caducidad y de cupo en `identity_transfers`, dos columnas en `identity_transfers` (cupo de cambios del PC antiguo) y `votes.instagram` con índice único parcial. **Aplícala antes de desplegar el Worker**: sin ella, `transfer/claim` y `POST /vote` dan `503`. El Worker antiguo funciona igual con ella aplicada.
+
+Tests: `npm test` (Node 22.5+, usa `node:sqlite`). Prueba con concurrencia real, solo contra local: `npm run db:migrate:local`, `npx wrangler dev --local --port 8799` y `npm run smoke:local -- http://127.0.0.1:8799`.
 
 `0004_avatars.sql` crea `device_avatars`. `0003_profiles.sql` crea `released_handles`, índices de historial y un índice único sobre `device_identities(instagram)`. Antes de aplicarla en remoto, comprueba que no haya duplicados:
 

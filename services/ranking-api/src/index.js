@@ -328,18 +328,24 @@ async function claimIdentity(db, { deviceId, instagram, day }) {
   }
 
   if (!row) {
+    // A PC that gave its @ away today keeps the budget it had, and the transfer counts as one
+    // change (A1). Otherwise "transfer, then a free first @" would skip the rename limit.
+    const spent = await donorRenamesToday(db, deviceId, day);
+    if (spent > MAX_RENAMES_PER_DAY) {
+      return { ok: false, error: 'rename_limit', renames_today: MAX_RENAMES_PER_DAY, renames_left: 0 };
+    }
     await db
       .prepare(
         `INSERT INTO device_identities (device_id, instagram, change_date, renames_today, updated_at)
-         VALUES (?1, ?2, ?3, 0, ?4)`,
+         VALUES (?1, ?2, ?3, ?4, ?5)`,
       )
-      .bind(deviceId, instagram, day, nowIso)
+      .bind(deviceId, instagram, day, spent, nowIso)
       .run();
     return {
       ok: true,
       instagram,
-      renames_today: 0,
-      renames_left: MAX_RENAMES_PER_DAY,
+      renames_today: spent,
+      renames_left: Math.max(0, MAX_RENAMES_PER_DAY - spent),
       changed: true,
       created: true,
     };
@@ -685,14 +691,22 @@ async function handleRankingAll(request, env) {
       : null;
     const extra = gameId ? { first_ever: firstEver || null } : {};
 
+    // M1: with a ROM the filter is a plain `game_id = ?1`, so SQLite searches the 0009 indexes;
+    // `(?1 IS NULL OR game_id = ?1)` made it read every win of every ROM.
+    const inGame = gameId ? 'game_id = ?1' : '?1 IS NULL';
+
     if (sort === 'turns') {
       // Best mark per @: fewest turns in a single win (wins without data don't count).
-      // SQLite (and D1) return the bare columns of the row that holds MIN(turns).
+      // B4: of several wins with that mark, the earliest one is shown, and equal marks rank by
+      // who got there first (then by @), so the order never depends on how rows are stored.
       const { results } = await env.DB.prepare(
-        `SELECT instagram, MIN(turns) AS best_turns, play_date, won_at
-         FROM daily_wins
-         WHERE (?1 IS NULL OR game_id = ?1) AND turns IS NOT NULL
-         GROUP BY instagram ORDER BY best_turns ASC, won_at ASC LIMIT ?2`,
+        `SELECT instagram, turns AS best_turns, play_date, won_at FROM (
+           SELECT instagram, turns, play_date, won_at,
+                  ROW_NUMBER() OVER (PARTITION BY instagram ORDER BY turns ASC, won_at ASC) AS rn
+           FROM daily_wins WHERE ${inGame} AND turns IS NOT NULL
+         )
+         WHERE rn = 1
+         ORDER BY best_turns ASC, won_at ASC, instagram ASC LIMIT ?2`,
       )
         .bind(gameId, MAX_ENTRIES)
         .all();
@@ -712,12 +726,12 @@ async function handleRankingAll(request, env) {
     }
 
     const top = `SELECT instagram, COUNT(*) AS wins, MIN(won_at) AS first_win
-                 FROM daily_wins WHERE (?1 IS NULL OR game_id = ?1)
-                 GROUP BY instagram ORDER BY wins DESC, first_win ASC LIMIT ?2`;
+                 FROM daily_wins WHERE ${inGame}
+                 GROUP BY instagram ORDER BY wins DESC, first_win ASC, instagram ASC LIMIT ?2`;
     const { results: ranked } = await env.DB.prepare(top).bind(gameId, MAX_ENTRIES).all();
     const { results: wins } = await env.DB.prepare(
       `SELECT instagram, game_id, play_date FROM daily_wins
-       WHERE (?1 IS NULL OR game_id = ?1)
+       WHERE ${inGame}
          AND instagram IN (SELECT instagram FROM (${top}))`,
     )
       .bind(gameId, MAX_ENTRIES)
@@ -936,6 +950,8 @@ async function handleAvatar(request, env, rawHandle) {
  * ---------------------------------------------------------------------------------------- */
 
 const TRANSFER_TTL_MS = 10 * 60_000;
+/** M2: transfer codes one PC may create per UTC day (each one a chance to hand the @ around). */
+const TRANSFER_STARTS_PER_DAY = 3;
 const TRANSFER_CODE_LENGTH = 10; // 10 × 5 bits = 50 bits: guessing within 10 minutes is hopeless.
 /** Crockford base32: no I, L, O, U (read back as 1, 1, 0 — see normalizeTransferCode). */
 const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -962,13 +978,18 @@ async function sha256Hex(text) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** True when `deviceId` gave `instagram` away through a transfer code. Never breaks identity. */
+/**
+ * True when `deviceId` gave `instagram` away through a transfer code AND another PC still holds
+ * it (B3: once that @ is burned or released, the usual rules answer instead). Never breaks identity.
+ */
 async function transferredAway(db, deviceId, instagram) {
   try {
     const row = await db
       .prepare(
         `SELECT 1 AS x FROM identity_transfers
-         WHERE from_device = ?1 AND instagram = ?2 AND status = 'used' LIMIT 1`,
+         WHERE from_device = ?1 AND instagram = ?2 AND status = 'used'
+           AND EXISTS (SELECT 1 FROM device_identities WHERE instagram = ?2 AND device_id != ?1)
+         LIMIT 1`,
       )
       .bind(deviceId, instagram)
       .first();
@@ -976,6 +997,30 @@ async function transferredAway(db, deviceId, instagram) {
   } catch (err) {
     console.error('transfer_lookup_failed', err); // e.g. migration 0006 not applied yet
     return false;
+  }
+}
+
+/**
+ * Changes already spent today by a PC with no identity row: 0, unless it gave its @ away today,
+ * in which case it is the budget it had then plus one for the transfer (A1). Used for its next @.
+ */
+async function donorRenamesToday(db, deviceId, day) {
+  try {
+    // Every transfer claimed today counts (two can share a timestamp): the highest budget wins.
+    const row = await db
+      .prepare(
+        `SELECT MAX(CASE WHEN from_change_date = ?2 THEN COALESCE(from_renames_today, 0) ELSE 0 END)
+                  AS before_transfer
+         FROM identity_transfers
+         WHERE from_device = ?1 AND status = 'used' AND claimed_at >= ?3`,
+      )
+      .bind(deviceId, day, `${day}T00:00:00.000Z`)
+      .first();
+    if (row?.before_transfer === null || row?.before_transfer === undefined) return 0;
+    return Number(row.before_transfer) + 1;
+  } catch (err) {
+    console.error('donor_budget_lookup_failed', err); // migrations 0006/0009 not applied yet
+    return 0;
   }
 }
 
@@ -1002,21 +1047,32 @@ async function handleTransferStart(request, env) {
     const nowIso = now.toISOString();
     const expiresAt = new Date(now.getTime() + TRANSFER_TTL_MS).toISOString();
     const code = newTransferCode();
+    const codeHash = await sha256Hex(code);
     const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
-    await env.DB.batch([
-      // Only one live code per PC.
+    const dayStart = `${utcToday()}T00:00:00.000Z`;
+    const results = await env.DB.batch([
+      // M2: at most TRANSFER_STARTS_PER_DAY codes per PC per UTC day (any status counts). The
+      // check and the insert are one statement, so two parallel starts cannot both slip in.
       env.DB.prepare(
-        `UPDATE identity_transfers SET status = 'expired' WHERE from_device = ?1 AND status = 'pending'`,
-      ).bind(deviceId),
-      // Housekeeping: unused codes are worthless after expiry. `used` rows stay (identity_transferred).
+        `INSERT INTO identity_transfers (code_hash, from_device, instagram, created_at, expires_at, status)
+         SELECT ?1, ?2, ?3, ?4, ?5, 'pending'
+         WHERE (SELECT COUNT(*) FROM identity_transfers WHERE from_device = ?2 AND created_at >= ?6) < ?7`,
+      ).bind(codeHash, deviceId, identity.instagram, nowIso, expiresAt, dayStart, TRANSFER_STARTS_PER_DAY),
+      // Only one live code per PC: the new one (if it was created) cancels the previous ones.
+      env.DB.prepare(
+        `UPDATE identity_transfers SET status = 'expired'
+         WHERE from_device = ?1 AND status = 'pending' AND code_hash != ?2
+           AND EXISTS (SELECT 1 FROM identity_transfers WHERE code_hash = ?2)`,
+      ).bind(deviceId, codeHash),
+      // Housekeeping: unused codes are worthless after expiry. `used` rows stay (identity_transferred,
+      // donor budget, idempotent claim). Partial index idx_transfers_live_expiry (0009).
       env.DB.prepare(
         `DELETE FROM identity_transfers WHERE status != 'used' AND expires_at < ?1`,
       ).bind(dayAgo),
-      env.DB.prepare(
-        `INSERT INTO identity_transfers (code_hash, from_device, instagram, created_at, expires_at, status)
-         VALUES (?1, ?2, ?3, ?4, ?5, 'pending')`,
-      ).bind(await sha256Hex(code), deviceId, identity.instagram, nowIso, expiresAt),
     ]);
+    if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+      return json({ error: 'transfer_limit' }, 429, { 'cache-control': 'no-store' });
+    }
     return json(
       { ok: true, instagram: identity.instagram, code, expires_at: expiresAt },
       201,
@@ -1035,6 +1091,21 @@ async function handleTransferStart(request, env) {
  * The rename budget (change_date, renames_today) travels with the row and burned handles are
  * keyed by @, so a transfer cannot be used to dodge either limit.
  */
+function claimAnswer(identity, extra = {}) {
+  const renamesToday = identity?.change_date === utcToday() ? Number(identity.renames_today) || 0 : 0;
+  return json(
+    {
+      ok: true,
+      instagram: identity?.instagram ?? null,
+      renames_today: renamesToday,
+      renames_left: Math.max(0, MAX_RENAMES_PER_DAY - renamesToday),
+      ...extra,
+    },
+    200,
+    { 'cache-control': 'no-store' },
+  );
+}
+
 async function handleTransferClaim(request, env) {
   const ip = clientIp(request);
   if (!rateLimit(`claim:${ip}`, RATE.claimPerIp)) {
@@ -1052,6 +1123,32 @@ async function handleTransferClaim(request, env) {
   if (!code) return invalidCode();
 
   try {
+    const codeHash = await sha256Hex(code);
+    const nowIso = new Date().toISOString();
+    const readTransfer = () => env.DB.prepare(
+      `SELECT status, expires_at, claimed_by FROM identity_transfers WHERE code_hash = ?1`,
+    )
+      .bind(codeHash)
+      .first();
+    // M3: the move already happened for THIS device (its answer got lost, or a parallel retry
+    // won the race): answer it again. Any other device keeps getting `invalid_code`.
+    const replay = async (row) => {
+      if (row?.status !== 'used' || row.claimed_by !== deviceId) return null;
+      const identity = await env.DB.prepare(
+        `SELECT instagram, change_date, renames_today FROM device_identities WHERE device_id = ?1`,
+      )
+        .bind(deviceId)
+        .first();
+      return identity ? claimAnswer(identity, { already: true }) : null;
+    };
+    const transfer = await readTransfer();
+    const replayed = await replay(transfer);
+    if (replayed) return replayed;
+    // B6: the code is checked before the device, so a made-up code reveals nothing about it.
+    if (!transfer || transfer.status !== 'pending' || !(Date.parse(transfer.expires_at) > Date.parse(nowIso))) {
+      return invalidCode();
+    }
+
     const inUse = await env.DB.prepare(
       `SELECT 1 AS x FROM device_identities WHERE device_id = ?1
        UNION ALL SELECT 1 FROM daily_wins WHERE device_id = ?1
@@ -1061,10 +1158,11 @@ async function handleTransferClaim(request, env) {
     )
       .bind(deviceId)
       .first();
-    if (inUse) return json({ error: 'device_in_use' }, 409, { 'cache-control': 'no-store' });
+    if (inUse) {
+      return (await replay(await readTransfer())) ||
+        json({ error: 'device_in_use' }, 409, { 'cache-control': 'no-store' });
+    }
 
-    const codeHash = await sha256Hex(code);
-    const nowIso = new Date().toISOString();
     // Every move only touches rows of the transfer claimed by THIS request (same claimed_at),
     // so if statement 1 changes nothing the whole batch is a no-op.
     const source = `(SELECT from_device FROM identity_transfers
@@ -1073,8 +1171,13 @@ async function handleTransferClaim(request, env) {
                            WHERE code_hash = ?1 AND claimed_by = ?2 AND claimed_at = ?3)`;
     const results = await env.DB.batch([
       // 1. Redeem: pending, not expired, and the old PC still has that exact @ (no rename since).
+      //    Its rename budget is kept on the transfer row (A1: the donor PC keeps it).
       env.DB.prepare(
-        `UPDATE identity_transfers SET status = 'used', claimed_by = ?2, claimed_at = ?3
+        `UPDATE identity_transfers SET status = 'used', claimed_by = ?2, claimed_at = ?3,
+           from_change_date = (SELECT d.change_date FROM device_identities d
+                               WHERE d.device_id = identity_transfers.from_device),
+           from_renames_today = (SELECT d.renames_today FROM device_identities d
+                                 WHERE d.device_id = identity_transfers.from_device)
          WHERE code_hash = ?1 AND status = 'pending' AND expires_at > ?3
            AND EXISTS (SELECT 1 FROM device_identities d
                        WHERE d.device_id = identity_transfers.from_device
@@ -1093,24 +1196,16 @@ async function handleTransferClaim(request, env) {
       env.DB.prepare(`UPDATE device_avatars SET device_id = ?2 WHERE device_id = ${source}`)
         .bind(codeHash, deviceId, nowIso),
     ]);
-    if (Number(results?.[0]?.meta?.changes || 0) !== 1) return invalidCode();
+    if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+      return (await replay(await readTransfer())) || invalidCode();
+    }
 
     const identity = await env.DB.prepare(
       `SELECT instagram, change_date, renames_today FROM device_identities WHERE device_id = ?1`,
     )
       .bind(deviceId)
       .first();
-    const renamesToday = identity?.change_date === utcToday() ? Number(identity.renames_today) || 0 : 0;
-    return json(
-      {
-        ok: true,
-        instagram: identity?.instagram ?? null,
-        renames_today: renamesToday,
-        renames_left: Math.max(0, MAX_RENAMES_PER_DAY - renamesToday),
-      },
-      200,
-      { 'cache-control': 'no-store' },
-    );
+    return claimAnswer(identity);
   } catch (err) {
     // The new device got a row between the check and the batch: the batch rolled back.
     if (/UNIQUE|constraint/i.test(String(err?.message || err))) {
@@ -1327,7 +1422,7 @@ async function handlePollCurrent(request, env) {
   }
 }
 
-/** POST /vote `{ poll_id, option_index, device_id }` — needs a registered @; one vote per device. */
+/** POST /vote `{ poll_id, option_index, device_id }` — needs a registered @; one vote per device and per @. */
 async function handleVote(request, env) {
   const ip = clientIp(request);
   if (!rateLimit(`post:${ip}`, RATE.postPerIp)) {
@@ -1357,21 +1452,27 @@ async function handleVote(request, env) {
     if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= optionCount) {
       return json({ error: 'invalid_option' }, 400, { 'cache-control': 'no-store' });
     }
-    const identity = await env.DB.prepare(`SELECT 1 AS x FROM device_identities WHERE device_id = ?1`)
+    const identity = await env.DB.prepare(`SELECT instagram FROM device_identities WHERE device_id = ?1`)
       .bind(deviceId)
       .first();
     if (!identity) return json({ error: 'identity_required' }, 409, { 'cache-control': 'no-store' });
 
+    // One vote per device AND per @ (M3): votes do not move with a transfer, so the PC that
+    // receives an @ finds that @'s vote; the PC that gave it away keeps its own.
     const inserted = await env.DB.prepare(
-      `INSERT OR IGNORE INTO votes (poll_id, option_index, device_id, voted_at) VALUES (?1, ?2, ?3, ?4)`,
+      `INSERT OR IGNORE INTO votes (poll_id, option_index, device_id, voted_at, instagram)
+       VALUES (?1, ?2, ?3, ?4, ?5)`,
     )
-      .bind(pollId, optionIndex, deviceId, nowIso)
+      .bind(pollId, optionIndex, deviceId, nowIso, identity.instagram)
       .run();
     if (Number(inserted?.meta?.changes || 0) !== 1) {
       const mine = await env.DB.prepare(
-        `SELECT option_index FROM votes WHERE poll_id = ?1 AND device_id = ?2`,
+        `SELECT option_index FROM votes WHERE poll_id = ?1 AND device_id = ?2
+         UNION ALL
+         SELECT option_index FROM votes WHERE poll_id = ?1 AND instagram = ?3
+         LIMIT 1`,
       )
-        .bind(pollId, deviceId)
+        .bind(pollId, deviceId, identity.instagram)
         .first();
       return json(
         { error: 'already_voted', my_vote: mine ? Number(mine.option_index) : null, poll: await pollResults(env.DB, poll) },
