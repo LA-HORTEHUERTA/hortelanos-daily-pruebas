@@ -44,13 +44,21 @@ Luego el cliente tendría que enviar header `x-hortelano-submit` (aún no cablea
 | Método | Ruta | Uso |
 |--------|------|-----|
 | GET | `/health` | Ping |
-| GET | `/ranking?game=dailygold&date=YYYY-MM-DD` | Lista del día |
-| GET | `/ranking/all[?game=]` | Ranking histórico por nº de victorias (todas las ROMs si no hay `game`), con racha actual |
+| GET | `/ranking?game=dailygold&date=YYYY-MM-DD[&sort=time\|turns]` | Lista del día (por hora, o por menos turnos); marca `first_of_day` |
+| GET | `/ranking/all[?game=][&sort=turns]` | Ranking histórico por nº de victorias (todas las ROMs si no hay `game`), con racha actual; con `game`, `first_ever`; `sort=turns` → mejor marca por `@` |
 | GET | `/player/<handle>[?game=]` | Ficha: rank, victorias, racha actual/mejor y historial (día + ROM, más reciente primero) |
 | GET | `/avatar/<handle>` | Foto de perfil del jugador; `404` → la UI pinta la inicial |
 | POST | `/avatar` | Subir/cambiar la foto del device (JPEG/PNG/WebP ≤ 16 KB) |
 | POST | `/identity` | Registrar / renombrar `@` del device |
-| POST | `/win` | Upsert victoria |
+| POST | `/win` | Upsert victoria (`turns`, `alive_count`, `team` opcionales) |
+| POST | `/identity/transfer/start` | PC antiguo: pide un código de traspaso de un solo uso (10 min) |
+| POST | `/identity/transfer/claim` | PC nuevo: canjea el código y se lleva el `@`, victorias, insignia y foto |
+| GET | `/stats/pokemon?game=[&date=]` | Especies más presentes en equipos ganadores |
+| GET | `/stats/today[?date=]` | Victorias del día por ROM y jugadores distintos |
+| GET | `/poll/current` | Encuesta abierta (o la última cerrada) con recuentos |
+| POST | `/vote` | Votar en la encuesta abierta (un voto por dispositivo con `@`) |
+
+Contrato completo (ejemplos, errores y qué tiene que hacer el cliente): [`docs/RANKING-SERVIDOR-FUNCIONES.md`](../../docs/RANKING-SERVIDOR-FUNCIONES.md).
 
 Body `/identity`:
 
@@ -75,9 +83,14 @@ Body `/win`:
   "play_date": "2026-11-13",
   "seed": "1234567890",
   "instagram": "usuario",
-  "device_id": "uuid-local"
+  "device_id": "uuid-local",
+  "turns": 42,
+  "alive_count": 3,
+  "team": [6, 3, 9, 150, 25, 1]
 }
 ```
+
+`turns` (1–300), `alive_count` (0–6) y `team` (6 ids internos de especie de la ROM) son **opcionales**. Un valor fuera de rango se guarda como `NULL` (o se ignora, en `team`) y la victoria se acepta igual. Un reenvío de la misma victoria rellena las métricas vacías, pero nunca cambia las ya guardadas.
 
 ## Seguridad (ya en el Worker)
 
@@ -128,7 +141,42 @@ Instagram no ofrece una API pública estable para obtener la foto de cualquier @
 
 > Límite honesto: nadie demuestra ser dueño de un `@` de Instagram, igual que ya pasaba con el nombre. El preview del onboarding incluye «Verificar en Instagram ↗» para que el jugador compruebe que escribió bien su `@`.
 
+## Traspaso de `@` a otro PC
+
+El `device_id` es la contraseña de la identidad y nunca se exporta. En su lugar:
+
+1. PC antiguo: `POST /identity/transfer/start { device_id }` → `{ code: "Q5YTPMQPC3", expires_at }` (10 min, un solo uso; pedir otro anula el anterior). Solo se guarda el SHA-256 del código.
+2. PC nuevo (sin victorias, `@`, insignia ni foto propios): `POST /identity/transfer/claim { device_id, code }`. Admite minúsculas, guiones, O→0 e I/L→1.
+3. En un solo lote atómico se mueven `device_identities`, `daily_wins`, `event_clears` y `device_avatars`. El PC antiguo recibe `409 identity_transferred` si vuelve a usar ese `@`.
+
+El cupo de renombres del día y los `@` quemados viajan con la identidad: un traspaso no sirve para saltarse ningún límite. Cualquier fallo del código responde `400 invalid_code`, sin decir el motivo. Hay un límite propio de 5 canjes por minuto e IP.
+
+## Estadísticas por Pokémon
+
+El equipo de cada día sale de la seed, así que todos los ganadores de un día tienen el mismo. `day_teams` guarda **un equipo por día** con cuántos clientes lo han enviado. `/stats/pokemon` usa el más enviado de cada día y lo pondera por las victorias de ese día: un cliente falso no lo cambia. No se guarda `device_id` ni IP.
+
+> Límite honesto: solo llegan victorias, así que no hay «tasa de victoria por Pokémon». Los rangos de especie por ROM están en `SPECIES_MAX` (`src/seed.js`); solo el de Gold está verificado.
+
+## Votaciones
+
+No hay endpoint público para crear encuestas; solo el script de administración, con la cuenta de Cloudflare:
+
+```sh
+npm run admin:poll-create -- jefe-daily-5 "¿Quién es el jefe del daily 5?" "Lance" "Clair" "Red" --days 7
+npm run admin:poll-create -- id "Pregunta" "A" "B" --opens 2027-02-01T00:00Z --closes 2027-02-08T00:00Z
+npm run admin:poll-list
+npm run admin:poll-close -- jefe-daily-5      # cierra ya; los resultados siguen visibles
+```
+
+Añade `--local` para la D1 de `wrangler dev`. Para votar hace falta un `@` registrado, y se admite un voto por dispositivo (`409 already_voted` devuelve el voto ya hecho). `my_vote` solo llega en la respuesta de `POST /vote`: el `device_id` nunca va en una URL.
+
+> Límite honesto: un `device_id` se puede inventar, así que el resultado es orientativo y no es un recuento auditable.
+
 ## Migraciones
+
+`0006_identity_transfers.sql` (códigos de traspaso), `0007_day_teams.sql` (equipo del día) y `0008_polls.sql` (`polls` + `votes`) solo **añaden** tablas. El código tolera que falten 0006 a 0008: el traspaso, las estadísticas y las votaciones fallan con `503`, pero las identidades y las victorias siguen funcionando. Runbook de despliegue: [`docs/RANKING-SERVIDOR-FUNCIONES.md`](../../docs/RANKING-SERVIDOR-FUNCIONES.md#3-runbook-de-despliegue-tarea-0).
+
+Tests: `npm test` (Node 22.5+, usa `node:sqlite`).
 
 `0004_avatars.sql` crea `device_avatars`. `0003_profiles.sql` crea `released_handles`, índices de historial y un índice único sobre `device_identities(instagram)`. Antes de aplicarla en remoto, comprueba que no haya duplicados:
 

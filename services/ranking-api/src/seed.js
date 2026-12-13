@@ -53,3 +53,17 @@ export function isSpecialDay(gameId, playDate) {
   if (gameId !== 'dailycintia') return false;
   return isCintiaSpecialSeed(dailySeedFor(SEED_PREFIXES.dailycintia, playDate));
 }
+
+/**
+ * Highest valid species id per game, for the optional `team` sent with a win (POST /win).
+ * Ids are the ROM's internal 16-bit species numbers, not names.
+ * - dailygold: 411 — runner/team-preview-data.js has NUM_SPECIES = 412 (ids 1..411).
+ * - the others: [comprobar] against each pack. 2047 is a generous cap that still rejects garbage;
+ *   lower it once the pack's real species count is known.
+ */
+export const SPECIES_MAX = {
+  dailygold: 411,
+  dailysteven: 2047,
+  dailyred: 2047,
+  dailycintia: 2047,
+};

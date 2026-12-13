@@ -1,66 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { dailySeedFor } from '../../../shared/daily-seed.js';
-import worker from '../src/index.js';
 import { isSpecialDay } from '../src/seed.js';
-
-/** Runs the real Worker against in-memory SQLite (same queries as D1). */
-function createHarness(extraEnv = {}) {
-  const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['0001_init.sql', '0002_identities.sql', '0003_profiles.sql', '0004_avatars.sql', '0005_event_clears.sql']) {
-    sqlite.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'));
-  }
-  const DB = {
-    // D1 batches are atomic; mirror that with a transaction.
-    async batch(statements) {
-      sqlite.exec('BEGIN');
-      try {
-        const results = statements.map((statement) => statement.run());
-        sqlite.exec('COMMIT');
-        return results;
-      } catch (error) {
-        sqlite.exec('ROLLBACK');
-        throw error;
-      }
-    },
-    prepare(sql) {
-      // D1 uses numbered params (?1, ?2, a number may repeat); SQLite's driver here is positional,
-      // so expand the arguments in order of appearance.
-      const order = [...sql.matchAll(/\?(\d+)/g)].map((m) => Number(m[1]) - 1);
-      const statement = sqlite.prepare(sql.replace(/\?\d+/g, '?'));
-      return {
-        bind(...args) {
-          const positional = order.map((i) => args[i]);
-          return {
-            first: () => statement.get(...positional),
-            all: () => ({ results: statement.all(...positional) }),
-            run: () => statement.run(...positional),
-          };
-        },
-      };
-    },
-  };
-  let ip = 0;
-  const call = async (pathname, body) => {
-    // A fresh IP per call: these tests are about rules, not about the soft rate limiter.
-    ip += 1;
-    const response = await worker.fetch(new Request('https://ranking.test' + pathname, {
-      method: body ? 'POST' : 'GET',
-      body: body ? JSON.stringify(body) : undefined,
-      headers: { 'content-type': 'application/json', 'cf-connecting-ip': `192.0.2.${ip % 250}` },
-    }), { DB, ...extraEnv });
-    return [response.status, await response.json()];
-  };
-  // Raw response (for binary endpoints like /avatar/<handle>).
-  const raw = (pathname) => worker.fetch(new Request('https://ranking.test' + pathname, {
-    headers: { 'cf-connecting-ip': '198.51.100.7' },
-  }), { DB });
-  // Seed rows the API can't create (wins on past days).
-  const exec = (sql) => sqlite.exec(sql);
-  return { call, raw, exec, close: () => sqlite.close() };
-}
+import { createHarness } from './harness.js';
 
 test('Steven and Gold have separate boards with the existing submission rules', async () => {
   const { call, close } = createHarness();
