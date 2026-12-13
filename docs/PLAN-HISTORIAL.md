@@ -466,6 +466,18 @@ Javier quiere que la tarjeta y el Hall of Fame muestren, como sello, contra qué
 
 Los equipos aparecen en la RAM durante la animación de entrada al combate, antes del primer texto. Solo comprobado con tests: que el equipo rival siga en la RAM al terminar el combate (lectura de respaldo).
 
+### Quinta revisión con ojos nuevos (fase A, 13/12/2026)
+
+Subagente Sonnet sin contexto previo. No encontró identificaciones erróneas (subconjuntos, equipos mezclados, basura en OPPONENT_B y el equipo de VOLUS dan «sin variante»). Arreglado, con test y prueba de rotura:
+
+1. **Importar un combate a medias que pasa a abandono perdía la variante** (media-baja, reproducido).
+2. **La variante se podía guardar sin la ROM** si el equipo propio no se llegó a leer, y sin ROM el id no se entiende (baja). Ahora la variante apunta la ROM en el día o el pendiente si no la sabían.
+3. **La variante de aquí se podía pegar a un día de otro intento** ya presente (p. ej. importado de otro PC) (baja, reproducido). Ahora solo se lee si este combate es el intento del día (tiene pendiente suyo) y el respaldo solo si el día se acaba de crear.
+4. **Dos pendientes de la misma fecha (disco y localStorage) podían perder la variante** al juntarse, y el resumen de importación decía «con el equipo del otro intento» aunque solo llegara la variante o el final (baja, reproducido).
+5. **Variantes declaradas por un pack** en `symbols.json`: ahora se exigen ids únicos, al menos dos especies y equipos distintos.
+
+Se queda: con el evento especial (sin variante), la lectura se reintenta hasta 6 veces al empezar y otras 6 al acabar, una copia de memoria por segundo. No se ha notado nada jugando, pero podría dar algún tirón en un PC lento.
+
 ### Pendiente: fase B (dibujar el sello)
 
 Se decidirá si entra en la 3.0.0 o en la 3.1.0.

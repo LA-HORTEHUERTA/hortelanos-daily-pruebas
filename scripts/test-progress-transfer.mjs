@@ -238,6 +238,18 @@ await test('hora desconocida: pierde frente a una conocida; mismo resultado comp
   assert.deepEqual(r.history.days['2026-11-30'].team, team());
 });
 
+await test('el aviso «con el equipo del otro intento» solo sale si se copió el equipo (no por la variante o el final)', () => {
+  const r = mergeImportedHistory(
+    hist('dailyred', { '2026-11-30': day('won', at('2026-11-30')) }),
+    hist('dailyred', { '2026-11-30': day('won', at('2026-11-30'), { rival: { v: 'pt' }, final: { turns: 9, hp: null } }) }),
+    TODAY,
+  );
+  const kept = r.history.days['2026-11-30'];
+  assert.deepEqual(kept.rival, { v: 'pt' }, 'mismo combate: llega la variante');
+  assert.equal(kept.final.turns, 9);
+  assert.equal(r.report.conflicts[0].teamFromOther, false);
+});
+
 await test('días del archivo posteriores a hoy en este PC: se ignoran con aviso', () => {
   const plan = planGameImport({
     gameId: 'dailygold',

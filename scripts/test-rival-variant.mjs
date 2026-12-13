@@ -24,7 +24,8 @@ const { teamReaderFor } = await import('../runner/history-team.js');
 const H = await import('../runner/history.js');
 const daily = await import('../runner/daily.js');
 const { createHistoryRecorder } = await import('../runner/history-recorder.js');
-const { loadHistory } = await import('../runner/history-store.js');
+const { loadHistory, configureHistory } = await import('../runner/history-store.js');
+const PT = await import('../runner/progress-transfer.js');
 
 let passed = 0;
 let failed = 0;
@@ -169,7 +170,7 @@ await test('Red, Gold, ROM desconocida o sin símbolos: sin variantes', () => {
 });
 
 await test('un pack nuevo puede declarar sus variantes en symbols.json; las mal formadas se ignoran', () => {
-  const own = { ...syms('1'.repeat(64)), rivalVariants: [{ id: 'x1', species: [1, 2, 3] }, { id: 'x2', species: [4] }] };
+  const own = { ...syms('1'.repeat(64)), rivalVariants: [{ id: 'x1', species: [1, 2, 3] }, { id: 'x2', species: [4, 5] }] };
   const layout = R.rivalLayout('steven-archive', own);
   assert.deepEqual(R.readRivalFromMemory(memoryWith({ a: [3, 1, 2] }), layout), { v: 'x1' });
   assert.equal(R.rivalLayout('steven-archive', { ...own, rivalVariants: [{ id: 'Mal Id', species: [1] }] }), null);
@@ -177,6 +178,16 @@ await test('un pack nuevo puede declarar sus variantes en symbols.json; las mal 
   assert.equal(R.variantInfo(CINTIA, 'new').stamp.species, 474, 'sello de la fase B');
   assert.deepEqual(R.variantInfo(STEVEN, 'blasco').stamp.trainers, ['steven', 'blasco']);
   assert.equal(R.variantInfo(CINTIA, 'aura'), null);
+});
+
+await test('variantes de un pack: ids repetidos, una sola especie o equipos iguales se ignoran', () => {
+  const base = syms('2'.repeat(64));
+  const bad = [
+    [{ id: 'a', species: [1, 2] }, { id: 'a', species: [3, 4] }],
+    [{ id: 'a', species: [1] }],
+    [{ id: 'a', species: [1, 2] }, { id: 'b', species: [2, 1] }],
+  ];
+  for (const rivalVariants of bad) assert.equal(R.rivalLayout('steven-archive', { ...base, rivalVariants }), null, JSON.stringify(rivalVariants));
 });
 
 await test('las tablas por ROM: ids válidos y equipos distintos entre sí', () => {
@@ -234,6 +245,33 @@ await test('fusión: la variante solo viene del mismo combate', () => {
   assert.equal('rival' in H.mergeHistory(day({}), day({ at: 9, rival: { v: 'pt' } })).days['2026-12-01'], false, 'otro intento');
   assert.equal('rival' in H.mergeHistory(day({}), day({ result: 'lost', rival: { v: 'pt' } })).days['2026-12-01'], false, 'otro resultado');
   assert.deepEqual(H.mergeHistory(day({ rival: { v: 'dp' } }), day({ rival: { v: 'pt' } })).days['2026-12-01'].rival, { v: 'dp' }, 'gana el suyo');
+});
+
+await test('la variante apunta la ROM de la que se leyó si el día o el pendiente no la sabían', () => {
+  let h = H.setPending(H.emptyHistory('g'), '2026-12-02', { at: 1 }).history;
+  h = H.completeRival(h, '2026-12-02', { v: 'dp' }, CINTIA).history;
+  assert.equal(h.pending.rom, CINTIA);
+  h = H.recordDay(h, '2026-12-02', { result: 'won', end: 'battle', at: 3 }).history;
+  assert.equal(h.days['2026-12-02'].rom, CINTIA);
+  let d = H.addDay(H.emptyHistory('g'), '2026-12-03', { ...WON, rom: STEVEN }).history;
+  d = H.completeRival(d, '2026-12-03', { v: 'new' }, CINTIA).history;
+  assert.equal(d.days['2026-12-03'].rom, STEVEN, 'no cambia una ROM ya guardada');
+});
+
+await test('fusión de pendientes de la misma fecha (disco y localStorage): no se pierde la variante', () => {
+  const p = (extra) => ({ ...H.setPending(H.emptyHistory('g'), '2026-12-05', { at: 1 }).history, pending: { date: '2026-12-05', at: 1, content: null, rom: null, team: null, teamSource: null, ...extra } });
+  assert.deepEqual(H.mergeHistory(p({}), p({ rival: { v: 'pt' } }), { pending: 'newest' }).pending.rival, { v: 'pt' });
+  assert.deepEqual(H.mergeHistory(p({ rival: { v: 'pt' } }), p({}), { pending: 'newest' }).pending.rival, { v: 'pt' });
+});
+
+await test('importar: un combate a medias que pasa a abandono conserva su variante', async () => {
+  const day = (await import('../runner/history.js')).normalizeHistory({
+    v: 2, game: 'dailycintia', days: {}, pending: { date: '2026-12-01', at: 5, rival: { v: 'dp' } },
+  }, 'dailycintia');
+  assert.deepEqual(day.pending.rival, { v: 'dp' });
+  const src = readFileSync(new URL('../runner/progress-transfer.js', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function abandonedDay'), src.indexOf('function withDay'));
+  assert.match(fn, /rival: pending\.rival/, 'abandonedDay pasa la variante');
 });
 
 // --- registrador conectado a daily.js
@@ -301,6 +339,19 @@ for (const manifest of manifests) {
     daily.recordResult(stats, DATE, false, 'abandoned');
     await recorder.idle();
     assert.equal(env.snapshots, before);
+    assert.equal('rival' in loadHistory().days[DATE], false);
+  });
+
+  await test(`[${game}] si la fecha ya tiene un día (importado de otro PC), no se le pega la variante de aquí`, async () => {
+    const { recorder, stats } = await boot({ memories: [variantMem] });
+    // Día ya en el historial (otro intento), pero las stats de este PC no lo conocen.
+    const key = H.historyKeyFor(manifest);
+    const h = H.addDay(H.emptyHistory(game), DATE, { ...WON, at: 1, content: '0.1.2' }).history;
+    localStorage.setItem(key, JSON.stringify(h));
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, true);
+    await recorder.idle();
     assert.equal('rival' in loadHistory().days[DATE], false);
   });
 

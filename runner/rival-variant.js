@@ -67,11 +67,16 @@ export function rivalLayout(reader, symbols) {
   return { parties: slots.map((i) => symbols.gPlayerParty + i * PARTY_BYTES), variants };
 }
 
+// Las declaradas por un pack: ids únicos, al menos dos especies (un equipo, no una especie suelta)
+// y equipos distintos entre sí. Si algo no cuadra, se ignoran todas.
 function validVariants(raw) {
   if (!Array.isArray(raw) || !raw.length) return null;
-  const ok = raw.every((v) => v && isVariantId(v.id) && Array.isArray(v.species) && v.species.length
-    && v.species.every((s) => Number.isInteger(s) && s > 0));
-  return ok ? raw : null;
+  const ok = raw.every((v) => v && isVariantId(v.id) && Array.isArray(v.species) && v.species.length >= 2
+    && v.species.length <= 12 && v.species.every((s) => Number.isInteger(s) && s > 0));
+  if (!ok) return null;
+  if (new Set(raw.map((v) => v.id)).size !== raw.length) return null;
+  if (new Set(raw.map((v) => key(v.species))).size !== raw.length) return null;
+  return raw;
 }
 
 export function isVariantId(id) {

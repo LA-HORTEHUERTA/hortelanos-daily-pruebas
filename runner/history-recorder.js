@@ -141,7 +141,8 @@ export function createHistoryRecorder({
   async function captureRival(date) {
     const emu = getEmulator();
     if (!emu) return null;
-    const layout = rivalLayout(reader, await symbols());
+    const syms = await symbols();
+    const layout = rivalLayout(reader, syms);
     if (!layout) return null;
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (getEmulator() !== emu) return null;
@@ -154,7 +155,7 @@ export function createHistoryRecorder({
         console.warn('Historial: no se pudo leer el rival', err);
       }
       if (rival) {
-        attachRival(date, rival);
+        attachRival(date, rival, syms?.romSha256 ?? null);
         return rival;
       }
       if (attempt < retries) await sleep(retryMs);
@@ -215,17 +216,19 @@ export function createHistoryRecorder({
 
     onBattleStarted({ date }) {
       if (!enabled) return;
-      startBattle(date, { at: now(), content });
+      const { history } = startBattle(date, { at: now(), content });
       captureTeam(date);
-      trackRival(date);
+      // Solo si este combate es el intento del día (hay pendiente suyo): si la fecha ya tiene un
+      // día (p. ej. importado de otro PC), la variante de aquí no es la de ese intento.
+      if (history.pending?.date === date && !history.days[date]) trackRival(date);
     },
 
     onRecorded({ date, won, end, dayNumber, streak }) {
       if (!enabled) return;
-      const { history } = recordBattleResult(date, { result: won ? 'won' : 'lost', end, at: now(), content, dayNumber, streak });
+      const { history, added } = recordBattleResult(date, { result: won ? 'won' : 'lost', end, at: now(), content, dayNumber, streak });
       // Respaldo: si el día se quedó sin equipo y aún hay partida, leerlo ahora.
       if (!history.days[date]?.team && end !== 'abandoned') captureTeam(date);
-      if (!history.days[date]?.rival && end !== 'abandoned') trackRival(date);
+      if (added && !history.days[date]?.rival && end !== 'abandoned') trackRival(date);
       // Turnos y PS: solo de una victoria recién terminada en combate (no de días que se cierran
       // al volver a abrir el launcher, cuando ya no hay partida).
       if (won && end === 'battle' && history.days[date]?.result === 'won' && !history.days[date]?.final) trackFinal(date);

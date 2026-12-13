@@ -151,6 +151,7 @@ function abandonedDay(pending) {
     rom: pending.rom,
     team: pending.team,
     teamSource: pending.teamSource,
+    rival: pending.rival,
   });
 }
 
@@ -209,7 +210,8 @@ export function mergeImportedHistory(local, incoming, today) {
     const winner = firstAttempt(local, file) === local ? 'local' : 'file';
     const kept = merged.days[date];
     // mergeHistory completa el equipo del ganador con el del otro intento si le faltaba.
-    const teamFromOther = !sameDay(kept, winner === 'local' ? local : file);
+    const own = winner === 'local' ? local : file;
+    const teamFromOther = !own.team && Boolean(kept.team);
     report.conflicts.push({ date, winner, teamFromOther, local, file, kept });
   }
 

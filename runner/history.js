@@ -354,7 +354,8 @@ function newestPending(a, b) {
   if (!a) return b ?? null;
   if (!b) return a;
   if (b.date > a.date) return b;
-  if (b.date === a.date && !a.team && b.team) return b;
+  if (b.date === a.date && !a.team && b.team) return a.rival && !b.rival ? { ...b, rival: a.rival } : b;
+  if (b.date === a.date && !a.rival && b.rival) return { ...a, rival: b.rival, rom: a.rom ?? b.rom };
   return a;
 }
 
@@ -440,17 +441,19 @@ export function setPending(history, date, {
  * Variante del rival leída de la RAM: completa el pendiente de esa fecha o, si ya hay resultado,
  * el día. Nunca sustituye una ya guardada.
  */
-export function completeRival(history, date, rival) {
+export function completeRival(history, date, rival, rom = null) {
   const clean = normalizeRival(rival);
   if (!clean) return { history, changed: false };
+  // El id solo se entiende con la ROM de la que se leyó: si el destino no la sabía, se apunta.
+  const withRom = (target) => ({ ...target, rival: clean, rom: target.rom ?? normalizeRom(rom) });
   const current = history.pending;
   if (current && current.date === date && !history.days[date]) {
     if (current.rival) return { history, changed: false };
-    return { history: { ...history, pending: { ...current, rival: clean } }, changed: true };
+    return { history: { ...history, pending: withRom(current) }, changed: true };
   }
   const day = history.days[date];
   if (!day || day.rival) return { history, changed: false };
-  return { history: { ...history, days: { ...history.days, [date]: { ...day, rival: clean } } }, changed: true };
+  return { history: { ...history, days: { ...history.days, [date]: withRom(day) } }, changed: true };
 }
 
 /** Completa el equipo del pendiente de esa fecha si le faltaba (lectura que llega tarde). */

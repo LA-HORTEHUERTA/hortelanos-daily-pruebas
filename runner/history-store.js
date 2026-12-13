@@ -193,8 +193,8 @@ export function attachTeam(date, team, teamSource, rom = null) {
 }
 
 /** Variante del rival del combate de esa fecha (pendiente o día). */
-export function attachRival(date, rival) {
-  return update((h) => completeRival(h, date, rival));
+export function attachRival(date, rival, rom = null) {
+  return update((h) => completeRival(h, date, rival, rom));
 }
 
 /** Final del combate ganado (turnos y PS), leído al registrar el resultado. */
