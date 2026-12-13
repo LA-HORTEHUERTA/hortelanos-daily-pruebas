@@ -2,6 +2,8 @@
 // - Al empezar el combate: guarda el pendiente y lee el equipo de la RAM (con reintentos).
 // - Al registrar el resultado: crea el día con el equipo del pendiente; si no lo tenía,
 //   intenta leerlo en ese momento (respaldo).
+// - Al registrar una victoria: lee turnos y PS finales (runner/battle-end.js) en ese momento,
+//   antes de que el juego cierre la partida, y los guarda en el día.
 // Igual para todos los dailies: el lector sale del manifest (runner/history-team.js).
 // Un fallo aquí nunca afecta a stats ni a la partida.
 
@@ -13,8 +15,17 @@ import {
   startBattle,
   recordBattleResult,
   attachTeam,
+  attachFinal,
+  loadHistory,
 } from './history-store.js';
 import { teamReaderFor, readTeamFromEmulator } from './history-team.js';
+import { unwrapSaveState } from './archive-party.js';
+import { battleEndLayout, readBattleEndFromMemory } from './battle-end.js';
+
+async function snapshotFromEmulator(emu) {
+  const { state } = await emu.saveState();
+  return unwrapSaveState(new Uint8Array(await state.arrayBuffer()));
+}
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -34,6 +45,7 @@ export function createHistoryRecorder({
   loadSymbols,
   diskMirror = null,
   readTeam = readTeamFromEmulator,
+  snapshotMemory = snapshotFromEmulator,
   now = () => Date.now(),
   retries = 5,
   retryMs = 1000,
@@ -81,6 +93,40 @@ export function createHistoryRecorder({
     return null;
   }
 
+  // Final del combate ganado. La memoria se copia nada más llegar el resultado (el juego cierra
+  // la partida poco después); el emparejamiento con el equipo se hace luego, cuando esté.
+  async function captureFinal(date) {
+    const emu = getEmulator();
+    if (!emu) return null;
+    const syms = await symbols();
+    const layout = battleEndLayout(reader, syms);
+    if (!layout || getEmulator() !== emu) return null;
+    let mem;
+    try {
+      mem = await snapshotMemory(emu);
+    } catch (err) {
+      console.warn('Historial: no se pudo leer el final del combate', err);
+      return null;
+    }
+    if (getEmulator() !== emu) return null;
+    await capturing.get(date)?.catch(() => null);
+    const team = loadHistory().days[date]?.team ?? null;
+    let final = null;
+    try {
+      final = readBattleEndFromMemory(mem, layout, team);
+    } catch (err) {
+      console.warn('Historial: final del combate ilegible', err);
+    }
+    if (final) attachFinal(date, final);
+    return final;
+  }
+
+  function trackFinal(date) {
+    const key = `final:${date}`;
+    if (!capturing.has(key)) capturing.set(key, captureFinal(date).finally(() => capturing.delete(key)));
+    return capturing.get(key);
+  }
+
   /** Lee el equipo de esa fecha una sola vez a la vez; las llamadas repetidas comparten la lectura. */
   function captureTeam(date) {
     if (!enabled || !reader) return Promise.resolve(null);
@@ -117,6 +163,9 @@ export function createHistoryRecorder({
       const { history } = recordBattleResult(date, { result: won ? 'won' : 'lost', end, at: now(), content, dayNumber, streak });
       // Respaldo: si el día se quedó sin equipo y aún hay partida, leerlo ahora.
       if (!history.days[date]?.team && end !== 'abandoned') captureTeam(date);
+      // Turnos y PS: solo de una victoria recién terminada en combate (no de días que se cierran
+      // al volver a abrir el launcher, cuando ya no hay partida).
+      if (won && end === 'battle' && history.days[date]?.result === 'won' && !history.days[date]?.final) trackFinal(date);
     },
 
     /** Espera a que terminen las lecturas en curso, sin empezar ninguna (tests y cierre). */

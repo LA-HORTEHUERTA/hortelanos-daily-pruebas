@@ -373,3 +373,48 @@ Sobre todo lo añadido desde la segunda: tarjeta, Hall of Fame, Pokédex, logros
 
 **Sala de Platino:** `sala-platino.png` de Javier (768×576 = 256×192 ×3 sin suavizado, comprobado bloque a bloque) reducida a 1× y a 16 colores: `runner/backgrounds/hall-of-fame/platino-captura.png`. Salen el protagonista, CINTIA y el Profesor Serbal en el centro; decisión de Javier: tal cual, y si estorban la recapturará.
 
+
+## 12. Turnos y PS finales al ganar (13/12/2026, antes de la 3.0.0)
+
+Petición de Javier: comprobar si se pueden leer de forma fiable en los cuatro juegos, al terminar un combate ganado, el número de turnos y la vida final de cada Pokémon, y guardarlos en el día de la victoria sin usarlos aún en la interfaz.
+
+### Qué se guarda
+
+En el día de una victoria, `final = { turns, hp }` (`runner/history.js`, esquema v2 sin cambiar de versión: los días ya guardados y los migrados siguen igual, sin `final`):
+
+- `turns`: turnos del combate, de 1 a 255; `null` si no se sabe.
+- `hp`: por cada Pokémon del equipo, en el mismo orden que `team`, `{ hp, max }` al ganar; `null` el que no se pudo emparejar. `hp` entero en `null` si no hay equipo.
+
+Nunca en derrotas, ni al salir a medias, ni en partidas abandonadas (se cierran al volver a abrir, cuando ya no hay partida).
+
+### De dónde sale (`runner/battle-end.js`)
+
+- **PS:** `gPlayerParty` (ya en `archive/symbols.json` de los cuatro packs), cola sin cifrar del struct de 100 bytes: nivel 0x54, PS 0x56, PS máximos 0x58, igual en pokefirered y en la expansión. **El combate cambia el orden de `gPlayerParty`** (visto en Red: el Pokémon activo pasa al hueco 0), así que cada PS se empareja con el equipo guardado por personalidad + especie + nivel, nunca por el hueco.
+- **Turnos:** `gBattleResults.battleTurnCounter` (pokefirered `src/battle_main.c` 2993; expansión `src/battle_main.c` 3632). Sube al acabar cada turno completo, pero no en el turno en que se decide el combate (se sale antes, `gBattleOutcome != 0`), así que turnos = contador + 1. Tope 255 → `null`. Offset 0x13 en pokefirered y 0x15 en la expansión (nombres de 13 bytes).
+- **Dirección de `gBattleResults`:** no está en los símbolos de ningún pack y **cambia entre compilaciones** (las dos compilaciones de Red en WSL la tienen en 0x0300531c y 0x03005500). El launcher la toma de `archive/symbols.json` si un pack futuro la trae; si no, de la tabla `BATTLE_RESULTS_BY_ROM` por SHA-256 de la ROM. Una ROM que no está en la tabla guarda PS pero no turnos: nunca se adivina.
+- **Comprobación cruzada:** `gBattleResults.playerFaintCounter` (byte 0) debe ser igual a los PS a 0 leídos; si no, no se guarda nada de ese combate.
+- **Cuándo:** al registrar la victoria (`history-recorder.js`), se copia la memoria en ese momento y se empareja después con el equipo. Mismo emulador o nada.
+
+### Cómo se localizó y comprobó (combates reales en Chrome aislado)
+
+Daily de hoy (13/12) en perfiles de Chrome aislados con copias de los packs instalados (no los datos de Javier), sin @ y con el aviso del ranking anulado (`window.prompt` → null), así que no se envió nada al servidor. Para poder ganar con un piloto automático, en esas partidas de prueba se bajaron en la RAM los PS, el ataque y la velocidad de los rivales (no se tocó nada del jugador). Un vigilante en la página leía la memoria cada 100 ms en cuanto el juego anunciaba el resultado, igual que el launcher.
+
+| Daily | `gBattleResults` | Cómo se localizó | Victoria real | Lectura al ganar | Pantalla |
+|---|---|---|---|---|---|
+| Red 0.2.2 | 0x0300531c | contador 0→1→2 turno a turno en práctica | sí, 13 turnos | SEALEO 379/384, 5 debilitados = contador | «379/384» |
+| Gold 0.1.17 | 0x03005500 | barrido de IWRAM turno a turno (3 candidatos → 1) | sí, 13 turnos | SUDOWOODO 282/282, 5 debilitados = contador | la sala con «¡Vuelve mañana!» (ver abajo) |
+| Steven 0.1.11 | 0x0300252c | barrido de IWRAM y EWRAM turno a turno (combate doble); `gBattleTurnCounter` en 0x020002bc sube a la vez | sí, 6 turnos, combate doble | los seis en pie, 0 debilitados = contador | **guardado por el propio launcher** con el código nuevo (ver abajo) |
+| Cintia 0.1.3 | 0x0300252c | contador 0→1 al volver el menú tras el primer turno, en práctica | sí, 21 turnos | LAPRAS 393/461 y otros dos en pie, 3 debilitados = contador | «393/461» |
+
+- **Steven, de principio a fin:** esa partida se abrió ya con el código nuevo del launcher, y el propio launcher guardó en el día `final: { turns: 6, hp: [...] }` con los seis Pokémon emparejados, antes de cerrar el emulador (en Steven y Cintia el juego pasa a TERMINADO y el launcher lo cierra 1 s después).
+- En Gold, tras ganar, el juego vuelve a la sala («¡Vuelve mañana!») en la fase RESULTADO, sin curar al equipo: las cuatro lecturas de los 600 ms siguientes y una varios minutos después dan lo mismo.
+- En Red el resultado llega mientras aún sale «¡HORTE ganó 6000 ₽!»; la lectura ya tiene los PS finales.
+- Derrotas de práctica (Red, Gold, Steven): el contador y los debilitados también cuadran; en práctica de Red/Gold el juego reinicia con equipo nuevo al perder, por eso la lectura se hace al instante.
+- El código real (`readBattleEndFromEmulator`) pasado sobre la memoria viva de Red y Gold tras ganar da el equipo completo emparejado: en Red, BUTTERFREE y GENGAR tienen los dos 256 PS máximos y quedan bien separados por la personalidad.
+
+### Qué se podría hacer con ellos (no hecho)
+
+- **Logro «ganar sin perder ningún Pokémon»** (se descartó en el paso 12 por no poder saberlo): con `final.hp`, todos con `hp > 0`. Solo cuenta desde esta versión.
+- **Tarjeta:** «GANADO EN 13 TURNOS» y «6/6 EN PIE» (o «1/6»).
+- **Ranking por rapidez** (espera a isDev): los turnos son una medida de rapidez que no depende de la velocidad del jugador con los botones; habría que enviarlos y validarlos en el servidor, que hoy no los recibe.
+- Estadísticas personales: media de turnos, Pokémon que más veces acaba en pie.

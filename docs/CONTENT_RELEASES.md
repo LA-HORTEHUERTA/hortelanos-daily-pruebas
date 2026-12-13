@@ -50,3 +50,10 @@ Lo mismo con la imagen del jefe de la tarjeta (`runner/sprites/trainers/`): con 
 ## Nombres en español con cada pack nuevo
 
 Los nombres de especies, objetos y movimientos del historial salen de tablas estáticas (`runner/names-es-data.js`). Con cada pack nuevo de Steven o Cintia hay que extraer la tabla de su ROM, porque va por SHA-256 de la ROM. Con uno de Red o Gold, hay que comprobar con `scripts/verify-names-es.py` que la ROM sigue llevando las mismas tablas de Rojo Fuego ES-ES. Pasos en [names-es.md](names-es.md#repetir-con-un-pack-nuevo).
+
+## Turnos y PS finales con cada pack nuevo
+
+Al ganar, el historial guarda los turnos del combate y los PS de cada Pokémon (`runner/battle-end.js`). Los PS salen de `gPlayerParty`, que ya está en `archive/symbols.json`. Los turnos salen de `gBattleResults`, que **no** está en los símbolos de los packs actuales: el launcher lo busca en la tabla `BATTLE_RESULTS_BY_ROM`, por SHA-256 de la ROM. Con un pack nuevo (de cualquiera de los cuatro) la tabla no lo conoce y esos días se guardan **sin turnos** (los PS sí). Para recuperarlos hay dos caminos:
+
+- **Mejor:** que el pack añada `gBattleResults` a su `archive/symbols.json` (sale del `.map` de la compilación). El launcher lo usa antes que la tabla, y así un daily nuevo funciona solo con su pack.
+- **Si no:** localizarlo en la ROM nueva viendo subir el contador turno a turno en un combate de práctica (procedimiento en `docs/PLAN-HISTORIAL.md`, sección 12) y añadir la entrada a la tabla.

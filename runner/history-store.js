@@ -21,6 +21,7 @@ import {
   recordDay,
   completeTeam,
   migrateFromStats,
+  completeFinal,
 } from './history.js';
 
 let activeKey = null;
@@ -188,6 +189,11 @@ export function attachTeam(date, team, teamSource, rom = null) {
     if (pending.changed) return pending;
     return completeTeam(h, date, team, teamSource, rom);
   });
+}
+
+/** Final del combate ganado (turnos y PS), leído al registrar el resultado. */
+export function attachFinal(date, final) {
+  return update((h) => completeFinal(h, date, final));
 }
 
 /** Primera vez: el último día de stats, si el historial está vacío. */

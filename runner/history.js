@@ -5,7 +5,10 @@
 //           at: <ms epoch>|null  (cuándo empezó el combate; si no se sabe, cuándo se registró),
 //           content: "<contentVersion>"|null, rom: "<sha256 de la ROM>"|null,
 //           team: [Mon]|null, teamSource: "preview"|"rom"|null,
-//           dayNumber?, streak? }
+//           dayNumber?, streak?, final? }
+//     final (solo victorias) = { turns: int|null, hp: [{ hp, max }|null]|null }: turnos del
+//     combate y PS de cada Pokémon del equipo (mismo orden que `team`) al ganar, leídos de la RAM
+//     al registrar el resultado (runner/battle-end.js). Aún no se usan en la interfaz.
 //     dayNumber y streak (paso 10): número de combate del jugador en ese daily (victorias +
 //     derrotas de las stats) y racha de días tras registrar ese día. Se guardan al registrar
 //     el resultado; solo están si se supieron (los días anteriores no los tienen).
@@ -177,11 +180,43 @@ export function normalizeDay(raw) {
     teamSource: team && TEAM_SOURCES.has(raw.teamSource) ? raw.teamSource : null,
     ...(positiveInt(raw.dayNumber) ? { dayNumber: raw.dayNumber } : {}),
     ...(positiveInt(raw.streak) ? { streak: raw.streak } : {}),
+    ...withFinal(raw, team),
   };
+}
+
+function withFinal(raw, team) {
+  if (raw.result !== 'won') return {};
+  // Sin equipo solo pueden quedar los turnos: los PS van emparejados con él.
+  const final = normalizeFinal(raw.final, team ? team.length : 0);
+  return final ? { final } : {};
 }
 
 function positiveInt(n) {
   return Number.isSafeInteger(n) && n > 0;
+}
+
+const MAX_TURNS = 255;
+
+function normalizeHp(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const { hp, max } = raw;
+  if (!Number.isInteger(hp) || !Number.isInteger(max) || max < 1 || max > 0xffff || hp < 0 || hp > max) return null;
+  return { hp, max };
+}
+
+/**
+ * Final del combate ganado, o null. `teamSize`: los PS van en el orden del equipo y con su
+ * mismo número de Pokémon; si no cuadran, se descartan (nunca se recolocan).
+ */
+export function normalizeFinal(raw, teamSize) {
+  if (!raw || typeof raw !== 'object') return null;
+  const turns = Number.isInteger(raw.turns) && raw.turns >= 1 && raw.turns <= MAX_TURNS ? raw.turns : null;
+  let hp = null;
+  if (Array.isArray(raw.hp) && raw.hp.length === teamSize) {
+    const list = raw.hp.map(normalizeHp);
+    hp = list.some(Boolean) ? list : null;
+  }
+  return turns === null && hp === null ? null : { turns, hp };
 }
 
 /** Pendiente válido o null. */
@@ -265,6 +300,18 @@ export function completeTeam(history, date, team, teamSource, rom = null) {
   return { history: { ...history, days: { ...history.days, [date]: next } }, changed: true };
 }
 
+/**
+ * Añade el final del combate (turnos y PS) a un día ganado que no lo tenía. No sustituye uno
+ * ya guardado. Los PS solo se aceptan si el día tiene equipo con el mismo número de Pokémon.
+ */
+export function completeFinal(history, date, final) {
+  const day = history.days[date];
+  if (!day || day.result !== 'won' || day.final) return { history, changed: false };
+  const clean = normalizeFinal(final, day.team ? day.team.length : 0);
+  if (!clean) return { history, changed: false };
+  return { history: { ...history, days: { ...history.days, [date]: { ...day, final: clean } } }, changed: true };
+}
+
 // El primer intento manda. Un `at` desconocido (null, días migrados) pierde frente a uno conocido.
 // Con la misma hora se queda `a`.
 export function firstAttempt(a, b) {
@@ -313,6 +360,8 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
         teamSource: loser.teamSource,
         content: winner.content ?? loser.content,
         rom: winner.rom ?? loser.rom,
+        // El final va con el equipo: es del mismo intento.
+        ...(loser.final && !winner.final ? { final: loser.final } : {}),
       };
     } else {
       days[date] = winner;
