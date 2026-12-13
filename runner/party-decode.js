@@ -78,6 +78,7 @@ export function decodeMon(bytes) {
     nature: NATURES[personality % 25],
     ability: prettyConst(ABILITY_NAMES[abilityId]),
     heldItem: prettyConst(ITEM_NAMES[heldItem]),
+    heldItemId: heldItem,
     moves: moves.filter(Boolean).map((id, i) => ({
       id,
       name: prettyConst(MOVE_NAMES[id]),

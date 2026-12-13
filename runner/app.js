@@ -8,6 +8,12 @@ import {
 } from './daily.js';
 import { createStatsDiskMirror } from '../shell/desktop.js';
 import { previewTeamForSeed } from './team-preview.js';
+import { createHistoryRecorder } from './history-recorder.js';
+import { createCardTrigger } from './card-trigger.js';
+import { historyKeyFor } from './history.js';
+import { loadHistory, attachTeam } from './history-store.js';
+import { hallOfFame } from './hall-of-fame.js';
+import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from './share-card.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { loadInstagram, loadInstagramDeclined } from '../shared/player-profile.js';
@@ -53,6 +59,12 @@ const ui = {
   archiveFight: $('archive-fight'),
   archiveStatus: $('archive-status'),
   archiveTeam: $('archive-team'),
+  shareCard: $('share-card'),
+  cardModal: $('card-modal'),
+  cardPreview: $('card-modal-preview'),
+  cardStatus: $('card-modal-status'),
+  cardSave: $('card-modal-save'),
+  cardClose: $('card-modal-close'),
 };
 
 const params = new URLSearchParams(location.search);
@@ -76,6 +88,7 @@ let readGame = null;
 let pollTimer = null;
 let runDate = null;
 let battleSeen = false;
+let simulating = false; // victoria simulada (dev/simulate.js): no publicar en el ranking
 let volume = 25;
 let starting = false;
 let titleDate = null;
@@ -163,14 +176,64 @@ function renderTitle() {
       ? `¡Hoy has derrotado a ${boss}!`
       : `${boss} ha ganado hoy.`;
   }
+  // Tarjeta para compartir: solo si hoy es una victoria con equipo guardado.
+  ui.shareCard.hidden = !(result === 'won' && todayCardEntry());
   updateCountdown();
 }
+
+// --- Tarjeta para compartir (paso 10b): aparece al ganar y se puede volver a abrir.
+
+let cardCanvas = null;
+let cardFile = null;
+
+function todayCardEntry() {
+  if (practiceSeed || !manifest) return null;
+  try {
+    const hof = hallOfFame(loadHistory(), manifest, stats);
+    return hof.entries.find((e) => e.date === titleDate && e.team) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function openShareCard() {
+  const entry = todayCardEntry();
+  if (!entry) return;
+  const model = cardModel(entry, {
+    game: { id: manifest.id, name: manifest.name, boss: manifest.client.bossLabel },
+    instagram: loadInstagram(),
+  });
+  if (!model) return;
+  ui.cardPreview.replaceChildren();
+  ui.cardStatus.textContent = 'Dibujando…';
+  ui.cardSave.disabled = true;
+  if (!ui.cardModal.open) ui.cardModal.showModal();
+  try {
+    cardCanvas = await renderShareCard(model, { doc: document, resolveUrl: (path) => new URL(path, import.meta.url).href });
+    cardFile = model.filename;
+    cardCanvas.className = 'card-modal-canvas';
+    cardCanvas.style.width = `${CARD_W}px`;
+    cardCanvas.style.height = `${CARD_H}px`;
+    ui.cardPreview.replaceChildren(cardCanvas);
+    ui.cardStatus.textContent = '';
+    ui.cardSave.disabled = false;
+  } catch (err) {
+    ui.cardStatus.textContent = `No se pudo dibujar la tarjeta: ${err?.message || err}`;
+  }
+}
+
+const cardTrigger = createCardTrigger({
+  open: () => { void openShareCard(); },
+  hasEntry: () => Boolean(todayCardEntry()),
+  isTitle: () => app.dataset.state === 'title',
+  refresh: () => renderTitle(),
+});
 
 let winSubmitPending = null;
 
 /** Publish win to shared ranking (UI lives in the launcher only). */
 async function publishWinIfNeeded(date, won) {
-  if (!won || practiceSeed || !gameId) return;
+  if (!won || practiceSeed || !gameId || simulating) return;
   if (isExpansionGame(gameId)) {
     if (date !== today() || (loadInstagramDeclined() && !loadInstagram())) return;
   }
@@ -302,6 +365,7 @@ function watchGame() {
       const url = new URL(location.href);
       url.searchParams.delete('seed');
       history.replaceState(null, '', url);
+      cardTrigger.practiceEnded();
       endDailyGame(1000);
     }
     return;
@@ -310,7 +374,7 @@ function watchGame() {
     battleSeen = true;
     markBattleStarted(stats, runDate);
   } else if (battleSeen && status.result === RESULT.NONE) {
-    recordResult(stats, runDate, false);
+    recordResult(stats, runDate, false, 'left');
     endDailyGame(0);
     return;
   }
@@ -318,7 +382,10 @@ function watchGame() {
     const won = status.result === RESULT.WON;
     const before = resultFor(stats, runDate);
     recordResult(stats, runDate, won);
-    if (!before && won) publishWinIfNeeded(runDate, true);
+    if (!before && won) {
+      cardTrigger.dailyWon(runDate);
+      publishWinIfNeeded(runDate, true);
+    }
   }
   if (status.phase === PHASE.FINISHED) endDailyGame(1000);
 }
@@ -330,6 +397,7 @@ function endDailyGame(delayMs) {
     stopEmulator();
     renderTitle();
     setState('title');
+    cardTrigger.titleShown(titleDate);
   }, delayMs);
 }
 
@@ -635,6 +703,18 @@ onClick(ui.fullscreen, () => {
 
 document.addEventListener('fullscreenchange', showFullscreen);
 
+onClick(ui.shareCard, () => void openShareCard());
+onClick(ui.cardClose, () => ui.cardModal.close());
+onClick(ui.cardSave, async () => {
+  if (!cardCanvas || !cardFile) return;
+  try {
+    await downloadCard(cardCanvas, cardFile);
+    ui.cardStatus.textContent = `Guardada: ${cardFile}.`;
+  } catch (err) {
+    ui.cardStatus.textContent = `No se pudo guardar: ${err?.message || err}`;
+  }
+});
+
 window.addEventListener('keydown', (event) => {
   if (app.dataset.state === 'playing' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
     event.preventDefault();
@@ -725,10 +805,26 @@ async function boot() {
   practiceSeed = protocol.parseSeed(params.get('seed'));
 
   const diskMirror = await createStatsDiskMirror(manifest.client.statsKey);
+  // Historial por día: misma clave base que stats (hortelano:<juego>:history) y mismo espejo.
+  const history = createHistoryRecorder({
+    manifest,
+    getEmulator: () => emu,
+    seedFor: (date) => dailySeed(date),
+    loadSymbols: async () => {
+      const url = await findArchiveSymbols();
+      if (!url) return null;
+      const res = await fetch(url);
+      return res.ok ? res.json() : null;
+    },
+    diskMirror: await createStatsDiskMirror(historyKeyFor(manifest)),
+    onTeamSaved: ({ date }) => { if (date === titleDate) cardTrigger.teamSaved(date); },
+  });
   configureDaily({
     statsKey: manifest.client.statsKey,
     seedPrefix: manifest.client.seedPrefix,
     diskMirror,
+    onBattleStarted: history.onBattleStarted,
+    onRecorded: history.onRecorded,
   });
 
   const savedVolume = Number(session.get(volumeKey()));
@@ -740,7 +836,11 @@ async function boot() {
     volume = 25;
   }
 
-  stats = settleAbandonedGame(await hydrateStatsFromDisk());
+  const loadedStats = await hydrateStatsFromDisk();
+  // Antes de settleAbandonedGame: así una partida abandonada se guarda con el equipo
+  // que se leyó al empezar el combate.
+  await history.ready(loadedStats);
+  stats = settleAbandonedGame(loadedStats);
 
   ui.gameTitle.textContent = manifest.name;
   document.title = `${manifest.name} · Hortelano's Daily`;
@@ -759,6 +859,28 @@ async function boot() {
     get stats() { return { ...stats }; },
     get manifest() { return manifest; },
   };
+  // ?simulate=1 solo en el servidor de desarrollo: el módulo vive en dev/, que no se empaqueta.
+  if (['127.0.0.1', 'localhost'].includes(location.hostname) && params.get('simulate') === '1') {
+    import('../dev/simulate.js')
+      .then((m) => m.install({
+        setSimulating: (v) => { simulating = v; },
+        states: () => [
+          { phase: PHASE.BATTLE, result: RESULT.NONE },
+          { phase: PHASE.FINISHED, result: RESULT.WON },
+        ],
+        startRun: (read) => {
+          runDate = today();
+          stats = loadStats();
+          battleSeen = false;
+          readGame = read;
+          setState('playing');
+          watchGame();
+          pollTimer = setInterval(watchGame, 50);
+        },
+        attachTeam: (team, rom) => attachTeam(runDate, team, 'rom', rom),
+      }, window.hortelano))
+      .catch(() => {}); // app empaquetada: no hay dev/
+  }
 }
 
 boot()

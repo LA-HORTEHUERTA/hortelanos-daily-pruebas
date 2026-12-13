@@ -21,6 +21,18 @@ scripts/package-content.sh games/dailygold
 
 Sube el zip al Release del repo dueño (`unaisdev/dailygold` / `unaisdev/dailyred`), no al launcher, salvo fallback centralizado.
 
+## Comprobar el equipo con cada pack nuevo (Daily Red y Daily Gold)
+
+El launcher calcula en JavaScript el equipo de una fecha (`runner/team-preview.js`) para el archivo de días pasados de los juegos basados en pokefirered. Ese cálculo puede dejar de coincidir con la ROM si un pack cambia el generador de equipos, y el error no se ve a simple vista. **Con cada content pack nuevo de estos juegos, antes de darlo por bueno:**
+
+```sh
+node scripts/verify-team-preview.mjs dailygold dailyred   # necesita Google Chrome; --days N para más fechas
+```
+
+Arranca la ROM del pack en un Chrome sin ventana, lee el equipo de la memoria y lo compara con el calculado. Si sale algún `DISTINTO`, no fiarse del cálculo para ese juego.
+
+Último resultado (12/12/2026): Daily Gold 0.1.17 coincide en 10/10; **Daily Red 0.2.1 no coincide en 6/10**. El historial por día no usa este cálculo: lee el equipo del emulador ([PLAN-HISTORIAL.md](PLAN-HISTORIAL.md)).
+
 ## Orden si cambia el protocolo ROM
 
 1. Adapter nuevo en `runner/protocols/` + Release del **launcher**.
@@ -28,3 +40,28 @@ Sube el zip al Release del repo dueño (`unaisdev/dailygold` / `unaisdev/dailyre
 3. Nunca al revés (el menú bloqueará packs cuyo adapter no exista).
 
 Ver [PROTOCOL.md](PROTOCOL.md).
+
+## Sprites frontales con cada pack nuevo
+
+Los sprites del historial y la tarjeta (`runner/sprites/front/`) salen del decomp y el commit exactos con los que se compila cada pack. Si un pack nuevo cambia `PRET_COMMIT` (Red, Gold) o `RHH_COMMIT` (Steven, Cintia), o toca `graphics/pokemon/` o `P_GBA_STYLE_SPECIES_GFX`, hay que volver a extraerlos y compararlos con el juego: ver [front-sprites.md](front-sprites.md).
+
+Lo mismo con la imagen del jefe de la tarjeta (`runner/sprites/trainers/`): con cada pack nuevo, volver a pasar `scripts/extract-trainer-pics.py` con `--rom` y comprobar que imagen y paleta coinciden con la ROM (ver `runner/sprites/trainers/SOURCE.json`). Y si un pack cambia la sala del Hall of Fame o deja de compilarse sobre Rojo Fuego, revisar `runner/backgrounds/hall-of-fame/SOURCE.json`.
+
+## Nombres en español con cada pack nuevo
+
+Los nombres de especies, objetos y movimientos del historial salen de tablas estáticas (`runner/names-es-data.js`). Con cada pack nuevo de Steven o Cintia hay que extraer la tabla de su ROM, porque va por SHA-256 de la ROM. Con uno de Red o Gold, hay que comprobar con `scripts/verify-names-es.py` que la ROM sigue llevando las mismas tablas de Rojo Fuego ES-ES. Pasos en [names-es.md](names-es.md#repetir-con-un-pack-nuevo).
+
+## Turnos y PS finales con cada pack nuevo
+
+Al ganar, el historial guarda los turnos del combate y los PS de cada Pokémon (`runner/battle-end.js`). Los PS salen de `gPlayerParty`, que ya está en `archive/symbols.json`. Los turnos salen de `gBattleResults`, que **no** está en los símbolos de los packs actuales: el launcher lo busca en la tabla `BATTLE_RESULTS_BY_ROM`, por SHA-256 de la ROM. Con un pack nuevo (de cualquiera de los cuatro) la tabla no lo conoce y esos días se guardan **sin turnos** (los PS sí). Para recuperarlos hay dos caminos:
+
+- **Mejor:** que el pack añada `gBattleResults` a su `archive/symbols.json` (sale del `.map` de la compilación). El launcher lo usa antes que la tabla, y así un daily nuevo funciona solo con su pack.
+- **Si no:** localizarlo en la ROM nueva viendo subir el contador turno a turno en un combate de práctica (procedimiento en `docs/PLAN-HISTORIAL.md`, sección 12) y añadir la entrada a la tabla.
+
+## Variante del rival con cada pack nuevo (Daily Cintia y Daily Steven)
+
+El historial guarda qué equipo de CINTIA o qué compañero de STEVEN tocó cada día (`rival: { v }`), y la tarjeta y el Hall of Fame lo usarán como sello. Se reconoce por el **equipo entero** del rival leído de la RAM, comparado con una tabla por ROM en `runner/rival-variant.js` (`RIVAL_VARIANTS_BY_ROM`, clave: SHA-256 de `archive/symbols.json`).
+
+- **Con cada pack nuevo de Cintia o Steven** (cambie o no `dailymax_rivals.party`), hay que añadir su entrada a la tabla con las especies de cada variante, o el pack puede traerlas en su `symbols.json` como `rivalVariants: [{ "id": "dp", "species": [442, …] }]`. Sin entrada, esos días se guardan sin variante (sin sello), y no se puede recuperar después. Para que la variante se **dibuje**, su entrada de `RIVAL_VARIANTS_BY_ROM` lleva además `stamp` (`{ species }` con el sprite frontal, o `{ trainers: [...] }` con imágenes de `runner/sprites/trainers/`); las variantes declaradas solo en `symbols.json` se guardan pero no se dibujan.
+- **Comprobarlo jugando** cada variante (práctica con `?seed=` de una fecha que la elija): el equipo leído debe coincidir con la tabla.
+- **Un daily nuevo con variantes** declara su tabla igual; uno sin variantes no necesita nada.

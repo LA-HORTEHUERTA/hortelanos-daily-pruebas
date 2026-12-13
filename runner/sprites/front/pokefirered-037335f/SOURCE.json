@@ -1,0 +1,26 @@
+{
+  "source": "https://github.com/pret/pokefirered",
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "packs": [
+    "Daily Red content-v0.2.1 y v0.2.2",
+    "Daily Gold content-v0.1.17"
+  ],
+  "ids": "ID interno de especie de Rojo Fuego (el que guarda gPlayerParty); 252–276 son huecos sin especie.",
+  "rules": [
+    "Sprite frontal (el de combate), 64×64, PNG indexado con el índice 0 transparente.",
+    "Paleta normal (normal.pal) en <id>.png; la shiny (shiny.pal) en shiny/<id>.png. A 5 bits por canal como la guarda la ROM.",
+    "Primer fotograma si hay animación.",
+    "DEOXYS (410): segundo fotograma, porque Rojo Fuego lo copia encima del primero (DuplicateDeoxysTiles): Forma Ataque.",
+    "CASTFORM (385): forma normal (castform/normal/front.png + normal.pal, primera parte de la concatenación de spritesheet_rules.mk)."
+  ],
+  "missing": {
+    "201": "Unown no tiene <id>.png: se usa unown/<letra>.png"
+  },
+  "embeddedPaletteDiffersFromNormalPal": [],
+  "extractor": "scripts/extract-front-sprites.py",
+  "variants": {
+    "shiny/": "mismo sprite con shiny.pal",
+    "unown/, unown-shiny/": "letras 0–27 (A–Z, !, ?) con la paleta de UNOWN; la letra sale de la personalidad (GetUnownLetterByPersonality)",
+    "variants.js": "Spinda (índices del primer fotograma, paletas normal y shiny, manchas) para dibujar las manchas con la personalidad"
+  }
+}

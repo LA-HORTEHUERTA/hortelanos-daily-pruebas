@@ -2044,3 +2044,651 @@ body {
   overflow: hidden;
   text-overflow: clip;
 }
+
+/* Tu progreso: exportar / importar (mismo aspecto que el panel del ranking). */
+.progress-copy {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(200, 255, 224, 0.75);
+}
+
+.progress-actions {
+  margin-bottom: 6px;
+}
+
+.progress-undo {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.progress-undo[hidden] {
+  display: none !important;
+}
+
+.ranking-tab:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.progress-status[data-tone='ok'] {
+  color: #c8ffe0;
+}
+
+.progress-status[data-tone='warn'],
+.progress-status[data-tone='error'] {
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-modal .progress-card {
+  width: min(460px, 100%);
+}
+
+.progress-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+}
+
+.progress-game {
+  padding: 8px 10px;
+  border: 1px solid rgba(92, 255, 138, 0.22);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.progress-game-name {
+  margin: 0 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.progress-game-line,
+.progress-conflicts {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e8fff0;
+}
+
+.progress-game-skip {
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-conflicts {
+  margin-top: 4px;
+  padding-left: 16px;
+  color: rgba(200, 255, 224, 0.8);
+}
+
+.progress-warnings {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-export-warning {
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-instagram {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 212, 92, 0.55);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 212, 92, 0.95);
+}
+
+.progress-instagram[hidden] {
+  display: none !important;
+}
+
+.progress-warnings[hidden] {
+  display: none !important;
+}
+
+/* Hall of Fame (paso 10): pixel art GBA, paleta corta, sin degradados ni brillos.
+   Mismos colores que la tarjeta (runner/share-card.js, PAL). */
+.hof-open {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.hof-modal {
+  --hof-bg: #203050;
+  --hof-ink: #101820;
+  --hof-dark: #384870;
+  --hof-mid: #7888b8;
+  --hof-light: #f8f8f8;
+  --hof-paper: #f8f8f0;
+  --hof-text: #383838;
+  --hof-shadow: #d0d0c8;
+  --hof-yellow: #f8d030;
+  --hof-blue: #2858b8;
+  --hof-blue-dark: #183070;
+  --hof-muted: #a8b8d8;
+  width: min(980px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hof-text);
+  font-family: var(--font);
+  image-rendering: pixelated;
+}
+
+.hof-modal::backdrop {
+  background: rgba(16, 24, 32, 0.78);
+}
+
+.hof-window {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  background: var(--hof-bg);
+  /* marco GBA: tinta, banda media, filete oscuro y claro (sombras duras, sin desenfoque) */
+  box-shadow:
+    0 0 0 2px var(--hof-light),
+    0 0 0 4px var(--hof-dark),
+    0 0 0 8px var(--hof-mid),
+    0 0 0 10px var(--hof-ink);
+  margin: 10px;
+}
+
+.hof-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 6px;
+}
+
+.hof-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--hof-yellow);
+  text-shadow:
+    2px 0 0 var(--hof-blue-dark), -2px 0 0 var(--hof-blue-dark),
+    0 2px 0 var(--hof-blue-dark), 0 -2px 0 var(--hof-blue-dark),
+    2px 2px 0 var(--hof-blue-dark), -2px -2px 0 var(--hof-blue-dark),
+    2px -2px 0 var(--hof-blue-dark), -2px 2px 0 var(--hof-blue-dark);
+}
+
+.hof-button {
+  font: 700 14px/1 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--hof-light);
+  background: var(--hof-dark);
+  border: 0;
+  padding: 8px 12px;
+  box-shadow: 0 0 0 2px var(--hof-ink), inset 0 -3px 0 var(--hof-ink);
+  cursor: pointer;
+}
+
+.hof-button:hover,
+.hof-button:focus-visible {
+  background: var(--hof-mid);
+  outline: none;
+}
+
+.hof-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.hof-button-primary {
+  background: var(--hof-blue);
+  color: var(--hof-yellow);
+}
+
+.hof-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 16px 8px;
+}
+
+.hof-tab {
+  font: 700 14px/1 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--hof-muted);
+  background: var(--hof-ink);
+  border: 0;
+  padding: 8px 12px;
+  box-shadow: 0 0 0 2px var(--hof-dark);
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.hof-tab[aria-selected='true'] {
+  color: var(--hof-ink);
+  background: var(--hof-yellow);
+  box-shadow: 0 0 0 2px var(--hof-blue-dark);
+}
+
+.hof-views {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+
+.hof-view {
+  font: 700 13px/1 var(--font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hof-light);
+  background: var(--hof-blue-dark);
+  border: 0;
+  padding: 7px 12px;
+  box-shadow: 0 0 0 2px var(--hof-dark);
+  cursor: pointer;
+}
+
+.hof-view[aria-selected='true'] {
+  background: var(--hof-blue);
+  box-shadow: 0 0 0 2px var(--hof-light);
+}
+
+.hof-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.hof-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+}
+
+.hof-stat-value {
+  font: 700 28px/1 var(--font);
+  color: var(--hof-yellow);
+}
+
+.hof-stat-label {
+  font: 700 11px/1.2 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--hof-muted);
+  text-align: center;
+}
+
+.hof-dex-summary {
+  margin: 0;
+  padding: 6px 10px;
+  font: 700 12px/1.3 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--hof-light);
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+}
+
+.hof-dex {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.hof-dex-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px 8px;
+  background: var(--hof-paper);
+  box-shadow: 0 0 0 2px var(--hof-dark), inset 0 0 0 1px var(--hof-light);
+}
+
+.hof-dex-card-nowin {
+  background: var(--hof-shadow);
+}
+
+.hof-dex-card-nowin .hof-dex-sprite {
+  opacity: 0.55;
+}
+
+.hof-dex-sprite {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.hof-dex-num {
+  font: 700 10px/1 var(--font);
+  color: var(--hof-dark);
+}
+
+.hof-dex-name {
+  font: 700 12px/1.1 var(--font);
+  color: var(--hof-text);
+  text-align: center;
+}
+
+.hof-dex-counts {
+  display: flex;
+  gap: 10px;
+  font: 700 12px/1 var(--font);
+  color: var(--hof-text);
+}
+
+.hof-dex-wins {
+  color: var(--hof-blue);
+}
+
+.hof-dex-nowins {
+  color: var(--hof-dark);
+}
+
+.hof-ach {
+  padding: 10px 12px;
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+  color: var(--hof-light);
+}
+
+.hof-ach-done {
+  box-shadow: 0 0 0 2px var(--hof-yellow);
+}
+
+.hof-ach-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 15px/1.2 var(--font);
+  letter-spacing: 0.04em;
+}
+
+.hof-ach-mark {
+  color: var(--hof-yellow);
+  font-size: 18px;
+}
+
+.hof-ach-desc {
+  margin: 6px 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hof-muted);
+}
+
+.hof-ach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hof-ach-chip {
+  padding: 4px 8px;
+  font: 700 11px/1 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--hof-muted);
+  background: var(--hof-bg);
+  box-shadow: 0 0 0 1px var(--hof-dark);
+}
+
+.hof-ach-chip-done {
+  color: var(--hof-ink);
+  background: var(--hof-yellow);
+  box-shadow: 0 0 0 1px var(--hof-blue-dark);
+}
+
+.hof-warning {
+  margin: 0 16px 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hof-ink);
+  background: var(--hof-yellow);
+  box-shadow: 0 0 0 2px var(--hof-blue-dark);
+}
+
+.hof-warning[hidden] {
+  display: none;
+}
+
+.hof-note {
+  margin: 0 16px 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hof-light);
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+}
+
+.hof-body {
+  overflow-y: auto;
+  padding: 4px 16px 16px;
+}
+
+.hof-body-room {
+  /* sala del Hall of Fame del juego, ×4, sin suavizado; los paneles van encima, sólidos */
+  background-color: var(--hof-bg);
+  background-repeat: no-repeat;
+  background-position: center top;
+  image-rendering: pixelated;
+}
+
+.hof-body-room .hof-detail-bar {
+  padding: 6px 8px;
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+}
+
+.hof-trainer {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.hof-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hof-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  font-family: var(--font);
+  color: var(--hof-text);
+  background: var(--hof-paper);
+  border: 0;
+  box-shadow:
+    0 0 0 2px var(--hof-light),
+    0 0 0 4px var(--hof-dark),
+    0 0 0 6px var(--hof-ink);
+  margin: 6px;
+  width: calc(100% - 12px);
+  cursor: pointer;
+}
+
+.hof-entry:hover,
+.hof-entry:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--hof-light),
+    0 0 0 4px var(--hof-yellow),
+    0 0 0 6px var(--hof-ink);
+}
+
+.hof-entry-head,
+.hof-detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.hof-ach-icon {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.hof-seal {
+  margin-left: auto;
+  line-height: 0;
+}
+
+.hof-seal-canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.hof-entry-date {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hof-text);
+  text-shadow: 1px 1px 0 var(--hof-shadow);
+}
+
+.hof-detail-title .hof-entry-date {
+  color: var(--hof-light);
+  text-shadow: 1px 1px 0 var(--hof-ink);
+}
+
+.hof-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 6px;
+  color: var(--hof-yellow);
+  background: var(--hof-blue);
+  box-shadow: 0 0 0 2px var(--hof-blue-dark);
+}
+
+.hof-entry-team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hof-sprite {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.hof-sprite-missing {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  color: var(--hof-shadow);
+}
+
+.hof-empty {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--hof-muted);
+}
+
+.hof-entry .hof-empty {
+  color: var(--hof-text);
+}
+
+.hof-detail-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.hof-team {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  padding: 6px;
+}
+
+.hof-mon {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  background: var(--hof-paper);
+  box-shadow:
+    0 0 0 2px var(--hof-light),
+    0 0 0 4px var(--hof-dark),
+    0 0 0 6px var(--hof-ink);
+}
+
+.hof-mon-info {
+  min-width: 0;
+}
+
+.hof-mon-name {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--hof-text);
+  text-shadow: 1px 1px 0 var(--hof-shadow);
+}
+
+.hof-mon-level,
+.hof-mon-item {
+  margin: 0 0 2px;
+  font-size: 13px;
+  color: var(--hof-dark);
+}
+
+.hof-mon-moves {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--hof-text);
+}
+
+.hof-mon-moves li::before {
+  content: '▸ ';
+  color: var(--hof-blue);
+}
+
+.hof-share {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.hof-share-status {
+  margin: 0;
+  min-height: 1em;
+  font-size: 13px;
+  color: var(--hof-light);
+}
+
+.hof-share-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.hof-card-canvas {
+  display: block;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 2px var(--hof-ink);
+}

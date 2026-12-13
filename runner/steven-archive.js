@@ -51,6 +51,7 @@ export function readStevenParty(mem, symbols, seed) {
       nature: NATURES[bytes[base + 26]],
       ability: text(1),
       heldItem: u16(base + 4) ? text(2) : '—',
+      heldItemId: u16(base + 4),
       stats,
       statLabels: STAT_LABELS,
       moves: Array.from({ length: 4 }, (_, index) => ({

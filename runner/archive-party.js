@@ -65,7 +65,7 @@ async function loadSymbols() {
   return symbolsPromise;
 }
 
-function unwrapSaveState(buf) {
+export function unwrapSaveState(buf) {
   let state = buf;
   const ascii = (start, len) => String.fromCharCode(...state.subarray(start, start + len));
   if (ascii(0, 7) === 'RASTATE') {

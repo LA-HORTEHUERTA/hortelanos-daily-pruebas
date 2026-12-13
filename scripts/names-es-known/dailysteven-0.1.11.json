@@ -1,0 +1,161 @@
+{
+ "note": "Equipo real leído del bloque de archivo de Daily Steven 0.1.11 el 2026-12-12; sirve para localizar las tablas en la ROM (extract-expansion-names.py).",
+ "team": [
+  {
+   "id": 17,
+   "name": "PIDGEOTTO",
+   "item": {
+    "id": 460,
+    "name": "HIER. BLANCA"
+   },
+   "moves": [
+    {
+     "id": 263,
+     "name": "IMAGEN"
+    },
+    {
+     "id": 16,
+     "name": "TORNADO"
+    },
+    {
+     "id": 119,
+     "name": "MOV. ESPEJO"
+    },
+    {
+     "id": 18,
+     "name": "REMOLINO"
+    }
+   ]
+  },
+  {
+   "id": 386,
+   "name": "DEOXYS",
+   "item": {
+    "id": 515,
+    "name": "BAYA ATANIA"
+   },
+   "moves": [
+    {
+     "id": 101,
+     "name": "TINIEBLAS"
+    },
+    {
+     "id": 76,
+     "name": "RAYO SOLAR"
+    },
+    {
+     "id": 347,
+     "name": "PAZ MENTAL"
+    },
+    {
+     "id": 58,
+     "name": "RAYO HIELO"
+    }
+   ]
+  },
+  {
+   "id": 58,
+   "name": "GROWLITHE",
+   "item": {
+    "id": 515,
+    "name": "BAYA ATANIA"
+   },
+   "moves": [
+    {
+     "id": 46,
+     "name": "RUGIDO"
+    },
+    {
+     "id": 53,
+     "name": "LANZALLAMAS"
+    },
+    {
+     "id": 315,
+     "name": "SOFOCO"
+    },
+    {
+     "id": 92,
+     "name": "TÓXICO"
+    }
+   ]
+  },
+  {
+   "id": 131,
+   "name": "LAPRAS",
+   "item": {
+    "id": 465,
+    "name": "ROCA DEL REY"
+   },
+   "moves": [
+    {
+     "id": 57,
+     "name": "SURF"
+    },
+    {
+     "id": 55,
+     "name": "PISTOLA AGUA"
+    },
+    {
+     "id": 216,
+     "name": "RETROCESO"
+    },
+    {
+     "id": 46,
+     "name": "RUGIDO"
+    }
+   ]
+  },
+  {
+   "id": 157,
+   "name": "TYPHLOSION",
+   "item": {
+    "id": 425,
+    "name": "PAÑUELO SEDA"
+   },
+   "moves": [
+    {
+     "id": 129,
+     "name": "RAPIDEZ"
+    },
+    {
+     "id": 264,
+     "name": "PUÑO CERTERO"
+    },
+    {
+     "id": 43,
+     "name": "MALICIOSO"
+    },
+    {
+     "id": 213,
+     "name": "ATRACCIÓN"
+    }
+   ]
+  },
+  {
+   "id": 101,
+   "name": "ELECTRODE",
+   "item": {
+    "id": 523,
+    "name": "BAYA ZIDRA"
+   },
+   "moves": [
+    {
+     "id": 182,
+     "name": "PROTECCIÓN"
+    },
+    {
+     "id": 156,
+     "name": "DESCANSO"
+    },
+    {
+     "id": 168,
+     "name": "LADRÓN"
+    },
+    {
+     "id": 33,
+     "name": "PLACAJE"
+    }
+   ]
+  }
+ ]
+}

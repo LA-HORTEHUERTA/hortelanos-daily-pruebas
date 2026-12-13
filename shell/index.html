@@ -237,6 +237,48 @@
     </div>
   </dialog>
 
+  <dialog class="hof-modal" id="hof-modal" aria-labelledby="hof-title">
+    <div class="hof-window">
+      <header class="hof-head">
+        <h2 class="hof-title" id="hof-title">HALL OF FAME</h2>
+        <button type="button" class="hof-button hof-close" id="hof-close" aria-label="Cerrar">✕</button>
+      </header>
+      <div class="hof-views" id="hof-views" role="tablist" aria-label="Vista">
+        <button type="button" class="hof-view" data-view="hof" role="tab">Hall of Fame</button>
+        <button type="button" class="hof-view" data-view="dex" role="tab">Pokédex</button>
+        <button type="button" class="hof-view" data-view="ach" role="tab">Logros</button>
+      </div>
+      <div class="hof-tabs" id="hof-tabs" role="tablist" aria-label="Daily"></div>
+      <p class="hof-warning" id="hof-warning" role="alert" hidden></p>
+      <p class="hof-note" id="hof-note"></p>
+      <div class="hof-body">
+        <div class="hof-list" id="hof-list"></div>
+        <div class="hof-detail" id="hof-detail" hidden></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="help-modal ig-onboard-modal progress-modal" id="progress-modal" aria-labelledby="progress-modal-title">
+    <div class="help-modal-card ig-onboard-card progress-card">
+      <header class="help-modal-head">
+        <h2 id="progress-modal-title">Importar progreso</h2>
+        <button type="button" class="help-modal-close" id="progress-modal-close" aria-label="Cerrar">×</button>
+      </header>
+      <div class="help-modal-body">
+        <p class="ig-onboard-note" id="progress-modal-from"></p>
+        <p class="progress-instagram" id="progress-instagram" role="note" hidden></p>
+        <div class="progress-summary" id="progress-summary"></div>
+        <ul class="progress-warnings" id="progress-warnings" hidden></ul>
+        <p class="ig-onboard-note" id="progress-modal-note"></p>
+        <p class="ig-onboard-status" id="progress-modal-status" role="status"></p>
+        <div class="ig-onboard-actions">
+          <button type="button" class="ig-onboard-primary" id="progress-confirm">Importar</button>
+          <button type="button" class="ig-onboard-secondary" id="progress-cancel">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <main class="shell" data-screen="boot" id="shell">
     <section class="crt" id="boot" aria-live="polite">
       <pre class="boot-log" id="boot-log"></pre>
@@ -337,6 +379,23 @@
               <p class="ranking-status" id="ranking-status"></p>
             </header>
             <div class="ranking-board" id="ranking-board"></div>
+          </section>
+
+          <section class="ranking-panel progress-panel" id="progress-panel" aria-labelledby="progress-title">
+            <header class="ranking-head">
+              <h3 class="ranking-title" id="progress-title">Tu progreso</h3>
+              <p class="ranking-status">Guardado en este PC</p>
+            </header>
+            <button type="button" class="ranking-tab hof-open" id="hof-open" aria-haspopup="dialog" aria-controls="hof-modal">Hall of Fame · Pokédex · Logros</button>
+            <p class="progress-copy">Pásalo a otro PC con un archivo: estadísticas e historial de cada daily.</p>
+            <p class="progress-copy progress-export-warning">No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono.</p>
+            <div class="ranking-tabs progress-actions">
+              <button type="button" class="ranking-tab" id="progress-export">Exportar</button>
+              <button type="button" class="ranking-tab" id="progress-import">Importar</button>
+            </div>
+            <button type="button" class="ranking-tab progress-undo" id="progress-undo" hidden>Deshacer la importación</button>
+            <p class="player-ig-status progress-status" id="progress-status" role="status"></p>
+            <input type="file" id="progress-file" accept="application/json,.json" hidden>
           </section>
         </aside>
       </div>

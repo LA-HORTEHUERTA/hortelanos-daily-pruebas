@@ -72,6 +72,7 @@
               <div class="played" id="played" hidden>
                 <p class="played-result" id="played-result"></p>
                 <p class="played-next" id="played-next"></p>
+                <button class="button button-quiet button-card" id="share-card" type="button" hidden>Tarjeta para compartir</button>
               </div>
               <p class="card-note" id="practice-note" hidden>Partida de práctica: no se guardan los resultados.</p>
             </div>
@@ -132,6 +133,18 @@
       <p class="archive-status" id="archive-status" hidden></p>
       <ul class="archive-team" id="archive-team" hidden></ul>
     </section>
+
+    <dialog class="card-modal" id="card-modal" aria-labelledby="card-modal-title">
+      <div class="card-modal-window">
+        <h2 class="card-modal-title" id="card-modal-title">¡VICTORIA!</h2>
+        <div class="card-modal-preview" id="card-modal-preview"></div>
+        <p class="card-modal-status" id="card-modal-status" role="status"></p>
+        <div class="card-modal-actions">
+          <button class="card-modal-button card-modal-primary" id="card-modal-save" type="button">Guardar PNG</button>
+          <button class="card-modal-button" id="card-modal-close" type="button">Cerrar</button>
+        </div>
+      </div>
+    </dialog>
 
     <footer class="footer">
       <p>Hortelano's Daily agrupa proyectos fan no oficiales. No afiliado a Nintendo, Creatures, GAME FREAK ni The Pokémon Company.</p>

@@ -203,6 +203,59 @@ await test('without diskMirror hydrate is a no-op over localStorage', async () =
   assert.equal(hydrated.wins, 9);
 });
 
+await test('hooks: markBattleStarted y recordResult avisan una sola vez y devuelven true solo entonces', () => {
+  const calls = [];
+  configureDaily({
+    statsKey: 'hortelano:dailyred:stats',
+    seedPrefix: 'dailyred:',
+    onBattleStarted: (p) => calls.push(['start', p]),
+    onRecorded: (p) => calls.push(['recorded', p]),
+  });
+  const stats = loadStats();
+  assert.equal(markBattleStarted(stats, '2026-12-12'), true);
+  assert.equal(markBattleStarted(stats, '2026-12-12'), false);
+  assert.equal(recordResult(stats, '2026-12-12', true), true);
+  assert.equal(recordResult(stats, '2026-12-12', false, 'left'), false);
+  assert.deepEqual(calls, [
+    ['start', { date: '2026-12-12' }],
+    ['recorded', { date: '2026-12-12', won: true, end: 'battle', dayNumber: 1, streak: 1 }],
+  ]);
+});
+
+await test('hooks: salir sin resultado y partida abandonada llevan su final', () => {
+  const calls = [];
+  configureDaily({ statsKey: 'hortelano:dailyred:stats', seedPrefix: 'dailyred:', onRecorded: (p) => calls.push(p) });
+  const stats = loadStats();
+  recordResult(stats, '2026-12-10', false, 'left');
+  markBattleStarted(stats, '2026-12-11');
+  settleAbandonedGame(stats);
+  assert.deepEqual(calls.map((c) => c.end), ['left', 'abandoned']);
+  assert.equal(calls[1].date, '2026-12-11');
+  // Número de combate y racha tras registrar cada día (10 y 11 seguidos).
+  assert.deepEqual(calls.map((c) => [c.dayNumber, c.streak]), [[1, 1], [2, 2]]);
+  assert.equal(stats.losses, 2);
+});
+
+await test('hooks: un aviso que falla no impide guardar stats', () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    configureDaily({
+      statsKey: 'hortelano:dailyred:stats',
+      seedPrefix: 'dailyred:',
+      onBattleStarted: () => { throw new Error('boom'); },
+      onRecorded: () => { throw new Error('boom'); },
+    });
+    const stats = loadStats();
+    markBattleStarted(stats, '2026-12-12');
+    assert.equal(recordResult(stats, '2026-12-12', true), true);
+    assert.equal(loadStats().wins, 1);
+    assert.equal(loadStats().pending, null);
+  } finally {
+    console.warn = warn;
+  }
+});
+
 await test('today() returns YYYY-MM-DD', () => {
   assert.match(today(new Date('2026-11-05T15:00:00')), /^2026-11-05$/);
 });
