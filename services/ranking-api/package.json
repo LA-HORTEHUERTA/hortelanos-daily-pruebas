@@ -7,11 +7,15 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js",
     "db:create": "wrangler d1 create hortelanos-daily-ranking",
     "db:migrate:local": "wrangler d1 migrations apply hortelanos-daily-ranking --local",
     "db:migrate:remote": "wrangler d1 migrations apply hortelanos-daily-ranking --remote",
     "admin:list-released": "node scripts/admin-handles.mjs list",
-    "admin:release-handle": "node scripts/admin-handles.mjs release"
+    "admin:release-handle": "node scripts/admin-handles.mjs release",
+    "admin:poll-create": "node scripts/admin-polls.mjs create",
+    "admin:poll-list": "node scripts/admin-polls.mjs list",
+    "admin:poll-close": "node scripts/admin-polls.mjs close"
   },
   "devDependencies": {
     "wrangler": "^4.40.0"

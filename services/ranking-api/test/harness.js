@@ -1,0 +1,82 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import worker from '../src/index.js';
+
+/** Runs the real Worker against in-memory SQLite (same queries as D1). */
+export function createHarness(extraEnv = {}) {
+  const sqlite = new DatabaseSync(':memory:');
+  // Every migration, in order (new ones are picked up without editing this list).
+  const migrations = new URL('../migrations/', import.meta.url);
+  for (const file of readdirSync(migrations).filter((f) => f.endsWith('.sql')).sort()) {
+    sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  }
+  // D1's run() reports affected rows as `meta.changes`; node:sqlite reports `changes`.
+  const asD1 = (result) => ({ ...result, meta: { changes: Number(result.changes) } });
+  const DB = {
+    // D1 batches are atomic; mirror that with a transaction.
+    async batch(statements) {
+      sqlite.exec('BEGIN');
+      try {
+        const results = statements.map((statement) => statement.run());
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    prepare(sql) {
+      // D1 uses numbered params (?1, ?2, a number may repeat); SQLite's driver here is positional,
+      // so expand the arguments in order of appearance.
+      const order = [...sql.matchAll(/\?(\d+)/g)].map((m) => Number(m[1]) - 1);
+      const statement = sqlite.prepare(sql.replace(/\?\d+/g, '?'));
+      return {
+        bind(...args) {
+          const positional = order.map((i) => args[i]);
+          return {
+            first: () => statement.get(...positional),
+            all: () => ({ results: statement.all(...positional) }),
+            run: () => asD1(statement.run(...positional)),
+          };
+        },
+      };
+    },
+  };
+  let ip = 0;
+  const call = async (pathname, body) => {
+    // A fresh IP per call: these tests are about rules, not about the soft rate limiter.
+    ip += 1;
+    const response = await worker.fetch(new Request('https://ranking.test' + pathname, {
+      method: body ? 'POST' : 'GET',
+      body: body ? JSON.stringify(body) : undefined,
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': `192.0.2.${ip % 250}` },
+    }), { DB, ...extraEnv });
+    return [response.status, await response.json()];
+  };
+  // Raw response (for binary endpoints like /avatar/<handle>).
+  const raw = (pathname) => worker.fetch(new Request('https://ranking.test' + pathname, {
+    headers: { 'cf-connecting-ip': '198.51.100.7' },
+  }), { DB });
+  // Seed rows the API can't create (wins on past days).
+  const exec = (sql) => sqlite.exec(sql);
+  // Read rows straight from the database (to check what was stored).
+  const query = (sql) => sqlite.prepare(sql).all().map((row) => ({ ...row }));
+  return { call, raw, exec, query, close: () => sqlite.close() };
+}
+
+/**
+ * Freeze `new Date()` / `Date.now()` at `iso`; `clock.set(iso)` moves it, `clock.restore()` ends it.
+ * Same trick as the Cintia event test, for code expiry and poll windows.
+ */
+export function freezeClock(iso) {
+  const RealDate = Date;
+  let now = RealDate.parse(iso);
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { if (args.length) super(...args); else super(now); }
+    static now() { return now; }
+  };
+  return {
+    set(next) { now = RealDate.parse(next); },
+    restore() { globalThis.Date = RealDate; },
+  };
+}

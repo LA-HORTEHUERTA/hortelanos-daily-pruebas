@@ -5,7 +5,7 @@
  * Honest limit: clients report wins; we validate shape/seed/rate, not ROM proof.
  */
 
-import { ALLOWED_GAMES, expectedSeed, isSpecialDay } from './seed.js';
+import { ALLOWED_GAMES, SPECIES_MAX, expectedSeed, isSpecialDay } from './seed.js';
 import { computeStreaks } from './streaks.js';
 
 const MAX_BODY_BYTES = 2048;
@@ -23,6 +23,8 @@ const rateBuckets = new Map();
 const RATE = {
   postPerIp: { limit: 10, windowMs: 60_000 },
   getPerIp: { limit: 60, windowMs: 60_000 },
+  // Guessing transfer codes: much stricter than other POSTs (the code's entropy is the real guard).
+  claimPerIp: { limit: 5, windowMs: 60_000 },
 };
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -149,25 +151,56 @@ async function badgesFor(db, handles) {
   return map;
 }
 
-async function listEntries(db, gameId, playDate) {
+/**
+ * Optional speed metrics sent with a win. The client reports them and nothing proves them
+ * (a modified client can lie): we only drop impossible values. An invalid value becomes NULL
+ * instead of rejecting the win, so a bad memory read never costs a player their place.
+ */
+const TURNS_RANGE = [1, 300];
+const ALIVE_RANGE = [0, 6];
+
+function optionalInt(value, [min, max]) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isInteger(n) && n >= min && n <= max ? n : null;
+}
+
+/** Board orders: by time of the win (default) or by fewest turns (wins without data go last). */
+const SORTS = {
+  time: 'won_at ASC',
+  turns: 'turns IS NULL, turns ASC, won_at ASC',
+};
+
+/** '' → 'time'; unknown → null (caller answers 400 invalid_sort). */
+function parseSort(url) {
+  const raw = (url.searchParams.get('sort') || '').trim() || 'time';
+  return Object.hasOwn(SORTS, raw) ? raw : null;
+}
+
+async function listEntries(db, gameId, playDate, sort = 'time') {
   const { results } = await db
     .prepare(
       `SELECT instagram, won_at, alive_count, turns
        FROM daily_wins
        WHERE game_id = ?1 AND play_date = ?2
-       ORDER BY won_at ASC
+       ORDER BY ${SORTS[sort] || SORTS.time}
        LIMIT ?3`,
     )
     .bind(gameId, playDate, MAX_ENTRIES)
     .all();
-  const badges = await badgesFor(db, (results || []).map((r) => r.instagram));
-  return (results || []).map((row, index) => ({
+  const rows = results || [];
+  const badges = await badgesFor(db, rows.map((r) => r.instagram));
+  // The first winner of the day, whatever the order of this board.
+  const firstWonAt = rows.reduce((min, r) => (min === null || r.won_at < min ? r.won_at : min), null);
+  return rows.map((row, index) => ({
     rank: index + 1,
     instagram: row.instagram,
     display: `@${row.instagram}`,
     won_at: row.won_at,
     alive_count: row.alive_count ?? null,
     turns: row.turns ?? null,
+    has_metrics: row.turns !== null && row.turns !== undefined,
+    first_of_day: row.won_at === firstWonAt,
     badges: badges.get(row.instagram) || [],
   }));
 }
@@ -192,11 +225,15 @@ async function handleRanking(request, env) {
   if (playDate > addUtcDays(utcToday(), 1)) {
     return json({ error: 'invalid_date' }, 400, { 'cache-control': 'no-store' });
   }
+  const sort = parseSort(url);
+  if (!sort) {
+    return json({ error: 'invalid_sort' }, 400, { 'cache-control': 'no-store' });
+  }
 
   try {
-    const entries = await listEntries(env.DB, gameId, playDate);
+    const entries = await listEntries(env.DB, gameId, playDate, sort);
     return json(
-      { game_id: gameId, play_date: playDate, entries, count: entries.length },
+      { game_id: gameId, play_date: playDate, sort, entries, count: entries.length },
       200,
       { 'cache-control': 'public, max-age=30' },
     );
@@ -223,6 +260,7 @@ const IDENTITY_ERROR_STATUS = {
   rename_limit: 429,
   instagram_taken: 409,
   handle_released: 409,
+  identity_transferred: 409,
 };
 
 function identityErrorResponse(result) {
@@ -260,6 +298,11 @@ async function claimIdentity(db, { deviceId, instagram, day }) {
     )
     .bind(deviceId)
     .first();
+
+  if (!row && (await transferredAway(db, deviceId, instagram))) {
+    // This PC gave its @ to another PC with a transfer code: tell it so it can forget it.
+    return { ok: false, error: 'identity_transferred', instagram };
+  }
 
   if (!row || row.instagram !== instagram) {
     const burned = await db
@@ -447,10 +490,14 @@ async function handleWin(request, env, ctx) {
   const seed = String(body.seed ?? '').trim();
   const deviceId = String(body.device_id || '').trim();
   const instagram = normalizeInstagram(body.instagram);
+  // Optional (newer launchers): NULL when missing or impossible, never a reason to reject.
+  const turns = optionalInt(body.turns, TURNS_RANGE);
+  const aliveCount = optionalInt(body.alive_count, ALIVE_RANGE);
 
   if (!GAME_RE.test(gameId) || !ALLOWED_GAMES.includes(gameId)) {
     return json({ error: 'invalid_game' }, 400, { 'cache-control': 'no-store' });
   }
+  const team = parseTeam(gameId, body.team);
   if (!isAllowedPlayDate(playDate)) {
     return json({ error: 'invalid_date' }, 400, { 'cache-control': 'no-store' });
   }
@@ -475,7 +522,17 @@ async function handleWin(request, env, ctx) {
       .first();
 
     if (existingDevice) {
-      // Idempotent: same device already submitted — return board, do not rewrite metrics.
+      // Idempotent: same device already submitted — return the board. Metrics are only filled
+      // in where still empty (first values win): a retry can complete a win, never rewrite it.
+      if (turns !== null || aliveCount !== null) {
+        await env.DB.prepare(
+          `UPDATE daily_wins
+           SET turns = COALESCE(turns, ?1), alive_count = COALESCE(alive_count, ?2)
+           WHERE id = ?3`,
+        )
+          .bind(turns, aliveCount, existingDevice.id)
+          .run();
+      }
       const entries = await listEntries(env.DB, gameId, playDate);
       const rank = entries.findIndex((e) => e.instagram === existingDevice.instagram) + 1;
       return json(
@@ -526,8 +583,8 @@ async function handleWin(request, env, ctx) {
     const insertWin = env.DB.prepare(
       `INSERT INTO daily_wins
         (id, game_id, play_date, seed, instagram, device_id, won_at, alive_count, turns)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL)`,
-    ).bind(id, gameId, playDate, seed, instagram, deviceId, wonAt);
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+    ).bind(id, gameId, playDate, seed, instagram, deviceId, wonAt, aliveCount, turns);
 
     // A win on an event day (decided by the seed, never by the client) = event cleared.
     const eventCleared = isSpecialDay(gameId, playDate);
@@ -545,6 +602,8 @@ async function handleWin(request, env, ctx) {
     } else {
       await insertWin.run();
     }
+    // Only brand-new wins report the day's team, so retries cannot inflate `reports`.
+    if (team) await reportDayTeam(env.DB, { gameId, playDate, team });
 
     const entries = await listEntries(env.DB, gameId, playDate);
     const rank = entries.findIndex((e) => e.instagram === instagram) + 1;
@@ -604,12 +663,54 @@ async function handleRankingAll(request, env) {
   if (!rateLimit(`get:${ip}`, RATE.getPerIp)) {
     return json({ error: 'rate_limited' }, 429, { 'cache-control': 'no-store' });
   }
-  const gameId = parseGameFilter(new URL(request.url));
+  const url = new URL(request.url);
+  const gameId = parseGameFilter(url);
   if (gameId === undefined) {
     return json({ error: 'invalid_game' }, 400, { 'cache-control': 'no-store' });
   }
+  const sort = parseSort(url);
+  if (!sort) {
+    return json({ error: 'invalid_sort' }, 400, { 'cache-control': 'no-store' });
+  }
 
   try {
+    // First winner ever of one ROM (only with ?game=; across ROMs it would mean little).
+    const firstEver = gameId
+      ? await env.DB.prepare(
+        `SELECT instagram, play_date, won_at FROM daily_wins WHERE game_id = ?1
+         ORDER BY won_at ASC LIMIT 1`,
+      )
+        .bind(gameId)
+        .first()
+      : null;
+    const extra = gameId ? { first_ever: firstEver || null } : {};
+
+    if (sort === 'turns') {
+      // Best mark per @: fewest turns in a single win (wins without data don't count).
+      // SQLite (and D1) return the bare columns of the row that holds MIN(turns).
+      const { results } = await env.DB.prepare(
+        `SELECT instagram, MIN(turns) AS best_turns, play_date, won_at
+         FROM daily_wins
+         WHERE (?1 IS NULL OR game_id = ?1) AND turns IS NOT NULL
+         GROUP BY instagram ORDER BY best_turns ASC, won_at ASC LIMIT ?2`,
+      )
+        .bind(gameId, MAX_ENTRIES)
+        .all();
+      const rows = results || [];
+      const badges = await badgesFor(env.DB, rows.map((r) => r.instagram));
+      const entries = rows.map((row, index) => ({
+        rank: index + 1,
+        instagram: row.instagram,
+        display: `@${row.instagram}`,
+        badges: badges.get(row.instagram) || [],
+        best_turns: row.best_turns,
+        best_play_date: row.play_date,
+      }));
+      return json({ game_id: gameId, sort, entries, count: entries.length, ...extra }, 200, {
+        'cache-control': 'public, max-age=60',
+      });
+    }
+
     const top = `SELECT instagram, COUNT(*) AS wins, MIN(won_at) AS first_win
                  FROM daily_wins WHERE (?1 IS NULL OR game_id = ?1)
                  GROUP BY instagram ORDER BY wins DESC, first_win ASC LIMIT ?2`;
@@ -637,7 +738,7 @@ async function handleRankingAll(request, env) {
       wins: row.wins,
       current_streak: streaksByGame(byPlayer.get(row.instagram) || [], today).current,
     }));
-    return json({ game_id: gameId, entries, count: entries.length }, 200, {
+    return json({ game_id: gameId, sort, entries, count: entries.length, ...extra }, 200, {
       'cache-control': 'public, max-age=60',
     });
   } catch (err) {
@@ -828,6 +929,467 @@ async function handleAvatar(request, env, rawHandle) {
   }
 }
 
+/* ------------------------------------------------------------------------------------------
+ * 4.3 — Move an @ to a new PC with a one-time transfer code.
+ * The device id works as a password, so it is never exported; instead the OLD PC asks for a
+ * short-lived code and the NEW PC redeems it. Only the code's SHA-256 is stored.
+ * ---------------------------------------------------------------------------------------- */
+
+const TRANSFER_TTL_MS = 10 * 60_000;
+const TRANSFER_CODE_LENGTH = 10; // 10 × 5 bits = 50 bits: guessing within 10 minutes is hopeless.
+/** Crockford base32: no I, L, O, U (read back as 1, 1, 0 — see normalizeTransferCode). */
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{${TRANSFER_CODE_LENGTH}}$`);
+
+function newTransferCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(TRANSFER_CODE_LENGTH));
+  // 256 is a multiple of 32, so `& 31` is unbiased.
+  return Array.from(bytes, (b) => CODE_ALPHABET[b & 31]).join('');
+}
+
+/** Accepts what a person types: any case, spaces or dashes, O for 0 and I/L for 1. */
+function normalizeTransferCode(raw) {
+  const value = String(raw || '')
+    .toUpperCase()
+    .replace(/[\s-]/g, '')
+    .replace(/O/g, '0')
+    .replace(/[IL]/g, '1');
+  return CODE_RE.test(value) ? value : null;
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** True when `deviceId` gave `instagram` away through a transfer code. Never breaks identity. */
+async function transferredAway(db, deviceId, instagram) {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT 1 AS x FROM identity_transfers
+         WHERE from_device = ?1 AND instagram = ?2 AND status = 'used' LIMIT 1`,
+      )
+      .bind(deviceId, instagram)
+      .first();
+    return Boolean(row);
+  } catch (err) {
+    console.error('transfer_lookup_failed', err); // e.g. migration 0006 not applied yet
+    return false;
+  }
+}
+
+/** OLD PC: `{ device_id }` → `{ code, expires_at }`, shown once. A new code cancels the previous one. */
+async function handleTransferStart(request, env) {
+  const ip = clientIp(request);
+  if (!rateLimit(`post:${ip}`, RATE.postPerIp)) {
+    return json({ error: 'rate_limited' }, 429, { 'cache-control': 'no-store' });
+  }
+  const parsed = await readJsonBody(request);
+  if (parsed.error) return json({ error: parsed.error }, 400, { 'cache-control': 'no-store' });
+  const deviceId = String(parsed.data?.device_id || '').trim();
+  if (!DEVICE_RE.test(deviceId)) {
+    return json({ error: 'invalid_device' }, 400, { 'cache-control': 'no-store' });
+  }
+
+  try {
+    const identity = await env.DB.prepare(`SELECT instagram FROM device_identities WHERE device_id = ?1`)
+      .bind(deviceId)
+      .first();
+    if (!identity) return json({ error: 'identity_required' }, 409, { 'cache-control': 'no-store' });
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const expiresAt = new Date(now.getTime() + TRANSFER_TTL_MS).toISOString();
+    const code = newTransferCode();
+    const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+    await env.DB.batch([
+      // Only one live code per PC.
+      env.DB.prepare(
+        `UPDATE identity_transfers SET status = 'expired' WHERE from_device = ?1 AND status = 'pending'`,
+      ).bind(deviceId),
+      // Housekeeping: unused codes are worthless after expiry. `used` rows stay (identity_transferred).
+      env.DB.prepare(
+        `DELETE FROM identity_transfers WHERE status != 'used' AND expires_at < ?1`,
+      ).bind(dayAgo),
+      env.DB.prepare(
+        `INSERT INTO identity_transfers (code_hash, from_device, instagram, created_at, expires_at, status)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'pending')`,
+      ).bind(await sha256Hex(code), deviceId, identity.instagram, nowIso, expiresAt),
+    ]);
+    return json(
+      { ok: true, instagram: identity.instagram, code, expires_at: expiresAt },
+      201,
+      { 'cache-control': 'no-store' },
+    );
+  } catch (err) {
+    console.error('transfer_start_failed', err);
+    return json({ error: 'db_unavailable' }, 503, { 'cache-control': 'no-store' });
+  }
+}
+
+/**
+ * NEW PC: `{ code, device_id }` → the identity (and its wins, event badge and photo) moves to
+ * this device in ONE atomic batch; the old PC loses it. The new device must be unused, so
+ * nothing collides with the unique indexes and two identities never merge.
+ * The rename budget (change_date, renames_today) travels with the row and burned handles are
+ * keyed by @, so a transfer cannot be used to dodge either limit.
+ */
+async function handleTransferClaim(request, env) {
+  const ip = clientIp(request);
+  if (!rateLimit(`claim:${ip}`, RATE.claimPerIp)) {
+    return json({ error: 'rate_limited' }, 429, { 'cache-control': 'no-store' });
+  }
+  const parsed = await readJsonBody(request);
+  if (parsed.error) return json({ error: parsed.error }, 400, { 'cache-control': 'no-store' });
+  const deviceId = String(parsed.data?.device_id || '').trim();
+  if (!DEVICE_RE.test(deviceId)) {
+    return json({ error: 'invalid_device' }, 400, { 'cache-control': 'no-store' });
+  }
+  // Same answer for malformed, unknown, expired and already used codes: nothing leaks.
+  const invalidCode = () => json({ error: 'invalid_code' }, 400, { 'cache-control': 'no-store' });
+  const code = normalizeTransferCode(parsed.data?.code);
+  if (!code) return invalidCode();
+
+  try {
+    const inUse = await env.DB.prepare(
+      `SELECT 1 AS x FROM device_identities WHERE device_id = ?1
+       UNION ALL SELECT 1 FROM daily_wins WHERE device_id = ?1
+       UNION ALL SELECT 1 FROM event_clears WHERE device_id = ?1
+       UNION ALL SELECT 1 FROM device_avatars WHERE device_id = ?1
+       LIMIT 1`,
+    )
+      .bind(deviceId)
+      .first();
+    if (inUse) return json({ error: 'device_in_use' }, 409, { 'cache-control': 'no-store' });
+
+    const codeHash = await sha256Hex(code);
+    const nowIso = new Date().toISOString();
+    // Every move only touches rows of the transfer claimed by THIS request (same claimed_at),
+    // so if statement 1 changes nothing the whole batch is a no-op.
+    const source = `(SELECT from_device FROM identity_transfers
+                     WHERE code_hash = ?1 AND claimed_by = ?2 AND claimed_at = ?3)`;
+    const sourceHandle = `(SELECT instagram FROM identity_transfers
+                           WHERE code_hash = ?1 AND claimed_by = ?2 AND claimed_at = ?3)`;
+    const results = await env.DB.batch([
+      // 1. Redeem: pending, not expired, and the old PC still has that exact @ (no rename since).
+      env.DB.prepare(
+        `UPDATE identity_transfers SET status = 'used', claimed_by = ?2, claimed_at = ?3
+         WHERE code_hash = ?1 AND status = 'pending' AND expires_at > ?3
+           AND EXISTS (SELECT 1 FROM device_identities d
+                       WHERE d.device_id = identity_transfers.from_device
+                         AND d.instagram = identity_transfers.instagram)`,
+      ).bind(codeHash, deviceId, nowIso),
+      env.DB.prepare(
+        `UPDATE device_identities SET device_id = ?2, updated_at = ?3
+         WHERE device_id = ${source} AND instagram = ${sourceHandle}`,
+      ).bind(codeHash, deviceId, nowIso),
+      env.DB.prepare(
+        `UPDATE daily_wins SET device_id = ?2
+         WHERE device_id = ${source} AND instagram = ${sourceHandle}`,
+      ).bind(codeHash, deviceId, nowIso),
+      env.DB.prepare(`UPDATE event_clears SET device_id = ?2 WHERE device_id = ${source}`)
+        .bind(codeHash, deviceId, nowIso),
+      env.DB.prepare(`UPDATE device_avatars SET device_id = ?2 WHERE device_id = ${source}`)
+        .bind(codeHash, deviceId, nowIso),
+    ]);
+    if (Number(results?.[0]?.meta?.changes || 0) !== 1) return invalidCode();
+
+    const identity = await env.DB.prepare(
+      `SELECT instagram, change_date, renames_today FROM device_identities WHERE device_id = ?1`,
+    )
+      .bind(deviceId)
+      .first();
+    const renamesToday = identity?.change_date === utcToday() ? Number(identity.renames_today) || 0 : 0;
+    return json(
+      {
+        ok: true,
+        instagram: identity?.instagram ?? null,
+        renames_today: renamesToday,
+        renames_left: Math.max(0, MAX_RENAMES_PER_DAY - renamesToday),
+      },
+      200,
+      { 'cache-control': 'no-store' },
+    );
+  } catch (err) {
+    // The new device got a row between the check and the batch: the batch rolled back.
+    if (/UNIQUE|constraint/i.test(String(err?.message || err))) {
+      return json({ error: 'device_in_use' }, 409, { 'cache-control': 'no-store' });
+    }
+    console.error('transfer_claim_failed', err);
+    return json({ error: 'db_unavailable' }, 503, { 'cache-control': 'no-store' });
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+ * 4.4 — Community stats per Pokémon.
+ * The daily team comes from the seed, so all winners of a (game, day) share it: the team is
+ * stored once per day (day_teams), and its weight is that day's number of wins.
+ * Honest limit: only wins are reported, so there is no win RATE per Pokémon and no share of
+ * players who won (the number of attempts is unknown).
+ * ---------------------------------------------------------------------------------------- */
+
+const TEAM_SIZE = 6;
+
+/** Six species ids in the game's range → sorted JSON text; anything else → null (ignored). */
+function parseTeam(gameId, raw) {
+  if (!Array.isArray(raw) || raw.length !== TEAM_SIZE) return null;
+  const max = SPECIES_MAX[gameId];
+  if (!max) return null;
+  const ids = raw.map((v) => (typeof v === 'number' ? v : Number.NaN));
+  if (!ids.every((n) => Number.isInteger(n) && n >= 1 && n <= max)) return null;
+  return JSON.stringify([...ids].sort((a, b) => a - b));
+}
+
+/** Never fails a win (e.g. migration 0007 not applied yet). */
+async function reportDayTeam(db, { gameId, playDate, team }) {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO day_teams (game_id, play_date, species, reports) VALUES (?1, ?2, ?3, 1)
+         ON CONFLICT (game_id, play_date, species) DO UPDATE SET reports = reports + 1`,
+      )
+      .bind(gameId, playDate, team)
+      .run();
+  } catch (err) {
+    console.error('day_team_failed', err);
+  }
+}
+
+/**
+ * GET /stats/pokemon?game=<id>[&date=YYYY-MM-DD]
+ * Per day, the most reported team wins (one forged client cannot change it), weighted by that
+ * day's wins. Species are sorted by how many wins they were part of.
+ */
+async function handleStatsPokemon(request, env) {
+  const ip = clientIp(request);
+  if (!rateLimit(`get:${ip}`, RATE.getPerIp)) {
+    return json({ error: 'rate_limited' }, 429, { 'cache-control': 'no-store' });
+  }
+  const url = new URL(request.url);
+  const gameId = parseGameFilter(url);
+  if (!gameId) return json({ error: 'invalid_game' }, 400, { 'cache-control': 'no-store' });
+  const date = (url.searchParams.get('date') || '').trim() || null;
+  if (date && !DATE_RE.test(date)) {
+    return json({ error: 'invalid_date' }, 400, { 'cache-control': 'no-store' });
+  }
+
+  try {
+    const { results } = await env.DB.prepare(
+      `WITH ranked AS (
+         SELECT play_date, species,
+                ROW_NUMBER() OVER (PARTITION BY play_date ORDER BY reports DESC, species ASC) AS rn
+         FROM day_teams WHERE game_id = ?1 AND (?2 IS NULL OR play_date = ?2)
+       ),
+       wins AS (
+         SELECT play_date, COUNT(*) AS n FROM daily_wins
+         WHERE game_id = ?1 AND (?2 IS NULL OR play_date = ?2) GROUP BY play_date
+       )
+       SELECT r.play_date AS play_date, r.species AS species, COALESCE(w.n, 0) AS wins
+       FROM ranked r LEFT JOIN wins w ON w.play_date = r.play_date
+       WHERE r.rn = 1
+       ORDER BY r.play_date DESC`,
+    )
+      .bind(gameId, date)
+      .all();
+
+    const bySpecies = new Map();
+    let totalWins = 0;
+    const days = (results || []).map((row) => {
+      const team = JSON.parse(row.species);
+      const wins = Number(row.wins) || 0;
+      totalWins += wins;
+      for (const id of new Set(team)) {
+        const s = bySpecies.get(id) || { species: id, wins: 0, days: 0 };
+        s.wins += wins;
+        s.days += 1;
+        bySpecies.set(id, s);
+      }
+      return { play_date: row.play_date, team, wins };
+    });
+    const species = [...bySpecies.values()].sort((a, b) => b.wins - a.wins || b.days - a.days || a.species - b.species);
+    return json(
+      {
+        game_id: gameId,
+        date,
+        days_with_team: days.length,
+        total_wins: totalWins,
+        species,
+        // The per-day list only for a single day (keeps the all-time answer small).
+        days: date ? days : undefined,
+      },
+      200,
+      { 'cache-control': 'public, max-age=300' },
+    );
+  } catch (err) {
+    console.error('stats_pokemon_failed', err);
+    return json({ error: 'db_unavailable' }, 503, { 'cache-control': 'no-store' });
+  }
+}
+
+/** GET /stats/today[?date=] → wins per ROM on that UTC day (default today) and distinct players. */
+async function handleStatsToday(request, env) {
+  const ip = clientIp(request);
+  if (!rateLimit(`get:${ip}`, RATE.getPerIp)) {
+    return json({ error: 'rate_limited' }, 429, { 'cache-control': 'no-store' });
+  }
+  const url = new URL(request.url);
+  const date = (url.searchParams.get('date') || '').trim() || utcToday();
+  if (!DATE_RE.test(date) || date > addUtcDays(utcToday(), 1)) {
+    return json({ error: 'invalid_date' }, 400, { 'cache-control': 'no-store' });
+  }
+  try {
+    const { results } = await env.DB.prepare(
+      `SELECT game_id, COUNT(*) AS n FROM daily_wins WHERE play_date = ?1 GROUP BY game_id`,
+    )
+      .bind(date)
+      .all();
+    const players = await env.DB.prepare(
+      `SELECT COUNT(DISTINCT instagram) AS n FROM daily_wins WHERE play_date = ?1`,
+    )
+      .bind(date)
+      .first();
+    const games = Object.fromEntries(ALLOWED_GAMES.map((g) => [g, 0]));
+    for (const row of results || []) if (row.game_id in games) games[row.game_id] = Number(row.n) || 0;
+    return json(
+      {
+        play_date: date,
+        games,
+        total_wins: Object.values(games).reduce((a, b) => a + b, 0),
+        players: Number(players?.n || 0),
+      },
+      200,
+      { 'cache-control': 'public, max-age=60' },
+    );
+  } catch (err) {
+    console.error('stats_today_failed', err);
+    return json({ error: 'db_unavailable' }, 503, { 'cache-control': 'no-store' });
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+ * 4.5 — Follower polls. Created by `npm run admin:poll-create`, never by a public endpoint.
+ * One vote per device; a device id can be made up, so results are a guide, not a count.
+ * The device id is never put in a URL: `my_vote` only comes back from POST /vote.
+ * ---------------------------------------------------------------------------------------- */
+
+const POLL_ID_RE = /^[a-z0-9_-]{1,40}$/;
+
+/** Dates are compared as instants, never as text ('…00Z' and '…00.000Z' are the same moment). */
+function pollIsOpen(poll, now = Date.now()) {
+  return Date.parse(poll.opens_at) <= now && now < Date.parse(poll.closes_at);
+}
+
+async function pollResults(db, poll) {
+  const options = JSON.parse(poll.options);
+  const { results } = await db
+    .prepare(`SELECT option_index, COUNT(*) AS n FROM votes WHERE poll_id = ?1 GROUP BY option_index`)
+    .bind(poll.id)
+    .all();
+  const counts = new Map((results || []).map((r) => [Number(r.option_index), Number(r.n)]));
+  return {
+    id: poll.id,
+    question: poll.question,
+    opens_at: poll.opens_at,
+    closes_at: poll.closes_at,
+    open: pollIsOpen(poll),
+    options: options.map((label, index) => ({ index, label, votes: counts.get(index) || 0 })),
+    total: [...counts.values()].reduce((a, b) => a + b, 0),
+  };
+}
+
+/** GET /poll/current → the open poll, else the last closed one (to show results), else null. */
+async function handlePollCurrent(request, env) {
+  const ip = clientIp(request);
+  if (!rateLimit(`get:${ip}`, RATE.getPerIp)) {
+    return json({ error: 'rate_limited' }, 429, { 'cache-control': 'no-store' });
+  }
+  try {
+    const nowIso = new Date().toISOString();
+    const poll =
+      (await env.DB.prepare(
+        `SELECT * FROM polls WHERE julianday(opens_at) <= julianday(?1) AND julianday(closes_at) > julianday(?1)
+         ORDER BY opens_at DESC LIMIT 1`,
+      )
+        .bind(nowIso)
+        .first()) ||
+      (await env.DB.prepare(
+        `SELECT * FROM polls WHERE julianday(closes_at) <= julianday(?1) ORDER BY closes_at DESC LIMIT 1`,
+      )
+        .bind(nowIso)
+        .first());
+    return json({ poll: poll ? await pollResults(env.DB, poll) : null }, 200, {
+      'cache-control': 'public, max-age=30',
+    });
+  } catch (err) {
+    console.error('poll_current_failed', err);
+    return json({ error: 'db_unavailable' }, 503, { 'cache-control': 'no-store' });
+  }
+}
+
+/** POST /vote `{ poll_id, option_index, device_id }` — needs a registered @; one vote per device. */
+async function handleVote(request, env) {
+  const ip = clientIp(request);
+  if (!rateLimit(`post:${ip}`, RATE.postPerIp)) {
+    return json({ error: 'rate_limited' }, 429, { 'cache-control': 'no-store' });
+  }
+  const parsed = await readJsonBody(request);
+  if (parsed.error) return json({ error: parsed.error }, 400, { 'cache-control': 'no-store' });
+  const body = parsed.data || {};
+  const deviceId = String(body.device_id || '').trim();
+  const pollId = String(body.poll_id || '').trim();
+  const optionIndex = body.option_index;
+  if (!DEVICE_RE.test(deviceId)) {
+    return json({ error: 'invalid_device' }, 400, { 'cache-control': 'no-store' });
+  }
+  if (!POLL_ID_RE.test(pollId)) {
+    return json({ error: 'poll_not_found' }, 404, { 'cache-control': 'no-store' });
+  }
+
+  try {
+    const poll = await env.DB.prepare(`SELECT * FROM polls WHERE id = ?1`).bind(pollId).first();
+    if (!poll) return json({ error: 'poll_not_found' }, 404, { 'cache-control': 'no-store' });
+    const nowIso = new Date().toISOString();
+    if (!pollIsOpen(poll)) {
+      return json({ error: 'poll_closed' }, 409, { 'cache-control': 'no-store' });
+    }
+    const optionCount = JSON.parse(poll.options).length;
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= optionCount) {
+      return json({ error: 'invalid_option' }, 400, { 'cache-control': 'no-store' });
+    }
+    const identity = await env.DB.prepare(`SELECT 1 AS x FROM device_identities WHERE device_id = ?1`)
+      .bind(deviceId)
+      .first();
+    if (!identity) return json({ error: 'identity_required' }, 409, { 'cache-control': 'no-store' });
+
+    const inserted = await env.DB.prepare(
+      `INSERT OR IGNORE INTO votes (poll_id, option_index, device_id, voted_at) VALUES (?1, ?2, ?3, ?4)`,
+    )
+      .bind(pollId, optionIndex, deviceId, nowIso)
+      .run();
+    if (Number(inserted?.meta?.changes || 0) !== 1) {
+      const mine = await env.DB.prepare(
+        `SELECT option_index FROM votes WHERE poll_id = ?1 AND device_id = ?2`,
+      )
+        .bind(pollId, deviceId)
+        .first();
+      return json(
+        { error: 'already_voted', my_vote: mine ? Number(mine.option_index) : null, poll: await pollResults(env.DB, poll) },
+        409,
+        { 'cache-control': 'no-store' },
+      );
+    }
+    return json(
+      { ok: true, my_vote: optionIndex, poll: await pollResults(env.DB, poll) },
+      201,
+      { 'cache-control': 'no-store' },
+    );
+  } catch (err) {
+    console.error('vote_failed', err);
+    return json({ error: 'db_unavailable' }, 503, { 'cache-control': 'no-store' });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
@@ -852,8 +1414,20 @@ export default {
         response = await handleAvatar(request, env, url.pathname.slice('/avatar/'.length));
       } else if (request.method === 'POST' && url.pathname === '/identity') {
         response = await handleIdentity(request, env);
+      } else if (request.method === 'POST' && url.pathname === '/identity/transfer/start') {
+        response = await handleTransferStart(request, env);
+      } else if (request.method === 'POST' && url.pathname === '/identity/transfer/claim') {
+        response = await handleTransferClaim(request, env);
       } else if (request.method === 'POST' && url.pathname === '/win') {
         response = await handleWin(request, env, ctx);
+      } else if (request.method === 'GET' && url.pathname === '/stats/pokemon') {
+        response = await handleStatsPokemon(request, env);
+      } else if (request.method === 'GET' && url.pathname === '/stats/today') {
+        response = await handleStatsToday(request, env);
+      } else if (request.method === 'GET' && url.pathname === '/poll/current') {
+        response = await handlePollCurrent(request, env);
+      } else if (request.method === 'POST' && url.pathname === '/vote') {
+        response = await handleVote(request, env);
       } else {
         response = json({ error: 'not_found' }, 404, { 'cache-control': 'no-store' });
       }
