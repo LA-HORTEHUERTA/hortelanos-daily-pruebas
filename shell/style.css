@@ -2538,6 +2538,12 @@ body {
   gap: 10px;
 }
 
+.hof-ach-icon {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .hof-seal {
   margin-left: auto;
   line-height: 0;

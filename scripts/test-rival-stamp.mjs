@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Sello de la variante del rival (fase B): qué se dibuja para cada variante, con las imágenes
 // reales; que no pise el cartel «DÍA N», el entrenador, el @, la racha ni la firma; que los días
-// sin dato (y Red, Gold y el evento de Cintia) salgan sin sello; y la miniatura del Hall of Fame.
+// sin dato (y Red y Gold) salgan sin sello; y la miniatura del Hall of Fame.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -105,7 +105,7 @@ await test('cada variante de Cintia y Steven tiene su sello, con sus imágenes y
   assert.deepEqual(paths('blasco', steven, STEVEN), ['sprites/trainers/dailysteven.png', 'sprites/trainers/dailysteven-blasco.png']);
 });
 
-await test('sin dato, sin sello: día sin rival, id desconocido, ROM sin tabla (Red/Gold), sin ROM, evento de Cintia', () => {
+await test('sin dato, sin sello: día sin rival, id desconocido, ROM sin tabla (Red/Gold), sin ROM', () => {
   assert.equal(S.rivalStampView(dayWith(CINTIA, null), cintia), null, 'día sin rival (guardado antes de la fase A)');
   assert.equal(S.rivalStampView(dayWith(CINTIA, 'xx'), cintia), null, 'id que la ROM no conoce');
   assert.equal(S.rivalStampView(dayWith(CINTIA, 'aura'), cintia), null, 'id de otro juego');
@@ -116,8 +116,6 @@ await test('sin dato, sin sello: día sin rival, id desconocido, ROM sin tabla (
   for (const rom of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
     assert.equal(S.rivalStampView(dayWith(rom, 'dp'), cintia), null, `ROM «${rom}» no debe tirar el Hall of Fame`);
   }
-  // Evento especial de Cintia: no guarda variante (equipo que no coincide con ninguna), así que sin sello.
-  assert.equal(V.matchVariant([442, 483, 484, 468, 445, 487], V.RIVAL_VARIANTS_BY_ROM[CINTIA]), null, 'el equipo de VOLUS no es ninguna variante');
   assert.equal(S.rivalStampView({ rival: { v: 'dp' }, rom: CINTIA }, { id: 'otro' }), null, 'sin lector de sprites no hay sello de Pokémon');
 });
 
@@ -189,7 +187,7 @@ await test('el sello no pisa nada: ni «DÍA N» (hasta 9999), ni el entrenador,
   assert.ok(seal.bottom < L.stampTop && seal.bottom < L.seriesY - 9, 'lejos del sello del logo, el @, la racha y la firma');
 });
 
-await test('cardModel: con el dato lleva el sello; sin él (Red, Gold, día viejo, evento) no', () => {
+await test('cardModel: con el dato lleva el sello; sin él (Red, Gold, día viejo) no', () => {
   const team = [{ species: 'X', level: 100, sprite: null }];
   const entry = (rival, extra = {}) => ({ date: '2026-12-13', dayNumber: 3, streak: 3, team, rival, ...extra });
   const view = S.rivalStampView(dayWith(STEVEN, 'aura'), steven);
@@ -205,6 +203,47 @@ await test('cardModel: con el dato lleva el sello; sin él (Red, Gold, día viej
   assert.equal(big.banner, 'DÍA 12345', 'y el cartel sigue entero');
   const first = C.cardModel(entry(view, { dayNumber: null }), { game: { id: 'dailysteven', name: 'x', boss: 'x' } });
   assert.ok(first.rivalStamp, 'con «VICTORIA» en vez de «DÍA N» también cabe');
+});
+
+await test('variante reservada `ev`: sello de Arceus solo en el Hall of Fame; las demás siguen saliendo en la tarjeta', () => {
+  const ev = S.rivalStampView(dayWith(CINTIA, 'ev'), cintia);
+  assert.ok(ev, 'ev tiene sello');
+  assert.deepEqual(ev.parts.map((p) => p.path), ['sprites/front/expansion-8fb02c6/493.png'], 'Arceus, sacado de la ROM como los demás');
+  assert.equal(ev.onCard, false);
+  for (const [v, manifest, rom] of CASES) assert.equal(S.rivalStampView(dayWith(rom, v), manifest).onCard, true, `${v} sí va en la tarjeta`);
+  const plate = S.sealPixels(ev.parts.map((p) => readPng(p.path)));
+  assert.ok(plate, 'Arceus cabe en la placa, del mismo tamaño que los demás');
+  assert.equal(plate.width, S.SEAL_SIZE);
+  const team = [{ species: 'X', level: 100, sprite: null }];
+  const game = { id: 'dailycintia', name: 'Daily Cintia', boss: 'CINTIA' };
+  const entry = (rival) => ({ date: '2026-12-13', dayNumber: 4, streak: 4, team, rival });
+  assert.equal(C.cardModel(entry(ev), { game }).rivalStamp, null, 'el día del evento la tarjeta no lleva sello');
+  assert.ok(C.cardModel(entry(S.rivalStampView(dayWith(CINTIA, 'pt'), cintia)), { game }).rivalStamp, 'un equipo normal sí');
+});
+
+await test('Hall of Fame: el día reservado sale con su sello; un día viejo sin la variante, sin sello', () => {
+  const d = (date, rival) => [date, { result: 'won', end: 'battle', at: Date.parse(`${date}T10:00:00Z`), content: null, rom: CINTIA, team: [{ id: 376, level: 100, item: false, moves: [1], personality: 1, otId: 1, shiny: null }], teamSource: 'rom', dayNumber: 1, ...(rival ? { rival: { v: rival } } : {}) }];
+  const history = { v: HISTORY_VERSION, game: 'dailycintia', pending: null, days: Object.fromEntries([d('2026-06-09', null), d('2026-12-13', 'ev')]) };
+  const hof = hallOfFame(history, cintia);
+  assert.deepEqual(hof.entries.map((e) => [e.date, e.rival?.id ?? null]), [['2026-12-13', 'ev'], ['2026-06-09', null]], 'lo guardado sin variante no se inventa');
+});
+
+await test('el nombre del rival reservado no aparece en nada de lo que se empaqueta (runner, shell, docs, README)', () => {
+  const bad = /volus|dailymax_special|giratina|dialga|palkia/i;
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const f = new URL(e.name + (e.isDirectory() ? '/' : ''), dir);
+    return e.isDirectory() ? walk(f) : [f];
+  });
+  const roots = ['../runner/', '../shell/', '../docs/'].map((r) => new URL(r, import.meta.url));
+  const files = [...roots.flatMap(walk), new URL('../README.md', import.meta.url)]
+    .filter((f) => /\.(js|json|md|html|css|txt)$/.test(f.pathname))
+    .filter((f) => !/names-es-data\.js|\/runner\/vendor\//.test(f.pathname));
+  for (const f of files) {
+    const text = readFileSync(f, 'utf8');
+    const m = text.match(bad);
+    // Las especies sueltas de las tablas de nombres son datos de la ROM; aquí solo vale el rival.
+    if (m && /volus|dailymax_special/i.test(m[0])) assert.fail(`${f.pathname}: «${m[0]}»`);
+  }
 });
 
 await test('Hall of Fame: cada victoria lleva su sello si tiene el dato; las demás, null', () => {

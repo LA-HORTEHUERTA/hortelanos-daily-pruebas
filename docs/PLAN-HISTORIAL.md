@@ -437,7 +437,7 @@ Subagente Sonnet sin contexto previo, sobre `a188777` y lo que guarda estos dato
 
 ## 13. Variante del rival (sello de la tarjeta), fase A: guardar el dato
 
-Javier quiere que la tarjeta y el Hall of Fame muestren, como sello, contra qué variante del rival se ganó: en Cintia, cuál de sus tres equipos (DP → Gastrodon, Platino → Togekiss, nuevo → Porygon-Z); en Steven, quién era el compañero (Aura o Blasco), dibujando a los dos. Red y Gold no tienen variantes. El evento especial de Cintia (VOLUS) no lleva sello: ya tiene la insignia del ranking.
+Javier quiere que la tarjeta y el Hall of Fame muestren, como sello, contra qué variante del rival se ganó: en Cintia, cuál de sus tres equipos (DP → Gastrodon, Platino → Togekiss, nuevo → Porygon-Z); en Steven, quién era el compañero (Aura o Blasco), dibujando a los dos. Red y Gold no tienen variantes.
 
 ### Qué se guarda
 
@@ -448,7 +448,7 @@ Javier quiere que la tarjeta y el Hall of Fame muestren, como sello, contra qué
 ### De dónde sale (`runner/rival-variant.js`)
 
 - **De la RAM, no de la semilla.** En la familia pokeemerald-expansion los equipos rivales están en `gParties[OPPONENT_A]` y `gParties[OPPONENT_B]`, a +600 y +1800 bytes de `gPlayerParty` (orden de `B_TRAINER_*` en 8fb02c6). Se juntan las especies de los dos (con su suma de control) y se comparan con la tabla de la ROM.
-- **Por el equipo entero, nunca por una especie:** tienen que coincidir todas las especies, con sus repeticiones, con exactamente una variante. Togekiss está en dos equipos de Cintia y en el de VOLUS, y no basta.
+- **Por el equipo entero, nunca por una especie:** tienen que coincidir todas las especies, con sus repeticiones, con exactamente una variante. Togekiss está en dos equipos de Cintia y en una variante reservada (`ev`), y no basta.
 - **Cuándo:** al empezar el combate, con los mismos reintentos que el equipo propio; si no llegó, al registrar el resultado (respaldo), solo del mismo emulador y nunca en una partida abandonada. Copia de memoria con límite de 3 s y errores atrapados: nada de esto toca la victoria ni las stats.
 - **Fusión:** solo se toma de la otra copia si es el mismo combate (misma hora de empezar y mismo resultado), como el final.
 - **Tabla por ROM** (Cintia 0.1.3 y Steven 0.1.11). Un pack nuevo necesita su entrada o declararla en `symbols.json` (`docs/CONTENT_RELEASES.md`).
@@ -460,7 +460,7 @@ Javier quiere que la tarjeta y el Hall of Fame muestren, como sello, contra qué
 | Cintia | 2026-12-06, práctica | Spiritomb, Roserade, Gastrodon, Lucario, Milotic, Garchomp | `dp` |
 | Cintia | 2026-12-11, práctica | Spiritomb, Roserade, Lucario, Togekiss, Milotic, Garchomp | `pt` |
 | Cintia | 2026-12-13, daily real | el equipo nuevo (con Porygon-Z y Glaceon) | `new`, guardado por el launcher en el pendiente |
-| Cintia | 2026-06-09, práctica (día de evento) | Spiritomb, Dialga-O, Palkia-O, Togekiss, Garchomp, Giratina-O | ninguna (correcto) |
+| Cintia | 2026-06-09, práctica | variante reservada (Spiritomb, Togekiss, Garchomp y tres formas Origen) | `ev` (desde la rama `launcher-local/evento-secreto`; antes: ninguna) |
 | Steven | 2026-12-08, práctica | A: Skarmory, Metagross, Aggron · B: Altaria, Gardevoir, Dusclops | `blasco`; en pantalla, «STEVEN … y ASPIRANTE BLASCO» |
 | Steven | 2026-12-13, daily real | — | `aura`, guardado por el launcher en el pendiente; al recargar, el día abandonado lo conserva |
 
@@ -468,7 +468,7 @@ Los equipos aparecen en la RAM durante la animación de entrada al combate, ante
 
 ### Quinta revisión con ojos nuevos (fase A, 13/12/2026)
 
-Subagente Sonnet sin contexto previo. No encontró identificaciones erróneas (subconjuntos, equipos mezclados, basura en OPPONENT_B y el equipo de VOLUS dan «sin variante»). Arreglado, con test y prueba de rotura:
+Subagente Sonnet sin contexto previo. No encontró identificaciones erróneas (subconjuntos, equipos mezclados y basura en OPPONENT_B dan «sin variante»). Arreglado, con test y prueba de rotura:
 
 1. **Importar un combate a medias que pasa a abandono perdía la variante** (media-baja, reproducido).
 2. **La variante se podía guardar sin la ROM** si el equipo propio no se llegó a leer, y sin ROM el id no se entiende (baja). Ahora la variante apunta la ROM en el día o el pendiente si no la sabían.
@@ -476,13 +476,13 @@ Subagente Sonnet sin contexto previo. No encontró identificaciones erróneas (s
 4. **Dos pendientes de la misma fecha (disco y localStorage) podían perder la variante** al juntarse, y el resumen de importación decía «con el equipo del otro intento» aunque solo llegara la variante o el final (baja, reproducido).
 5. **Variantes declaradas por un pack** en `symbols.json`: ahora se exigen ids únicos, al menos dos especies y equipos distintos.
 
-Se queda: con el evento especial (sin variante), la lectura se reintenta hasta 6 veces al empezar y otras 6 al acabar, una copia de memoria por segundo. No se ha notado nada jugando, pero podría dar algún tirón en un PC lento.
+Se queda: con un equipo que no coincide con ninguna variante, la lectura se reintenta hasta 6 veces al empezar y otras 6 al acabar, una copia de memoria por segundo. No se ha notado nada jugando, pero podría dar algún tirón en un PC lento.
 
 ### Fase B (dibujar el sello): rama `launcher-local/sello-rival`
 
 Decisión de Javier: la fase B no entra en la 3.0.0 (la fase A ya guarda el dato desde el primer día); va en esta rama, creada desde `launcher-local/historial`, que no se toca.
 
-- **Qué se dibuja** (`runner/rival-stamp.js`, `rivalStampView`): Cintia, el sprite frontal de Gastrodon (`dp`), Togekiss (`pt`) o Porygon-Z (`new`); Steven, él y el compañero del día (AURA o BLASCO). Red, Gold, los días sin `rival` y el evento de Cintia no llevan sello (`null`); si falta alguna imagen, tampoco (nunca medio sello).
+- **Qué se dibuja** (`runner/rival-stamp.js`, `rivalStampView`): Cintia, el sprite frontal de Gastrodon (`dp`), Togekiss (`pt`) o Porygon-Z (`new`); Steven, él y el compañero del día (AURA o BLASCO). Red, Gold y los días sin `rival` no llevan sello (`null`); si falta alguna imagen, tampoco (nunca medio sello).
 - **Imágenes de AURA y BLASCO:** en la ROM son `TRAINER_HOL_MAY` y `TRAINER_HOL_WALLY` (`may.png` y `wally.png` de pokeemerald-expansion 8fb02c6, con su `.pal`). Extraídas con `scripts/extract-trainer-pics.py` a `runner/sprites/trainers/dailysteven-aura.png` y `-blasco.png`. **Comparadas con el combate real** (Daily Steven 0.1.11 en el emulador, semillas del 2026-12-13 para AURA y del 2026-12-08 para BLASCO, color de 5 bits): las dos coinciden al 100 % píxel a píxel (811 de 811 y 755 de 755) en el fotograma en que entran en pantalla; la paleta está byte a byte en la ROM. Cuando se detienen en su sitio, el último tramo de la animación cambia unos pocos píxeles de contorno (93–96 %), igual que ya pasaba con STEVEN (72 %, anotado en `SOURCE.json`).
 - **Cómo se dibuja:** una placa de 45×45 con borde de tinta y filete, con las imágenes reducidas a la mitad (bloques de 2×2, color más repetido, sin mezclas; un contorno casi negro gana siempre) y a escala entera. En la tarjeta va **arriba a la derecha**, girada +6° y con desgaste fijo por fecha como el sello del logo (que gira −7°). Es el único hueco libre: el cartel «DÍA N» está centrado, el entrenador abajo a la izquierda y el pie (@, racha, logo, firma) abajo. El sello solo se dibuja si queda a la derecha del cartel (`rivalSealFits`): cabe hasta «DÍA 9999»; con 5 cifras se omite antes que taparlo.
 - **Hall of Fame:** miniatura (la placa sin girar, ×2) a la derecha de cada entrada que tenga el dato (`sealThumb`). Las entradas sin dato salen como antes.
@@ -492,3 +492,15 @@ Decisión de Javier: la fase B no entra en la 3.0.0 (la fase A ya guarda el dato
 ### Sexta revisión con ojos nuevos (fase B, 13/12/2026)
 
 Subagente Sonnet sin contexto previo. No encontró solapes ni fallos en el uso normal. Arreglado, con test y prueba de rotura: (1) un fallo al dibujar el sello tumbaba la tarjeta entera (ahora sale sin sello y con aviso); (4) `variantInfo` lanzaba con una ROM llamada `__proto__`/`constructor` (hoy inalcanzable porque la ROM se normaliza a 64 hex, pero un día malo tiraba todo el Hall of Fame); (5) el cartel «DÍA N» y su réplica `bannerRect` tenían las constantes duplicadas; (8) tests que prometían más de lo que probaban. Se queda, a sabiendas: solo se dibujan variantes con `stamp` en la tabla del launcher (las declaradas solo en `symbols.json` se guardan pero no se dibujan, documentado); una figura muy ancha de un pack futuro no cabría en la placa y saldría sin sello, con aviso en consola; el sello queda a 2 px del borde derecho de la tarjeta (sin recorte, pero sin aire); la miniatura del Hall of Fame hace saltar un poco la lista al cargar y solo sale en la lista, no en el detalle.
+
+## 14. Variante reservada `ev` (rama `launcher-local/evento-secreto`)
+
+Una cuarta variante del equipo de Cintia, con id neutro `ev`, que se reconoce y se guarda igual que las otras (equipo entero leído de la RAM, tabla por ROM, mismas lecturas, fusión e importación). La diferencia está en cómo se muestra, y va declarada en su entrada de la tabla (`hideOnCard`, `achievement`):
+
+- **Hall of Fame:** sello propio (sprite frontal 493 de la ROM, el mismo tamaño y estilo que los demás) en la miniatura de la entrada.
+- **Tarjeta para compartir:** nunca lleva sello de esta variante (`onCard: false`). La tarjeta se publica en redes y el sello la delataría.
+- **Logros:** un logro que no existe en la lista hasta conseguirlo (ni marcador ni pistas). Sale de `achievementsFor(...).secret`, solo con una victoria guardada con la variante y su ROM; sin servidor ni conexión.
+- **Lo ya guardado sin variante** no se reinterpreta: sin sello ni logro.
+- **Claves estables:** cada logro lleva ahora `key` (`firstTry:<daily>`, `complete`, `secret:<id>`), por si un día el servidor los enlaza con insignias. No se envía nada a ningún sitio.
+- **Verificado con partidas reales** (Daily Cintia 0.1.3 en el emulador, Chrome aislado, ranking bloqueado): el equipo de un día de práctica con esa variante da `ev`, y uno normal (`pt`) sigue dando `pt`.
+- **Tests con prueba de rotura:** ver `scripts/test-rival-variant.mjs`, `test-rival-stamp.mjs` y `test-dex-achievements.mjs`; un test impide que el nombre del rival reservado aparezca en `runner/`, `shell/`, `docs/` o el README.

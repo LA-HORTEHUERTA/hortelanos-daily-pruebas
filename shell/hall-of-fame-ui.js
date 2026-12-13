@@ -371,6 +371,12 @@ function renderAchievements() {
     firsts.length > 0 && firsts.every((f) => f.done),
     chips(firsts.map((f) => ({ label: (f.boss || f.name).toUpperCase(), done: f.done, date: f.date }))),
   ));
+  // Logros ocultos: solo existen en la lista una vez conseguidos (ni marcador ni pistas antes).
+  for (const sec of ach.secret) {
+    const icon = sec.stamp?.parts?.[0] ? el('img', 'hof-ach-icon') : null;
+    if (icon) { icon.src = spriteUrl(sec.stamp.parts[0].path); icon.width = 64; icon.height = 64; icon.alt = ''; }
+    ui.list.append(card(sec.title, `${sec.desc} (${prettyDate(sec.date, shortFmt)})`, true, icon));
+  }
 }
 
 function renderWarnings(game) {

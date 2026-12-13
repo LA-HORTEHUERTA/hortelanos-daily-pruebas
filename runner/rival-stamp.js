@@ -28,7 +28,7 @@ const SEAL_COLORS = {
  * Qué dibuja el sello de un día, o null si no hay sello.
  * @param {object} day  día del historial ({ rival: { v }, rom })
  * @param {object} manifest manifest del daily (para el lector de sprites)
- * @returns {{ id: string, label: string, parts: Array<{ kind: 'species'|'trainer', path: string }> } | null}
+ * @returns {{ id: string, label: string, onCard: boolean, parts: Array<{ kind: 'species'|'trainer', path: string }> } | null}
  */
 export function rivalStampView(day, manifest) {
   const id = day?.rival?.v;
@@ -50,7 +50,8 @@ export function rivalStampView(day, manifest) {
       parts.push({ kind: 'trainer', path });
     }
   }
-  return parts.length ? { id, label: info.label, parts } : null;
+  // `onCard`: false en las variantes reservadas (`hideOnCard`): salen en el Hall of Fame, nunca en la tarjeta que se comparte.
+  return parts.length ? { id, label: info.label, parts, onCard: !info.hideOnCard } : null;
 }
 
 const OUTLINE_MAX = 56; // contorno: casi negro (ningún canal pasa de este valor)

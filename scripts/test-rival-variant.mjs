@@ -67,7 +67,7 @@ const REAL = {
   dp: [442, 407, 423, 448, 350, 445],
   pt: [442, 407, 448, 468, 350, 445],
   new: [442, 474, 471, 468, 448, 445],
-  volus: [442, 1069, 1070, 468, 445, 1071], // evento especial: no es ninguna variante
+  ev: [442, 1069, 1070, 468, 445, 1071], // variante reservada, leída de la RAM en una partida real
   aura: [[227, 346, 376], [257, 277, 373]],
   blasco: [[227, 376, 306], [334, 282, 356]], // OPPONENT_A: STEVEN; OPPONENT_B: BLASCO
 };
@@ -112,12 +112,28 @@ function memoryWith({ a = [], b = [] } = {}) {
 const syms = (rom) => ({ gPlayerParty: PARTY, romSha256: rom });
 
 // --- identificación
-await test('cada equipo real de CINTIA da su variante; el del evento especial, ninguna', () => {
+await test('cada equipo real de CINTIA da su variante, incluida la reservada `ev`', () => {
   const layout = R.rivalLayout('steven-archive', syms(CINTIA));
-  for (const id of ['dp', 'pt', 'new']) {
+  for (const id of ['dp', 'pt', 'new', 'ev']) {
     assert.deepEqual(R.readRivalFromMemory(memoryWith({ a: REAL[id] }), layout), { v: id }, id);
   }
-  assert.equal(R.readRivalFromMemory(memoryWith({ a: REAL.volus }), layout), null, 'evento especial');
+});
+
+await test('`ev` solo con el equipo entero: ni subconjuntos, ni una especie suelta, ni mezclas con otro equipo, ni sin ROM de Cintia', () => {
+  const layout = R.rivalLayout('steven-archive', syms(CINTIA));
+  const ev = REAL.ev;
+  const read = (a, b) => R.readRivalFromMemory(memoryWith({ a, b }), layout);
+  // Togekiss y Garchomp también están en los equipos normales; Spiritomb en los tres.
+  assert.equal(read([442, 468, 445]), null, 'Spiritomb + Togekiss + Garchomp no bastan');
+  assert.equal(read(ev.slice(0, 5)), null, 'a falta de una especie');
+  assert.equal(read(ev, [442]), null, 'con una especie de más (en el otro hueco)');
+  assert.deepEqual(read(ev.slice(0, 3), ev.slice(3)), { v: 'ev' }, 'repartido entre los dos huecos se junta: es el equipo entero');
+  assert.equal(read(REAL.dp, ev.slice(1, 3)), null, 'equipo normal + formas del reservado');
+  const steven = R.rivalLayout('steven-archive', syms(STEVEN));
+  assert.equal(R.readRivalFromMemory(memoryWith({ a: ev }), steven), null, 'la ROM de Steven no conoce `ev`');
+  // Ningún equipo normal es igual al reservado
+  const keys = R.RIVAL_VARIANTS_BY_ROM[CINTIA].map((v) => [...v.species].sort((x, y) => x - y).join());
+  assert.equal(new Set(keys).size, keys.length);
 });
 
 await test('el compañero real de STEVEN, con los equipos en OPPONENT_A y OPPONENT_B o juntos', () => {
@@ -330,6 +346,21 @@ for (const manifest of manifests) {
   });
 
   if (!hasVariants) continue;
+
+  if (game === 'dailycintia') {
+    await test('[dailycintia] la variante reservada se guarda igual que las demás: al empezar, y el día ganado la conserva', async () => {
+      const { recorder, stats } = await boot({ memories: [memoryWith(), memoryWith({ a: REAL.ev })] });
+      daily.markBattleStarted(stats, DATE);
+      await recorder.idle();
+      assert.deepEqual(loadHistory().pending?.rival, { v: 'ev' });
+      daily.recordResult(stats, DATE, true);
+      await recorder.idle();
+      const saved = loadHistory().days[DATE];
+      assert.equal(saved.result, 'won');
+      assert.deepEqual(saved.rival, { v: 'ev' });
+      assert.equal(saved.rom, ROM_OF.dailycintia, 'con la ROM, para poder entender el id');
+    });
+  }
 
   await test(`[${game}] abandono (se cierra al volver a abrir): sin lectura de respaldo`, async () => {
     const { recorder, stats, env } = await boot({ memories: [memoryWith()] });

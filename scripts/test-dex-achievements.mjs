@@ -108,9 +108,65 @@ await test('logro «todos los dailies»: el total sale del catálogo, no está e
   assert.equal(achievementsFor([], {}).complete.done, false, 'catálogo vacío: nada que completar');
 });
 
+const CINTIA_ROM = '131961127d0a9963d831b9dd1fd6eb26056fecd7365548d2d8798d1a9799b929';
+const cintiaGame = games.find((g) => g.id === 'dailycintia');
+const withEv = (days) => ({ [cintiaGame.id]: norm(cintiaGame.id, days) });
+const evDay = (result, extra = {}) => day(result, team([376]), { rom: CINTIA_ROM, rival: { v: 'ev' }, ...extra });
+
+await test('logro oculto: no existe mientras no se gane la variante reservada, ni para quien solo juega días normales', () => {
+  const plain = achievementsFor(catalog, withEv({
+    '2026-12-01': day('won', team([376]), { rom: CINTIA_ROM, rival: { v: 'dp' }, dayNumber: 1 }),
+    '2026-12-02': day('won', team([376]), { rom: CINTIA_ROM, rival: { v: 'new' } }),
+    '2026-12-03': day('won', team([376]), { rom: CINTIA_ROM }),
+  }));
+  assert.deepEqual(plain.secret, [], 'nada oculto que enseñar');
+  assert.deepEqual(achievementsFor(catalog, {}).secret, []);
+  // el resto de la lista es idéntico haya o no días con la variante reservada
+  const base = { '2026-12-01': day('won', team([376]), { rom: CINTIA_ROM, dayNumber: 1 }) };
+  const a = achievementsFor(catalog, withEv(base));
+  const b = achievementsFor(catalog, withEv({ ...base, '2026-12-05': evDay('lost') }));
+  assert.deepEqual({ ...a, secret: null }, { ...b, secret: null });
+});
+
+await test('logro oculto: se desbloquea solo con una victoria con la variante, el primer día que se ganó', () => {
+  const lost = achievementsFor(catalog, withEv({ '2026-12-04': evDay('lost') }));
+  assert.deepEqual(lost.secret, [], 'una derrota no desbloquea');
+  const withManifest = catalog.map((g) => (g.id === cintiaGame.id ? { ...g, manifest: cintiaGame } : g));
+  const ach = achievementsFor(withManifest, withEv({ '2026-12-09': evDay('won'), '2026-12-04': evDay('won'), '2026-12-02': evDay('lost') }));
+  assert.equal(ach.secret.length, 1, 'un solo logro');
+  assert.equal(ach.secret[0].key, 'secret:ev');
+  assert.equal(ach.secret[0].date, '2026-12-04');
+  assert.ok(ach.secret[0].title && ach.secret[0].desc);
+  assert.deepEqual(ach.secret[0].stamp.parts.map((p) => p.path), ['sprites/front/expansion-8fb02c6/493.png'], 'icono de Arceus');
+  // sin la variante guardada (día de antes de guardarla), sin ROM o con la ROM de otro juego: no se inventa
+  const old = day('won', team([376]), { rom: CINTIA_ROM });
+  assert.deepEqual(achievementsFor(catalog, withEv({ '2026-06-09': old })).secret, []);
+  assert.deepEqual(achievementsFor(catalog, withEv({ '2026-06-09': day('won', team([376]), { rival: { v: 'ev' } }) })).secret, [], 'sin ROM no se entiende el id');
+  assert.deepEqual(achievementsFor(catalog, withEv({ '2026-06-09': day('won', team([376]), { rom: 'e17e37919fbd9b613b49e024ab4cac2aa62ac44ab2b6ca8bf3473c447d939ab5', rival: { v: 'ev' } }) })).secret, [], 'la ROM de Steven no tiene `ev`');
+});
+
+await test('la variante reservada no cambia la Pokédex ni las rachas', () => {
+  const normal = norm(cintiaGame.id, { '2026-12-04': day('won', team([376, 130]), { rom: CINTIA_ROM, dayNumber: 1 }) });
+  const withVariant = norm(cintiaGame.id, { '2026-12-04': day('won', team([376, 130]), { rom: CINTIA_ROM, dayNumber: 1, rival: { v: 'ev' } }) });
+  assert.deepEqual(dexFor(withVariant, cintiaGame), dexFor(normal, cintiaGame));
+  assert.deepEqual(streaksFor(withVariant, '2026-12-05'), streaksFor(normal, '2026-12-05'));
+});
+
+await test('cada logro lleva una clave estable (por si un día el servidor los enlaza con insignias)', () => {
+  const ach = achievementsFor(catalog, {});
+  assert.equal(ach.complete.key, 'complete');
+  assert.deepEqual(ach.firstTry.map((f) => f.key), catalog.map((g) => `firstTry:${g.id}`));
+});
+
+await test('la pantalla de logros solo pinta los ocultos que ya se han conseguido', () => {
+  const ui = readFileSync(new URL('../shell/hall-of-fame-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /for \(const sec of ach\.secret\)/);
+  assert.ok(!/\?\?\?/.test(ui), 'sin «???» ni pistas');
+});
+
 await test('no existe el logro «ganar sin perder ningún Pokémon»', () => {
   const ach = achievementsFor(catalog, {});
-  assert.deepEqual(Object.keys(ach).sort(), ['complete', 'firstTry']);
+  assert.deepEqual(Object.keys(ach).sort(), ['complete', 'firstTry', 'secret']);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

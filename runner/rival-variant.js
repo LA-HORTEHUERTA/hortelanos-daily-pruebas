@@ -1,7 +1,7 @@
 // Variante del rival de un día (qué equipo de CINTIA, qué compañero de STEVEN), leída de la RAM al
 // empezar el combate. Se identifica por el EQUIPO ENTERO del rival (las especies de todos sus
 // Pokémon, con repeticiones), nunca por una sola especie: Togekiss está en dos equipos de CINTIA y
-// también en el del evento especial.
+// también en la variante reservada `ev`.
 //
 // - Familia pokeemerald-expansion (lector 'steven-archive'): gParties[MAX_BATTLE_TRAINERS][6] con
 //   B_TRAINER_PLAYER = 0, OPPONENT_A = 1, PARTNER = 2, OPPONENT_B = 3 (include/constants/battle.h
@@ -11,7 +11,7 @@
 //
 // Las variantes van por ROM (SHA-256 de archive/symbols.json): cada compilación puede cambiar los
 // equipos. Un pack nuevo con variantes necesita su entrada (docs/CONTENT_RELEASES.md). Si el
-// equipo leído no coincide exactamente con una sola variante (evento especial, ROM desconocida,
+// equipo leído no coincide exactamente con una sola variante (ROM desconocida,
 // lectura a medias), no hay variante: nunca se adivina.
 //
 // Especies: números de include/constants/species.h de pokeemerald-expansion 8fb02c6. Equipos:
@@ -28,7 +28,9 @@ const S = {
   SKARMORY: 227, BLAZIKEN: 257, SWELLOW: 277, GARDEVOIR: 282, AGGRON: 306, ALTARIA: 334,
   CRADILY: 346, MILOTIC: 350, DUSCLOPS: 356, SALAMENCE: 373, METAGROSS: 376, ROSERADE: 407,
   GASTRODON: 423, SPIRITOMB: 442, GARCHOMP: 445, LUCARIO: 448, TOGEKISS: 468, GLACEON: 471,
-  PORYGON_Z: 474,
+  PORYGON_Z: 474, ARCEUS: 493,
+  // Formas de la expansión (include/constants/species.h de 8fb02c6).
+  DIALGA_ORIGIN: 1069, PALKIA_ORIGIN: 1070, GIRATINA_ORIGIN: 1071,
 };
 
 /**
@@ -44,6 +46,11 @@ export const RIVAL_VARIANTS_BY_ROM = {
       species: [S.SPIRITOMB, S.ROSERADE, S.LUCARIO, S.TOGEKISS, S.MILOTIC, S.GARCHOMP] },
     { id: 'new', label: 'Equipo nuevo', stamp: { species: S.PORYGON_Z },
       species: [S.SPIRITOMB, S.PORYGON_Z, S.GLACEON, S.TOGEKISS, S.LUCARIO, S.GARCHOMP] },
+    // Variante reservada (id neutro `ev`): sello solo en el Hall of Fame, nunca en la tarjeta, y un
+    // logro que no aparece hasta ganarla. Equipo: el reservado del pack de Cintia 0.1.3.
+    { id: 'ev', label: 'Combate secreto', stamp: { species: S.ARCEUS }, hideOnCard: true,
+      achievement: { id: 'ev', title: 'EL DÍA QUE NADIE ESPERABA', desc: 'Has ganado el combate secreto de Daily Cintia.' },
+      species: [S.SPIRITOMB, S.DIALGA_ORIGIN, S.PALKIA_ORIGIN, S.TOGEKISS, S.GARCHOMP, S.GIRATINA_ORIGIN] },
   ],
   // Daily Steven 0.1.11: STEVEN (3 de sus 6, según el compañero) + AURA o BLASCO (3 cada uno).
   'e17e37919fbd9b613b49e024ab4cac2aa62ac44ab2b6ca8bf3473c447d939ab5': [

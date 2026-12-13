@@ -20,7 +20,7 @@
     "dailycintia.png": {
       "pic": "TRAINER_PIC_HOL_CYNTHIA (overlay/data/dailymax_rivals.party: TRAINER_HOL_CYNTHIA)",
       "source": "elhortelanoo/dailycintia patches/hall-of-legends.patch (main): graphics/trainers/front_pics/hol_cynthia.png, aplicado sobre pokeemerald-expansion 8fb02c6",
-      "rom": "Daily Cintia 0.1.3: la paleta está byte a byte en la ROM, y la imagen coincide al 100 % (1405 de 1405 píxeles opacos, color de 5 bits) con una captura del emulador en la presentación del combate (en (144, 8)). El evento especial (dailymax_special) no se usa: la tarjeta muestra siempre a CINTIA."
+      "rom": "Daily Cintia 0.1.3: la paleta está byte a byte en la ROM, y la imagen coincide al 100 % (1405 de 1405 píxeles opacos, color de 5 bits) con una captura del emulador en la presentación del combate (en (144, 8)). La tarjeta muestra siempre a CINTIA."
     },
     "dailysteven-aura.png": {
       "pic": "TRAINER_PIC_MAY (overlay/data/dailymax_rivals.party: TRAINER_HOL_MAY, que el juego llama AURA). Solo para el sello del rival, no para la cabecera.",

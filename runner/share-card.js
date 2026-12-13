@@ -233,8 +233,9 @@ export function cardModel(entry, { game, instagram = null }) {
     room: hofRoomFor(game.id),
     trainer: trainerPicFor(game.id),
     stamp: { ...STAMP, seed: Number(entry.date.replaceAll('-', '')) },
-    // Sello del rival: solo si el día lo trae (fase A) y no pisa el cartel.
-    rivalStamp: entry.rival?.parts?.length && rivalSealFits(banner)
+    // Sello del rival: solo si el día lo trae (fase A), la variante se muestra en la tarjeta y no
+    // pisa el cartel.
+    rivalStamp: entry.rival?.parts?.length && entry.rival.onCard !== false && rivalSealFits(banner)
       ? { view: entry.rival, ...RIVAL_SEAL, seed: Number(entry.date.replaceAll('-', '')) ^ 0x5eed }
       : null,
     filename: cardFileName(game.id, entry.date),
