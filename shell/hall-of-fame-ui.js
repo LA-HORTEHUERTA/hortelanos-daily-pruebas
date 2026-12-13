@@ -9,6 +9,7 @@ import { hallOfFame, readWarnings } from '../runner/hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
 import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
+import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
 import { dexFor, streaksFor } from '../runner/daily-dex.js';
 import { achievementsFor } from '../runner/achievements.js';
 import { today, currentStreaks } from '../runner/daily.js';
@@ -78,6 +79,22 @@ function spriteNode(mon, scale = 1) {
   return img;
 }
 
+/** Miniatura del sello de la variante del rival (la misma placa que la tarjeta, sin girar). */
+function sealThumb(view) {
+  const wrap = el('span', 'hof-seal');
+  wrap.title = view.label;
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', view.label);
+  void renderSeal(document, view, spriteUrl).then((canvas) => {
+    if (!canvas) { wrap.remove(); return; } // sin todas las imágenes, sin sello
+    canvas.className = 'hof-seal-canvas';
+    canvas.style.width = `${SEAL_SIZE * 2}px`;
+    canvas.style.height = `${SEAL_SIZE * 2}px`;
+    wrap.append(canvas);
+  }).catch(() => wrap.remove());
+  return wrap;
+}
+
 function boss(game) {
   return (game.boss || game.manifest?.client?.bossLabel || '').toUpperCase();
 }
@@ -119,6 +136,7 @@ function renderList(game, hof) {
     const head = el('div', 'hof-entry-head');
     head.append(el('span', 'hof-entry-date', prettyDate(entry.date)));
     if (entry.firstWin) head.append(el('span', 'hof-badge', `1.ª VICTORIA CONTRA ${boss(game)}`));
+    if (entry.rival) head.append(sealThumb(entry.rival));
     row.append(head);
     const team = el('div', 'hof-entry-team');
     if (entry.team) for (const mon of entry.team) team.append(spriteNode(mon, 1));

@@ -1,5 +1,5 @@
 {
-  "what": "Imagen del entrenador derrotado (la que sale al empezar el combate), para la tarjeta y el Hall of Fame. 64×64, color 0 transparente, colores de 5 bits.",
+  "what": "Imagen del entrenador derrotado (la que sale al empezar el combate), para la tarjeta y el Hall of Fame (y, en dailysteven-aura/-blasco, solo para el sello de la variante del rival). 64×64, color 0 transparente, colores de 5 bits.",
   "script": "python -I scripts/extract-trainer-pics.py <pokefirered> <pokeemerald-expansion> dailygold-es-reference/patches/pokefirered-dailyred.patch <dailycintia patches/hall-of-legends.patch> runner/sprites/trainers --rom juego=ruta.gba.gz ...",
   "files": {
     "dailyred.png": {
@@ -21,6 +21,16 @@
       "pic": "TRAINER_PIC_HOL_CYNTHIA (overlay/data/dailymax_rivals.party: TRAINER_HOL_CYNTHIA)",
       "source": "elhortelanoo/dailycintia patches/hall-of-legends.patch (main): graphics/trainers/front_pics/hol_cynthia.png, aplicado sobre pokeemerald-expansion 8fb02c6",
       "rom": "Daily Cintia 0.1.3: la paleta está byte a byte en la ROM, y la imagen coincide al 100 % (1405 de 1405 píxeles opacos, color de 5 bits) con una captura del emulador en la presentación del combate (en (144, 8)). El evento especial (dailymax_special) no se usa: la tarjeta muestra siempre a CINTIA."
+    },
+    "dailysteven-aura.png": {
+      "pic": "TRAINER_PIC_MAY (overlay/data/dailymax_rivals.party: TRAINER_HOL_MAY, que el juego llama AURA). Solo para el sello del rival, no para la cabecera.",
+      "source": "rh-hideout/pokeemerald-expansion 8fb02c6: graphics/trainers/front_pics/may.png + graphics/trainers/palettes/may.pal (el sprite de Hoenn «may», no el de Rubí/Zafiro may_rs)",
+      "rom": "Daily Steven 0.1.11: la paleta está byte a byte en la ROM, y la imagen coincide al 100 % (811 de 811 píxeles opacos, color de 5 bits) con una captura del emulador en la presentación de un combate de AURA (seed del 2026-12-13), mientras entra en pantalla"
+    },
+    "dailysteven-blasco.png": {
+      "pic": "TRAINER_PIC_WALLY (overlay/data/dailymax_rivals.party: TRAINER_HOL_WALLY, que el juego llama BLASCO). Solo para el sello del rival, no para la cabecera.",
+      "source": "rh-hideout/pokeemerald-expansion 8fb02c6: graphics/trainers/front_pics/wally.png + graphics/trainers/palettes/wally.pal",
+      "rom": "Daily Steven 0.1.11: la paleta está byte a byte en la ROM, y la imagen coincide al 100 % (755 de 755 píxeles opacos, color de 5 bits) con una captura del emulador en la presentación de un combate de BLASCO (seed del 2026-12-08), mientras entra en pantalla"
     }
   }
 }

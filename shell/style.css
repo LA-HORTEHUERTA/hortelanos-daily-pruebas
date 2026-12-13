@@ -2538,6 +2538,17 @@ body {
   gap: 10px;
 }
 
+.hof-seal {
+  margin-left: auto;
+  line-height: 0;
+}
+
+.hof-seal-canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .hof-entry-date {
   font-size: 16px;
   font-weight: 700;

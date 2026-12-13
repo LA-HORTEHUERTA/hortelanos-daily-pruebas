@@ -9,6 +9,7 @@ import { spindaPixels } from './sprite-variant.js';
 import { drawText, textWidth, GLYPH_H } from './pixel-font.js';
 import { hofRoomFor, ROOM_SCALE } from './hof-backgrounds.js';
 import { trainerPicFor } from './trainer-pics.js';
+import { SEAL_SIZE, loadSealImages, sealPixels } from './rival-stamp.js';
 
 export const CARD_W = 270;
 export const CARD_H = 480;
@@ -41,6 +42,35 @@ export const ROOM_DARKEN = 0.6;
 // Sello con el logo (scripts/make-logo-stamp.py lo deja a 64 px y en la paleta de la tarjeta).
 export const STAMP = { path: 'brand/logo-stamp.png', cx: 228, cy: 441, angle: -7, wear: 0.07 };
 
+// Sello de la variante del rival (fase B): arriba a la derecha, donde no hay nada, girado hacia el
+// otro lado que el logo. El cartel «DÍA N» está centrado y crece con las cifras: el sello solo se
+// dibuja si queda a su derecha (`rivalSealFits`).
+export const RIVAL_SEAL = { cx: 244, cy: 28, angle: 6, wear: 0.04 };
+const BANNER_SCALE = 3;
+const BANNER_PAD = 24;
+
+/** Caja (cuadrada, ya girada) que ocupa el sello del rival. */
+export function rivalSealBox() {
+  const a = (Math.abs(RIVAL_SEAL.angle) * Math.PI) / 180;
+  const box = Math.ceil(SEAL_SIZE * Math.cos(a) + SEAL_SIZE * Math.sin(a)) + 2;
+  const left = Math.round(RIVAL_SEAL.cx - box / 2);
+  const top = Math.round(RIVAL_SEAL.cy - box / 2);
+  return { left, top, right: left + box, bottom: top + box, box };
+}
+
+/** Rectángulo del cartel «DÍA N» (o «VICTORIA») centrado en la tarjeta. */
+export function bannerRect(text) {
+  const w = textWidth(text) * BANNER_SCALE + BANNER_PAD;
+  const h = (GLYPH_H - 2) * BANNER_SCALE + 2 * BANNER_SCALE + 16;
+  const left = Math.round(CARD_W / 2 - w / 2);
+  return { left, top: 12, right: left + w, bottom: 12 + h };
+}
+
+/** ¿Cabe el sello a la derecha del cartel, sin tocarlo? (con 2 px de aire) */
+export function rivalSealFits(bannerText) {
+  return rivalSealBox().left >= bannerRect(bannerText).right + 2;
+}
+
 // Firma de la serie, fija, junto al sello (aparte del @ del jugador, que va con la racha).
 export const SERIES_HANDLE = '@ELHORTELANOO';
 
@@ -49,7 +79,7 @@ export const SERIES_HANDLE = '@ELHORTELANOO';
  * nombre del último Pokémon y dónde caen el sello y la firma. Pura, para poder probarla.
  */
 export function cardLayout(stampSize = { width: 55, height: 56 }) {
-  const bannerH = (GLYPH_H - 2) * 3 + 6 + 16;
+  const bannerH = (GLYPH_H - 2) * BANNER_SCALE + 6 + 16;
   const winY = 12 + bannerH + 6 + (GLYPH_H * 2 + 4) + (GLYPH_H + 2) + (GLYPH_H + 8);
   const cellH = 98;
   const winH = 16 + cellH * 3;
@@ -62,6 +92,7 @@ export function cardLayout(stampSize = { width: 55, height: 56 }) {
     stampBottom: Math.round(STAMP.cy - box / 2) + box,
     stampLeft: Math.round(STAMP.cx - box / 2),
     seriesY: CARD_H - 10,
+    rivalSeal: rivalSealBox(),
   };
 }
 
@@ -178,11 +209,12 @@ export function cardFileName(gameId, date) {
  */
 export function cardModel(entry, { game, instagram = null }) {
   if (!entry?.team?.length) return null;
+  const banner = Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? `DÍA ${entry.dayNumber}` : 'VICTORIA';
   return {
     gameId: game.id,
     title: (game.name || game.id).toUpperCase(),
     boss: (game.boss || '').toUpperCase(),
-    banner: Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? `DÍA ${entry.dayNumber}` : 'VICTORIA',
+    banner,
     date: cardDate(entry.date),
     // El @ del jugador; si es el mismo que la firma de la serie, no se repite.
     instagram: instagram && !sameHandle(instagram, SERIES_HANDLE) ? `@${instagram}` : null,
@@ -201,6 +233,10 @@ export function cardModel(entry, { game, instagram = null }) {
     room: hofRoomFor(game.id),
     trainer: trainerPicFor(game.id),
     stamp: { ...STAMP, seed: Number(entry.date.replaceAll('-', '')) },
+    // Sello del rival: solo si el día lo trae (fase A) y no pisa el cartel.
+    rivalStamp: entry.rival?.parts?.length && rivalSealFits(banner)
+      ? { view: entry.rival, ...RIVAL_SEAL, seed: Number(entry.date.replaceAll('-', '')) ^ 0x5eed }
+      : null,
     filename: cardFileName(game.id, entry.date),
   };
 }
@@ -307,6 +343,19 @@ async function drawStamp(ctx, doc, stamp, resolveUrl) {
   data.data.set(px.data);
   octx.putImageData(data, 0, 0);
   ctx.drawImage(out, Math.round(stamp.cx - px.width / 2), Math.round(stamp.cy - px.height / 2));
+}
+
+async function drawRivalSeal(ctx, doc, seal, resolveUrl) {
+  const images = await loadSealImages(doc, seal.view, resolveUrl);
+  const plate = images ? sealPixels(images) : null;
+  if (!plate) return; // sin todas las imágenes, sin sello: nunca a medias
+  const px = stampPixels(plate, seal.angle, seal.seed, seal.wear);
+  const out = canvasOf(doc, px.width, px.height);
+  const octx = out.getContext('2d');
+  const data = octx.createImageData(px.width, px.height);
+  data.data.set(px.data);
+  octx.putImageData(data, 0, 0);
+  ctx.drawImage(out, Math.round(seal.cx - px.width / 2), Math.round(seal.cy - px.height / 2));
 }
 
 function loadImage(doc, url) {
@@ -421,6 +470,7 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
 
   // Sello del logo, estampado encima de todo, y la firma de la serie debajo.
   if (model.stamp) await drawStamp(ctx, doc, model.stamp, resolveUrl);
+  if (model.rivalStamp) await drawRivalSeal(ctx, doc, model.rivalStamp, resolveUrl);
   if (model.series) {
     text(model.series, model.stamp ? model.stamp.cx : W / 2, CARD_H - 10, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
   }

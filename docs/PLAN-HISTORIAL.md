@@ -478,6 +478,13 @@ Subagente Sonnet sin contexto previo. No encontró identificaciones erróneas (s
 
 Se queda: con el evento especial (sin variante), la lectura se reintenta hasta 6 veces al empezar y otras 6 al acabar, una copia de memoria por segundo. No se ha notado nada jugando, pero podría dar algún tirón en un PC lento.
 
-### Pendiente: fase B (dibujar el sello)
+### Fase B (dibujar el sello): rama `launcher-local/sello-rival`
 
-Se decidirá si entra en la 3.0.0 o en la 3.1.0.
+Decisión de Javier: la fase B no entra en la 3.0.0 (la fase A ya guarda el dato desde el primer día); va en esta rama, creada desde `launcher-local/historial`, que no se toca.
+
+- **Qué se dibuja** (`runner/rival-stamp.js`, `rivalStampView`): Cintia, el sprite frontal de Gastrodon (`dp`), Togekiss (`pt`) o Porygon-Z (`new`); Steven, él y el compañero del día (AURA o BLASCO). Red, Gold, los días sin `rival` y el evento de Cintia no llevan sello (`null`); si falta alguna imagen, tampoco (nunca medio sello).
+- **Imágenes de AURA y BLASCO:** en la ROM son `TRAINER_HOL_MAY` y `TRAINER_HOL_WALLY` (`may.png` y `wally.png` de pokeemerald-expansion 8fb02c6, con su `.pal`). Extraídas con `scripts/extract-trainer-pics.py` a `runner/sprites/trainers/dailysteven-aura.png` y `-blasco.png`. **Comparadas con el combate real** (Daily Steven 0.1.11 en el emulador, semillas del 2026-12-13 para AURA y del 2026-12-08 para BLASCO, color de 5 bits): las dos coinciden al 100 % píxel a píxel (811 de 811 y 755 de 755) en el fotograma en que entran en pantalla; la paleta está byte a byte en la ROM. Cuando se detienen en su sitio, el último tramo de la animación cambia unos pocos píxeles de contorno (93–96 %), igual que ya pasaba con STEVEN (72 %, anotado en `SOURCE.json`).
+- **Cómo se dibuja:** una placa de 45×45 con borde de tinta y filete, con las imágenes reducidas a la mitad (bloques de 2×2, color más repetido, sin mezclas; un contorno casi negro gana siempre) y a escala entera. En la tarjeta va **arriba a la derecha**, girada +6° y con desgaste fijo por fecha como el sello del logo (que gira −7°). Es el único hueco libre: el cartel «DÍA N» está centrado, el entrenador abajo a la izquierda y el pie (@, racha, logo, firma) abajo. El sello solo se dibuja si queda a la derecha del cartel (`rivalSealFits`): cabe hasta «DÍA 9999»; con 5 cifras se omite antes que taparlo.
+- **Hall of Fame:** miniatura (la placa sin girar, ×2) a la derecha de cada entrada que tenga el dato (`sealThumb`). Las entradas sin dato salen como antes.
+- **Pack nuevo:** además de las especies, la entrada de la tabla necesita `stamp` (`docs/CONTENT_RELEASES.md`).
+- **Tests:** `scripts/test-rival-stamp.mjs` (9), con las imágenes reales decodificadas en el propio test. Roturas a propósito, todas detectadas: placa de 41 px (con ella AURA no cabía y salía sin sello, un fallo que vi en las capturas), sin la regla del contorno, sello desplazado sobre el cartel, Hall of Fame sin `rival`, y «medio sello».

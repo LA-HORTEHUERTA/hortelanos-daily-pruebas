@@ -10,10 +10,14 @@
 //   (racha de días): los que se guardaron en el día al registrar la victoria. Un día que no
 //   los tiene (guardado antes) da null: la tarjeta pone «VICTORIA» y no pone racha.
 //
+// - rival: qué dibuja el sello (runner/rival-stamp.js), o null: Red y Gold no tienen variantes y los
+//   días guardados antes de la fase A no traen el dato; salen sin sello.
+//
 // Las victorias anteriores al historial están en los contadores pero no tienen equipo:
 // `withoutTeam` las cuenta para avisarlo en pantalla.
 
 import { teamView } from './history-view.js';
+import { rivalStampView } from './rival-stamp.js';
 import { historySince } from './history.js';
 
 /**
@@ -37,6 +41,8 @@ export function hallOfFame(history, manifest, stats = null) {
       streak: Number.isInteger(day.streak) ? day.streak : null,
       dayNumber: Number.isInteger(day.dayNumber) ? day.dayNumber : null,
       team: teamView(day, manifest),
+      // Sello de la variante del rival (fase B): null si el día no tiene el dato o este juego no lo usa.
+      rival: rivalStampView(day, manifest),
     };
   }).reverse();
   const statsWins = stats?.wins || 0;

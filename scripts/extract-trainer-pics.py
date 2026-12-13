@@ -6,6 +6,8 @@ su ROM (igual que extract-front-sprites.py con los sprites frontales), y comprob
                                              (patches/pokefirered-dailyred.patch, PNG y .pal)
   Daily Steven  TRAINER_PIC_STEVEN           pokeemerald-expansion 8fb02c6: front_pics/steven.png
   Daily Cintia  TRAINER_PIC_HOL_CYNTHIA      patches/hall-of-legends.patch de dailycintia: hol_cynthia.png
+  Steven (sello) TRAINER_PIC_MAY / _WALLY    pokeemerald-expansion 8fb02c6: may.png + may.pal, wally.png + wally.pal
+                 (AURA y BLASCO de Daily Steven; dailysteven-aura.png y dailysteven-blasco.png)
 
 Salida: <out>/<juego>.png, 64×64 RGBA, color 0 transparente, colores de 5 bits.
 Comprobación (--rom juego=ruta.gba[.gz]):
@@ -23,6 +25,9 @@ PICS = {
     'dailygold': {'base': 'pfr', 'index': 115, 'pic': 'TRAINER_PIC_ELITE_FOUR_LANCE (ethan_front_pic)'},
     'dailysteven': {'base': 'exp', 'pic': 'TRAINER_PIC_STEVEN'},
     'dailycintia': {'base': 'exp', 'pic': 'TRAINER_PIC_HOL_CYNTHIA'},
+    # Compañeros de Daily Steven (sello de la tarjeta): AURA = TRAINER_HOL_MAY, BLASCO = TRAINER_HOL_WALLY.
+    'dailysteven-aura': {'base': 'exp', 'pic': 'TRAINER_PIC_MAY (TRAINER_HOL_MAY, «AURA»)'},
+    'dailysteven-blasco': {'base': 'exp', 'pic': 'TRAINER_PIC_WALLY (TRAINER_HOL_WALLY, «BLASCO»)'},
 }
 
 B85 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~'
@@ -77,6 +82,11 @@ def sources(pfr, exp, gold_patch, hol_patch):
     eth_pal = jasc(patch_text(gold_patch, 'graphics/trainers/palettes/ethan_front_pic.pal'))
     stv = Image.open(f'{exp}/graphics/trainers/front_pics/steven.png')
     cyn = Image.open(io.BytesIO(git_literal(hol_patch, 'graphics/trainers/front_pics/hol_cynthia.png')))
+    may = Image.open(f'{exp}/graphics/trainers/front_pics/may.png')
+    wally = Image.open(f'{exp}/graphics/trainers/front_pics/wally.png')
+    # En estos dos la paleta va aparte (palettes/*.pal, JASC).
+    may_pal = jasc(open(f'{exp}/graphics/trainers/palettes/may.pal', encoding='ascii').read())
+    wally_pal = jasc(open(f'{exp}/graphics/trainers/palettes/wally.pal', encoding='ascii').read())
     def png_pal(im):
         p = im.getpalette()[:48]
         return [tuple(p[k:k + 3]) for k in range(0, 48, 3)]
@@ -85,6 +95,8 @@ def sources(pfr, exp, gold_patch, hol_patch):
         'dailygold': (eth, eth_pal),
         'dailysteven': (stv, png_pal(stv)),
         'dailycintia': (cyn, png_pal(cyn)),
+        'dailysteven-aura': (may, may_pal),
+        'dailysteven-blasco': (wally, wally_pal),
     }
 
 def gbapal(pal):
