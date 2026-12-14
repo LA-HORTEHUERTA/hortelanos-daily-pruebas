@@ -320,6 +320,7 @@ setInterval(() => {
 
 async function startRun() {
   if (starting) return;
+  if (touchQuery.matches) exitGuard.arm({ force: true }); // gesto del usuario: la entrada de historial no se salta
   starting = true;
   try {
     checkBrowser();

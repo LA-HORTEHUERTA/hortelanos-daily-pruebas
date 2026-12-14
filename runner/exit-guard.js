@@ -7,16 +7,19 @@ export function battleInProgress({ touch, state, practice, battleSeen, hasResult
 }
 
 /**
- * Gesto/botón de atrás: al empezar el combate se apila una entrada de historial; si el usuario
+ * Gesto/botón de atrás: al pulsar «Jugar» se apila una entrada de historial; si el usuario
  * "retrocede" con el combate en marcha, se vuelve a apilar y se abre el diálogo en lugar de salir.
  * `history` solo necesita pushState y back (se inyecta para poder probarlo).
  */
 export function createExitGuard({ history, isInProgress, openDialog, url = '' }) {
   let armed = false;
   return {
-    /** Llamar cuando el combate pasa a estar en marcha (es idempotente). */
-    arm() {
-      if (armed || !isInProgress()) return false;
+    /**
+     * Apila la entrada de historial (idempotente). Con `force` se hace al pulsar «Jugar», que es un
+     * gesto del usuario: Chrome puede saltarse las entradas creadas sin gesto reciente.
+     */
+    arm({ force = false } = {}) {
+      if (armed || (!force && !isInProgress())) return false;
       history.pushState({ hortelanoExitGuard: true }, '', url);
       armed = true;
       return true;

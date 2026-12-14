@@ -45,6 +45,16 @@ test('arm apila una sola entrada aunque se llame varias veces', () => {
   e.guard.arm(); e.guard.arm(); e.guard.arm();
   assert.equal(e.pushes, 1);
 });
+test('arm con force (al pulsar Jugar) apila aunque aún no haya combate', () => {
+  const e = setup(false);
+  assert.equal(e.guard.arm({ force: true }), true);
+  assert.equal(e.guard.arm({ force: true }), false);
+  assert.equal(e.pushes, 1);
+  // sin combate, atrás deja seguir hacia atrás sin diálogo
+  assert.equal(e.guard.onPopState(), 'leave');
+  assert.equal(e.backs, 1);
+  assert.equal(e.dialogs, 0);
+});
 test('arm no hace nada si no hay combate en marcha', () => {
   const e = setup(false);
   assert.equal(e.guard.arm(), false);
