@@ -35,3 +35,13 @@ export function createLongPress({ ms = LONG_PRESS_MS, onLong, schedule = setTime
     },
   };
 }
+
+// Volumen con el que arranca la sesión. `saved` es lo guardado (cadena o null) y `muted` la marca de
+// silenciado. Sin nada guardado NO es 0 (Number(null) lo era): se usa la marca o el valor por defecto.
+export function initialVolume(saved, muted) {
+  if (saved != null && String(saved).trim() !== '') {
+    const n = Number(saved);
+    if (Number.isFinite(n) && n >= 0 && n <= 100) return n; // incluido 0 si lo eligió el jugador
+  }
+  return muted === '1' ? 0 : DEFAULT_VOLUME;
+}

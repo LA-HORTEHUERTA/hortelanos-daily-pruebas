@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { toggleMute, rememberVolume, createLongPress, DEFAULT_VOLUME, LONG_PRESS_MS } from '../runner/sound-toggle.js';
+import { toggleMute, rememberVolume, createLongPress, initialVolume, DEFAULT_VOLUME, LONG_PRESS_MS } from '../runner/sound-toggle.js';
 
 let ok = 0;
 function test(name, fn) { fn(); ok += 1; console.log(`  ok  ${name}`); }
@@ -24,6 +24,37 @@ test('el deslizador a 0 no borra el último volumen; a otro valor lo actualiza',
   assert.equal(rememberVolume(0, 40), 40);
   assert.equal(rememberVolume(70, 40), 70);
   assert.deepEqual(toggleMute(0, rememberVolume(0, 40)), { volume: 40, lastVolume: 40 });
+});
+
+test('arranque: sin nada guardado es 25 (no 0, como daba Number(null))', () => {
+  assert.equal(initialVolume(null, null), 25);
+  assert.equal(initialVolume(undefined, null), 25);
+  assert.equal(initialVolume('', null), 25);
+  assert.equal(initialVolume(null, '0'), 25);
+});
+test('arranque: silenciado marcado y sin volumen guardado es 0', () => {
+  assert.equal(initialVolume(null, '1'), 0);
+});
+test('arranque: un volumen guardado es el que vale, incluido 0 elegido por el jugador', () => {
+  assert.equal(initialVolume('60', null), 60);
+  assert.equal(initialVolume('100', '0'), 100);
+  assert.equal(initialVolume('0', null), 0);
+  assert.equal(initialVolume('0', '0'), 0);
+  assert.equal(initialVolume('37', '1'), 37);
+});
+test('arranque: un valor guardado roto o fuera de rango se ignora', () => {
+  assert.equal(initialVolume('abc', null), 25);
+  assert.equal(initialVolume('150', null), 25);
+  assert.equal(initialVolume('-3', '1'), 0);
+});
+test('el jugador pone 0 con el deslizador o el icono: al recargar en la misma sesión sigue en 0', () => {
+  // lo que guarda commitVolume: volumen y marca de silenciado
+  const store = {};
+  const commit = (v) => { store.vol = String(v); store.muted = v <= 0 ? '1' : '0'; };
+  commit(0);
+  assert.equal(initialVolume(store.vol, store.muted), 0);
+  commit(toggleMute(0, 40).volume);
+  assert.equal(initialVolume(store.vol, store.muted), 40);
 });
 
 // Reloj falso para la pulsación larga

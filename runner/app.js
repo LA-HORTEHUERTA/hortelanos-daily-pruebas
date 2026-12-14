@@ -3,7 +3,7 @@ import { createSlowMonitor } from './slow-monitor.js';
 import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
-import { DEFAULT_VOLUME, createLongPress, rememberVolume, toggleMute } from './sound-toggle.js';
+import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
 import { loadGameFiles } from './game-files.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -1013,14 +1013,7 @@ async function boot() {
     onRecorded: history.onRecorded,
   });
 
-  const savedVolume = Number(session.get(volumeKey()));
-  if (Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 100) {
-    volume = savedVolume;
-  } else if (session.get(manifest.client.mutedKey) === '1') {
-    volume = 0;
-  } else {
-    volume = 25;
-  }
+  volume = initialVolume(session.get(volumeKey()), session.get(manifest.client.mutedKey));
   lastVolume = rememberVolume(volume, DEFAULT_VOLUME);
 
   const loadedStats = await hydrateStatsFromDisk();
