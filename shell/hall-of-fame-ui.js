@@ -296,7 +296,7 @@ function renderDex(game) {
   // racha, del historial (cuenta desde su primer día).
   const now = shown.stats ? currentStreaks(shown.stats, today()) : { dayStreak: 0, winStreak: 0 };
   const openNote = shown.provisional ? ` El combate del ${prettyDate(shown.provisional, shortFmt).toLowerCase()} sigue sin cerrar: cuenta como día jugado, sin resultado, hasta que vuelvas a entrar en el daily.` : '';
-  ui.note.textContent = `Tu Pokédex y tus mejores rachas cuentan ${sinceText(dex.since ?? best.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí. La racha actual es la de tus contadores, la misma de la pantalla del daily.${openNote}`;
+  ui.note.textContent = `Tu Pokédex y tus mejores rachas cuentan ${sinceText(dex.since ?? best.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí. La racha actual sale de tus contadores, como en la pantalla del daily.${openNote}`;
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();

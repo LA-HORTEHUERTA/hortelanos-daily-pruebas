@@ -28,9 +28,10 @@ function addDays(date, days) {
  */
 export function withPendingDay(history, stats) {
   const p = history?.pending;
-  if (!p || !stats || stats.pending !== p.date || stats.lastPlayed === p.date || history.days?.[p.date]) {
+  if (!p || !stats || stats.pending !== p.date || (stats.lastPlayed && stats.lastPlayed >= p.date)) {
     return { history, stats, provisional: null };
   }
+  // Un día cerrado de esa fecha o posterior: el pendiente ya no sirve (mismo criterio que history.js).
   const latest = Object.keys(history.days ?? {}).sort().at(-1);
   if (latest && p.date <= latest) return { history, stats, provisional: null };
   const day = {

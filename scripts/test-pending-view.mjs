@@ -225,6 +225,14 @@ for (const manifest of manifests) {
     assert.equal(withPendingDay(open, stats).provisional, null, 'los contadores ya lo dan por jugado');
     const later = { ...closed, days: { [NEXT]: closed.days[DATE] } };
     assert.equal(withPendingDay(later, { ...stats, lastPlayed: NEXT }).provisional, null, 'hay un día posterior: el pendiente no sirve');
+    const none = { v: 2, game: g, days: {}, pending };
+    assert.equal(withPendingDay(none, { ...stats, lastPlayed: NEXT }).provisional, null, 'los contadores van por delante del pendiente');
+    // No muta lo que recibe.
+    const h0 = structuredClone(none);
+    const s0 = { ...stats, lastPlayed: '2026-12-11' };
+    const s1 = structuredClone(s0);
+    assert.equal(withPendingDay(none, s0).provisional, DATE);
+    assert.deepEqual([none, s0], [h0, s1]);
   });
 }
 
