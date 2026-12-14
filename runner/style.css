@@ -1376,3 +1376,22 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   .sound-control:not(.is-open) .volume-panel { display: none !important; }
   .sound-control.is-open .volume-panel { display: flex; }
 }
+
+/* Táctil: «Jugar» (y «Reintentar», misma clase) con 44 px de alto como mínimo en cualquier tamaño. */
+@media (pointer: coarse) {
+  .button-play { min-height: 44px; }
+}
+
+/* Horizontal: la flecha «←» sigue viéndose igual, pero su área táctil invisible llega a 44×44. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .back a { position: relative; }
+  .back a::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
