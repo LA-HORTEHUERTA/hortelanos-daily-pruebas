@@ -1362,3 +1362,17 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
     padding-bottom: 0;
   }
 }
+
+/* Sonido en táctil: el volumen no se abre al tocar (eso silencia); se abre con pulsación larga
+   y flota sobre el juego en vez de empujar el resto de la página. En escritorio no cambia nada. */
+@media (pointer: coarse) {
+  .sound-control { position: relative; }
+  .volume-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 6;
+  }
+  .sound-control:not(.is-open) .volume-panel { display: none !important; }
+  .sound-control.is-open .volume-panel { display: flex; }
+}

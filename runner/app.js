@@ -3,6 +3,7 @@ import { createSlowMonitor } from './slow-monitor.js';
 import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
+import { DEFAULT_VOLUME, createLongPress, rememberVolume, toggleMute } from './sound-toggle.js';
 import { loadGameFiles } from './game-files.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -101,6 +102,7 @@ let runDate = null;
 let battleSeen = false;
 let simulating = false; // victoria simulada (dev/simulate.js): no publicar en el ranking
 let volume = 25;
+let lastVolume = DEFAULT_VOLUME; // último volumen con sonido (para reactivarlo tras silenciar)
 let starting = false;
 let titleDate = null;
 let PHASE;
@@ -139,6 +141,10 @@ function setState(state) {
   ui.sound.disabled = !playing;
   if (ui.volume) ui.volume.disabled = !playing;
   ui.fullscreen.disabled = !playing || !canFullscreen();
+  if (!playing) setVolumePanel(false);
+  // Táctil: la pantalla completa se pidió con «Jugar». Fuera de la partida el botón de salir está
+  // desactivado, así que se sale sola (si no, en iPhone, con la simulada, no habría salida).
+  if (touchQuery.matches && state !== 'playing' && state !== 'loading') leaveFullscreen();
 }
 
 function applyVolume() {
@@ -498,7 +504,12 @@ function onClick(button, handler) {
   });
 }
 
-onClick(ui.play, startRun);
+onClick(ui.play, () => {
+  // Táctil: «Jugar» también entra en pantalla completa. Se pide dentro del propio toque (el
+  // navegador exige un gesto) y sin esperar: si falla, la partida empieza igual.
+  if (touchQuery.matches) enterFullscreen();
+  return startRun();
+});
 onClick(ui.retry, startRun);
 
 function archiveEnabled() {
@@ -739,21 +750,58 @@ async function initArchive() {
   }
 }
 
-ui.volume?.addEventListener('input', () => {
-  volume = Number(ui.volume.value);
+function commitVolume(next) {
+  volume = next;
+  lastVolume = rememberVolume(volume, lastVolume);
   session.set(volumeKey(), String(volume));
   if (manifest?.client?.mutedKey) {
     session.set(manifest.client.mutedKey, volume <= 0 ? '1' : '0');
   }
   showVolume();
   applyVolume();
+}
+
+ui.volume?.addEventListener('input', () => {
+  commitVolume(Number(ui.volume.value));
+  if (ui.soundControl?.classList.contains('is-open')) setVolumePanel(true); // mover el deslizador reinicia el plazo
+});
+
+// Táctil: un toque en el icono silencia o reactiva; una pulsación larga abre el deslizador.
+const VOLUME_PANEL_MS = 4000; // se cierra solo: flota sobre el juego y puede tapar parte del mando
+let volumePanelTimer = null;
+function setVolumePanel(open) {
+  clearTimeout(volumePanelTimer);
+  volumePanelTimer = open ? setTimeout(() => setVolumePanel(false), VOLUME_PANEL_MS) : null;
+  ui.soundControl?.classList.toggle('is-open', open);
+  if (touchQuery.matches) ui.sound.setAttribute('aria-expanded', String(open));
+}
+
+const soundPress = createLongPress({ onLong: () => setVolumePanel(true) });
+ui.sound.addEventListener('pointerdown', () => {
+  if (touchQuery.matches && !ui.sound.disabled) soundPress.start();
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+  ui.sound.addEventListener(type, () => soundPress.end());
+}
+ui.sound.addEventListener('contextmenu', (event) => { if (touchQuery.matches) event.preventDefault(); });
+ui.sound.addEventListener('click', () => {
+  if (!touchQuery.matches) return; // escritorio: el botón no hace nada por sí mismo
+  if (soundPress.consume()) return; // era una pulsación larga: ya abrió el volumen
+  const next = toggleMute(volume, lastVolume);
+  lastVolume = next.lastVolume;
+  commitVolume(next.volume);
+});
+document.addEventListener('pointerdown', (event) => {
+  if (touchQuery.matches && ui.soundControl && !ui.soundControl.contains(event.target)) setVolumePanel(false);
 });
 
 if (ui.soundControl) {
   ui.soundControl.addEventListener('mouseenter', () => {
+    if (touchQuery.matches) return; // en táctil el volumen se abre con pulsación larga
     if (!ui.sound.disabled) ui.sound.setAttribute('aria-expanded', 'true');
   });
   ui.soundControl.addEventListener('mouseleave', () => {
+    if (touchQuery.matches) return;
     ui.sound.setAttribute('aria-expanded', 'false');
   });
 }
@@ -763,6 +811,7 @@ function showVolume() {
   if (ui.volume) ui.volume.value = String(volume);
   if (ui.volumeValue) ui.volumeValue.textContent = String(volume);
   ui.sound.setAttribute('aria-pressed', String(silent));
+  if (touchQuery.matches) ui.sound.setAttribute('aria-label', silent ? 'Activar sonido' : 'Silenciar');
   const on = ui.sound.querySelector('.icon-sound-on');
   const off = ui.sound.querySelector('.icon-sound-off');
   if (on) on.hidden = silent;
@@ -782,21 +831,44 @@ function showFullscreen() {
   if (exit) exit.hidden = !active;
 }
 
+// Entra en pantalla completa: la real si se puede; si no (iPhone, o la rechaza), la simulada.
+// Nunca lanza ni espera: lo que pase aquí no debe frenar el juego.
+function enterFullscreen() {
+  if (fullscreenActive()) return;
+  const simulate = () => {
+    if (!touchQuery.matches) return;
+    pseudoFullscreen = true;
+    showFullscreen();
+  };
+  if (!document.fullscreenEnabled) {
+    simulate();
+    return;
+  }
+  try {
+    Promise.resolve($('console').requestFullscreen()).catch(simulate);
+  } catch {
+    simulate();
+  }
+}
+
+function leaveFullscreen() {
+  if (document.fullscreenElement) {
+    try { Promise.resolve(document.exitFullscreen()).catch(() => {}); } catch { /* ya no está */ }
+  }
+  if (pseudoFullscreen) {
+    pseudoFullscreen = false;
+    showFullscreen();
+  }
+}
+
 onClick(ui.fullscreen, () => {
   if (document.fullscreenElement) {
     document.exitFullscreen();
   } else if (pseudoFullscreen) {
     pseudoFullscreen = false;
     showFullscreen();
-  } else if (document.fullscreenEnabled) {
-    $('console').requestFullscreen().catch(() => {
-      if (!touchQuery.matches) return;
-      pseudoFullscreen = true;
-      showFullscreen();
-    });
   } else {
-    pseudoFullscreen = true;
-    showFullscreen();
+    enterFullscreen();
   }
 });
 
@@ -949,6 +1021,7 @@ async function boot() {
   } else {
     volume = 25;
   }
+  lastVolume = rememberVolume(volume, DEFAULT_VOLUME);
 
   const loadedStats = await hydrateStatsFromDisk();
   // Antes de settleAbandonedGame: así una partida abandonada se guarda con el equipo
