@@ -264,11 +264,19 @@ await test('aviso: claves repetidas no se cuentan dos veces y nextSeen va ordena
   assert.equal(newAchievements(JSON.stringify(['a', 'a', 7, null]), ['a', 'b'], true).count, 1);
 });
 
-await test('aviso: sin historial no hay aviso (pero se calcula lo que se guardaría)', () => {
+await test('aviso: sin historial no hay aviso ni se guarda nada', () => {
   const r = newAchievements(null, [], false);
-  assert.deepEqual([r.count, r.first, r.nextSeen], [0, true, '[]']);
+  assert.deepEqual([r.count, r.first, r.nextSeen], [0, true, null]); // sin historial no se guarda nada
   assert.equal(newAchievements(null, ['a'], false).count, 0);
   assert.equal(noticeText(r), null);
+});
+
+await test('aviso: lo visto se acumula (una apertura con datos incompletos no hace que vuelva a salir como nuevo)', () => {
+  const r = newAchievements(JSON.stringify(['a', 'b', 'c']), ['a'], true); // p. ej. un daily sin leer
+  assert.equal(r.count, 0);
+  assert.equal(r.nextSeen, JSON.stringify(['a', 'b', 'c']));
+  assert.equal(newAchievements(r.nextSeen, ['a', 'b', 'c'], true).count, 0);
+  assert.equal(newAchievements(r.nextSeen, ['a', 'b', 'c', 'd'], true).count, 1);
 });
 
 await test('aviso: textos, singular y plural, y nada si X no es positivo', () => {

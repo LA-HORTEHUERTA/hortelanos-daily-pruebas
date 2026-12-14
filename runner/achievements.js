@@ -23,7 +23,7 @@ import { rivalStampView } from './rival-stamp.js';
 import { dexFor, streaksFor } from './daily-dex.js';
 import { teamView } from './history-view.js';
 // Umbrales de los logros que dependen del tamaño del pool de equipos (especies distintas, victorias
-// con la misma especie), calibrados con el pool (386 especies en Red, Gold y Steven; 493 en Cintia).
+// con la misma especie), calibrados con el tamaño de los pools de hoy (unas 400-500 especies por daily).
 // FIJADOS: el umbral forma parte de la clave (`dex:<daily>:<n>`), así que no se cambian.
 // Las definiciones leen estas constantes (no hay copias de los números).
 export const DEX_TIERS = [{ n: 25, tier: 'bronze' }, { n: 100, tier: 'silver' }, { n: 250, tier: 'gold' }, { n: 300, tier: 'master', hidden: true }];

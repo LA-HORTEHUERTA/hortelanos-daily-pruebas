@@ -342,13 +342,17 @@ function renderDex(game) {
 }
 
 /** Aviso de logros nuevos: se calcula una vez por apertura de la ventana y se repinta igual. */
-function achievementsNotice(doneKeys, hasHistory) {
+function achievementsNotice(doneKeys, hasHistory, complete) {
   if (state.achNotice !== undefined) return state.achNotice;
   let raw = null;
   try { raw = localStorage.getItem(SEEN_KEY); } catch { /* sin almacenamiento: como la primera vez */ }
   const res = newAchievements(raw, doneKeys, hasHistory);
   state.achNotice = noticeText(res);
-  try { localStorage.setItem(SEEN_KEY, res.nextSeen); } catch { /* no es progreso: si no se guarda, no pasa nada */ }
+  // Solo se guarda con todos los dailies leídos: con alguno bloqueado o sin poder leer del disco,
+  // lo calculado está incompleto y no debe contar como «visto».
+  if (res.nextSeen !== null && complete) {
+    try { localStorage.setItem(SEEN_KEY, res.nextSeen); } catch { /* no es progreso: si no se guarda, no pasa nada */ }
+  }
   return state.achNotice;
 }
 
@@ -433,7 +437,7 @@ function renderAchievements() {
   ui.list.replaceChildren();
   const stamps = stampsView(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
   const hasHistory = Object.values(histories).some((h) => Object.keys(h?.days ?? {}).length > 0);
-  const notice = achievementsNotice(stamps.doneKeys, hasHistory);
+  const notice = achievementsNotice(stamps.doneKeys, hasHistory, state.games.every((g) => !state.data[g.id]?.blocked && !state.data[g.id]?.diskError));
   if (notice) ui.list.append(el('p', 'hof-ach-new', notice));
   const card = (title, desc, done, extra) => {
     const c = el('section', `hof-ach${done ? ' hof-ach-done' : ''}`);

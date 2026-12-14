@@ -150,8 +150,10 @@ export function sinceLabel(since) {
  * Logros nuevos desde la última vez que se abrió la vista.
  * @param {string|null} seenRaw lo guardado en localStorage (JSON de claves) o null
  * @param {string[]} doneKeys claves conseguidas ahora
- * @param {boolean} hasHistory ¿hay algún día guardado? Sin historial no se avisa de nada
- * @returns {{ count: number, first: boolean, nextSeen: string }}
+ * @param {boolean} hasHistory ¿hay algún día guardado? Sin historial no se avisa de nada ni se guarda
+ * @returns {{ count: number, first: boolean, nextSeen: string|null }} nextSeen: lo que hay que
+ *   guardar (lo visto antes más lo conseguido ahora: una clave vista no vuelve a contar como nueva
+ *   aunque una apertura con datos incompletos no la calcule), o null si no hay que guardar nada.
  */
 export function newAchievements(seenRaw, doneKeys, hasHistory) {
   let seen = null;
@@ -163,7 +165,8 @@ export function newAchievements(seenRaw, doneKeys, hasHistory) {
   }
   const keys = sortedUnique(doneKeys);
   const count = hasHistory ? keys.filter((k) => !seen?.has(k)).length : 0;
-  return { count, first: seen === null, nextSeen: JSON.stringify(keys) };
+  const nextSeen = hasHistory ? JSON.stringify(sortedUnique([...(seen ?? []), ...keys])) : null;
+  return { count, first: seen === null, nextSeen };
 }
 
 /** Texto del aviso de logros nuevos, o null si no hay nada que avisar. */
