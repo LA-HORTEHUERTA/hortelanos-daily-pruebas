@@ -149,8 +149,10 @@ await test('Daily Steven y Daily Cintia usan el bloque de archivo de expansion',
 });
 
 await test('sin pack publicado (sin formato de archivo) no hay lector', () => {
-  assert.equal(teamReaderFor(manifests.dailysteven), null);
-  assert.equal(teamReaderFor(manifests.dailycintia), null);
+  // El repo de esta rama ya trae los packs; se simula el marcador sin `archive`.
+  const sinArchivo = (m) => { const { archive, ...resto } = m; return resto; };
+  assert.equal(teamReaderFor(sinArchivo(manifests.dailysteven)), null);
+  assert.equal(teamReaderFor(sinArchivo(manifests.dailycintia)), null);
 });
 
 await test('un daily nuevo con un formato conocido entra sin código; uno desconocido, no', () => {

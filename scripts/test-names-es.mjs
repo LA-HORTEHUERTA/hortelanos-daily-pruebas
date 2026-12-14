@@ -72,8 +72,9 @@ await test('sin tabla para esa ROM o lector desconocido → null (se usará el n
   assert.equal(namesTableFor({ reader: 'steven-archive' }), null);
   assert.equal(namesTableFor({ reader: 'otro' }), null);
   assert.equal(namesTableFor(), null);
-  // Los manifests del repo de Steven/Cintia aún no tienen pack: sin lector, sin tabla.
-  assert.equal(namesTableFor(ctxFor(manifests.dailysteven)), null);
+  // Un manifest de Steven sin pack (sin `archive`): sin lector, sin tabla. El repo de esta rama ya trae el pack.
+  const { archive, ...sinPack } = manifests.dailysteven;
+  assert.equal(namesTableFor(ctxFor(sinPack)), null);
 });
 
 await test('un daily nuevo de Rojo Fuego entra sin código', () => {

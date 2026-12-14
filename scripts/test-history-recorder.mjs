@@ -295,7 +295,8 @@ for (const manifest of manifests) {
 }
 
 await test('pack sin formato de archivo (Steven/Cintia del repo): día sin equipo y sin lecturas', async () => {
-  const manifest = repoManifests.find((m) => m.id === 'dailysteven');
+  // El repo de esta rama ya trae el pack de Steven; se simula el marcador sin `archive`.
+  const { archive, ...manifest } = repoManifests.find((m) => m.id === 'dailysteven');
   const { recorder, stats, reads } = await boot(manifest);
   daily.markBattleStarted(stats, DATE);
   await recorder.idle();
