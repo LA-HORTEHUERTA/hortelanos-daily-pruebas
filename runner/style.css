@@ -1052,3 +1052,232 @@ kbd {
 @media (pointer: coarse) and (orientation: portrait) {
   .slow-note { margin: 0 var(--gutter) 8px; }
 }
+
+/* Botón de pantalla completa: en táctil lleva etiqueta, fondo claro y borde, para que se vea. */
+.fs-label { display: none; }
+
+@media (pointer: coarse) {
+  #fullscreen {
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 14px 0 10px;
+    gap: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #3a4f66;
+    border-color: #9db3c9;
+    color: #fff;
+  }
+  #fullscreen:disabled { opacity: 0.6; }
+  .fs-label { display: inline; font: 600 14px/1 var(--font-pixel); white-space: nowrap; }
+}
+
+/* Pantalla completa en táctil (real o simulada en iPhone): la consola ocupa toda la pantalla. */
+html.fs-lock, html.fs-lock body { overflow: hidden; }
+
+@media (pointer: coarse) {
+  .console.is-fs {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    margin: 0;
+    padding: 0;
+    background: var(--bezel);
+    color: var(--on-dark);
+  }
+}
+
+/* Vertical en pantalla completa: mismo reparto (juego arriba, mando abajo) a pantalla entera. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .console.is-fs {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    justify-content: stretch;
+    align-content: stretch;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .console.is-fs .stage {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    background: var(--bezel);
+  }
+
+  .console.is-fs .toolbar {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-left: max(var(--gutter), env(safe-area-inset-left));
+    padding-right: max(var(--gutter), env(safe-area-inset-right));
+  }
+
+  .console.is-fs .bezel { width: 100%; padding: 0; border-radius: 0; }
+  .console.is-fs .guide { display: none; }
+}
+
+/* Horizontal: el juego a toda la altura y centrado (3:2, sin deformar); los mandos van en las
+   franjas libres de los lados y, si pisan la imagen, son semitransparentes. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .app { max-width: none; padding: 0; }
+
+  .masthead {
+    position: absolute;
+    z-index: 4;
+    margin: 0;
+    top: max(6px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+  }
+  .masthead .title { display: none; }
+  .back { margin: 0; }
+  .back a {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(26, 36, 48, 0.7);
+    color: var(--on-dark);
+    font-size: 12px;
+    line-height: 1.2;
+    text-decoration: none;
+  }
+
+  .console {
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bezel);
+  }
+
+  .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    height: 100%;
+  }
+
+  .bezel {
+    width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150vh);
+    width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150dvh);
+    padding: 0;
+    border-radius: 0;
+  }
+  .screen { border-radius: 0; }
+
+  .toolbar {
+    position: absolute;
+    z-index: 4;
+    top: max(6px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    flex-direction: row;
+    gap: 8px;
+    padding: 0;
+  }
+  .toolbar .icon-button {
+    background: rgba(26, 36, 48, 0.6);
+    border-color: rgba(157, 179, 201, 0.7);
+    color: var(--on-dark);
+  }
+  #fullscreen { padding: 0; width: 44px; }
+  .fs-label { display: none; }
+
+  .pad {
+    --dp: min(150px, 38vh);
+    --dp: min(150px, 38dvh);
+    --btn: min(68px, 17vh);
+    --btn: min(68px, 17dvh);
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: block;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .dpad, .face, .pad-pill { pointer-events: auto; }
+
+  .dpad {
+    position: absolute;
+    left: max(14px, env(safe-area-inset-left));
+    top: 50%;
+    width: var(--dp);
+    height: var(--dp);
+    transform: translateY(-50%);
+  }
+  .dpad-arm { width: calc(var(--dp) / 3); height: calc(var(--dp) / 3); background: rgba(58, 79, 102, 0.72); }
+  .dpad-up, .dpad-down { left: calc(var(--dp) / 3); }
+  .dpad-left, .dpad-right { top: calc(var(--dp) / 3); }
+  .dpad-center { left: calc(var(--dp) / 3); top: calc(var(--dp) / 3); }
+  .dpad[data-dir="up"] .dpad-up,
+  .dpad[data-dir="down"] .dpad-down,
+  .dpad[data-dir="left"] .dpad-left,
+  .dpad[data-dir="right"] .dpad-right { background: var(--crimson); }
+
+  .face {
+    position: absolute;
+    right: max(14px, env(safe-area-inset-right));
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    gap: 12px;
+    padding: 0;
+  }
+  .pad-button {
+    width: var(--btn);
+    height: var(--btn);
+    font-size: 26px;
+    background: rgba(58, 79, 102, 0.72);
+  }
+  .pad-a { transform: translateY(calc(var(--btn) * -0.37)); }
+  .pad-button.is-down, .pad-pill.is-down { background: var(--crimson); }
+
+  .meta { display: contents; }
+  .pad-pill {
+    position: absolute;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    min-width: 0;
+    padding: 8px 14px;
+    font-size: 12px;
+    background: rgba(77, 99, 124, 0.7);
+  }
+  .pad-pill[data-button="select"] { left: max(20px, calc(env(safe-area-inset-left) + 8px)); }
+  .pad-pill[data-button="start"] { right: max(20px, calc(env(safe-area-inset-right) + 8px)); }
+
+  .slow-note { margin: 0; border-radius: 0; }
+  .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
+
+  /* Pantalla completa en horizontal: anula el ancho y el centrado pensados para escritorio. */
+  .console.is-fs {
+    display: block;
+    padding: 0;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .console.is-fs .stage {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+  }
+
+  .console.is-fs .bezel {
+    width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150vh);
+    width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150dvh);
+    padding: 0;
+  }
+}
+
+/* Sin zoom por doble toque ni pellizco al usar el mando (en iPhone `touch-action: none` no basta). */
+.pad, .pad *, .toolbar, .toolbar * {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pad, .pad * { touch-action: none; }

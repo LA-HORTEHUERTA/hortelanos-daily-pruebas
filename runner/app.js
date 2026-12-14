@@ -78,6 +78,13 @@ const session = {
   set(key, value) { try { sessionStorage.setItem(key, value); } catch { /* */ } },
 };
 
+// Pantalla completa: la API real si el navegador la ofrece; si no (iPhone), en táctil se simula
+// ocupando toda la página (clase is-fs). El estado del emulador no se toca en ningún caso.
+const touchQuery = window.matchMedia('(pointer: coarse)');
+let pseudoFullscreen = false;
+const canFullscreen = () => Boolean(document.fullscreenEnabled) || touchQuery.matches;
+const fullscreenActive = () => Boolean(document.fullscreenElement) || pseudoFullscreen;
+
 let manifest = null;
 let packBase = null;
 let protocol = null;
@@ -128,7 +135,7 @@ function setState(state) {
   const playing = state === 'playing';
   ui.sound.disabled = !playing;
   if (ui.volume) ui.volume.disabled = !playing;
-  ui.fullscreen.disabled = !playing || !document.fullscreenEnabled;
+  ui.fullscreen.disabled = !playing || !canFullscreen();
 }
 
 function applyVolume() {
@@ -723,7 +730,11 @@ function showVolume() {
 }
 
 function showFullscreen() {
-  const active = Boolean(document.fullscreenElement);
+  const active = fullscreenActive();
+  $('console').classList.toggle('is-fs', active);
+  document.documentElement.classList.toggle('fs-lock', pseudoFullscreen);
+  const label = $('fs-label');
+  if (label) label.textContent = active ? 'Salir' : 'Pantalla completa';
   ui.fullscreen.setAttribute('aria-label', active ? 'Salir de pantalla completa' : 'Pantalla completa');
   const enter = ui.fullscreen.querySelector('.icon-fs-enter');
   const exit = ui.fullscreen.querySelector('.icon-fs-exit');
@@ -732,8 +743,21 @@ function showFullscreen() {
 }
 
 onClick(ui.fullscreen, () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else $('console').requestFullscreen().catch(() => {});
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else if (pseudoFullscreen) {
+    pseudoFullscreen = false;
+    showFullscreen();
+  } else if (document.fullscreenEnabled) {
+    $('console').requestFullscreen().catch(() => {
+      if (!touchQuery.matches) return;
+      pseudoFullscreen = true;
+      showFullscreen();
+    });
+  } else {
+    pseudoFullscreen = true;
+    showFullscreen();
+  }
 });
 
 document.addEventListener('fullscreenchange', showFullscreen);
@@ -770,6 +794,16 @@ function resumeAudio() {
 }
 window.addEventListener('pointerdown', resumeAudio);
 window.addEventListener('keydown', resumeAudio);
+
+// Sin zoom por doble toque ni pellizco sobre el mando: iOS ignora `touch-action: none`.
+const padElement = document.querySelector('.pad');
+for (const type of ['touchstart', 'touchmove', 'touchend']) {
+  padElement?.addEventListener(type, (event) => { if (event.cancelable) event.preventDefault(); }, { passive: false });
+}
+document.addEventListener('gesturestart', (event) => event.preventDefault());
+document.addEventListener('dblclick', (event) => {
+  if (event.target instanceof Element && event.target.closest('.pad, .toolbar')) event.preventDefault();
+});
 
 for (const button of document.querySelectorAll('[data-button]')) {
   const release = () => {
@@ -886,7 +920,7 @@ async function boot() {
   setState('title');
   showVolume();
   showFullscreen();
-  ui.fullscreen.hidden = !document.fullscreenEnabled;
+  ui.fullscreen.hidden = !canFullscreen();
   await initArchive();
 
   window.hortelano = {
