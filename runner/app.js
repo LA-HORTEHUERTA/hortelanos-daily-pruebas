@@ -1,4 +1,5 @@
 import { Nostalgist } from './vendor/nostalgist.js';
+import { createSlowMonitor } from './slow-monitor.js';
 import { loadGameFiles } from './game-files.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -146,7 +147,39 @@ function checkBrowser() {
   }
 }
 
+// Aviso de lentitud: una vez por sesión, cerrable, fuera del área de juego.
+const SLOW_NOTE_KEY = 'hortelano:slow-note-shown';
+const slowMonitor = createSlowMonitor();
+let slowFrame = 0;
+
+function slowWatchTick(now) {
+  slowFrame = requestAnimationFrame(slowWatchTick);
+  if (document.hidden) return;
+  if (slowMonitor.tick(now)) {
+    stopSlowWatch();
+    if (session.get(SLOW_NOTE_KEY)) return;
+    session.set(SLOW_NOTE_KEY, '1');
+    $('slow-note').hidden = false;
+  }
+}
+
+function startSlowWatch() {
+  if (slowFrame || session.get(SLOW_NOTE_KEY)) return;
+  slowMonitor.reset();
+  slowFrame = requestAnimationFrame(slowWatchTick);
+}
+
+function stopSlowWatch() {
+  if (slowFrame) cancelAnimationFrame(slowFrame);
+  slowFrame = 0;
+}
+
+onClick($('slow-note-close'), () => { $('slow-note').hidden = true; });
+document.addEventListener('visibilitychange', () => slowMonitor.reset());
+document.addEventListener('fullscreenchange', () => slowMonitor.reset());
+
 function stopEmulator() {
+  stopSlowWatch();
   clearInterval(pollTimer);
   pollTimer = null;
   readGame = null;
@@ -344,6 +377,7 @@ async function startRun() {
     setState('playing');
     applyVolume();
     showVolume();
+    startSlowWatch();
   } catch (err) {
     console.error(err);
     stopEmulator();

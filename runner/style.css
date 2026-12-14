@@ -1022,3 +1022,33 @@ kbd {
     align-items: stretch;
   }
 }
+
+/* Aviso de lentitud: va sobre la consola, nunca encima del juego. */
+.slow-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--crimson);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.slow-note p { margin: 0; flex: 1; }
+
+.slow-note-close {
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 700 18px/1 var(--font-body);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .slow-note { margin: 0 var(--gutter) 8px; }
+}
