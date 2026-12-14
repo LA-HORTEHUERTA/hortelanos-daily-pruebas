@@ -13,6 +13,7 @@ import {
   progressFileName,
 } from '../runner/progress-transfer.js';
 import { createProgressStore, gamesFromCatalog } from './progress-store.js';
+import { deviceText } from './device-text.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,10 @@ async function progressStore() {
   const disk = isDesktop() ? { load: loadPlayerStats, save: savePlayerStats } : null;
   return createProgressStore({ disk });
 }
+
+// En táctil el menú habla de «dispositivo», no de «PC» (solo texto visible).
+const touchQuery = window.matchMedia('(pointer: coarse)');
+const dev = (text) => deviceText(text, touchQuery.matches);
 
 function currentGames() {
   return gamesFromCatalog(getCatalog());
@@ -141,7 +146,7 @@ async function exportProgress() {
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text != null) node.textContent = text;
+  if (text != null) node.textContent = dev(text);
   return node;
 }
 
@@ -192,7 +197,7 @@ function renderPlan(plan, games) {
     for (const w of g.warnings) ui.warnings.append(el('li', null, `${gameName(games, g.id)}: ${w}`));
     ui.summary.append(card);
   }
-  ui.instagram.textContent = plan.instagram.notice || '';
+  ui.instagram.textContent = dev(plan.instagram.notice || '');
   ui.instagram.hidden = !plan.instagram.notice;
   for (const w of plan.warnings) ui.warnings.append(el('li', null, w));
   if (plan.hasChanges) {
@@ -207,9 +212,9 @@ function openModal(mode) {
   const importing = mode === 'import';
   if (!importing) ui.instagram.hidden = true;
   ui.modalTitle.textContent = importing ? 'Importar progreso' : 'Deshacer la importación';
-  ui.modalNote.textContent = importing
+  ui.modalNote.textContent = dev(importing
     ? 'Antes de importar se guarda una copia de lo que hay en este PC, para poder deshacerlo.'
-    : 'Vuelve a dejar el progreso de este PC como estaba antes de importar.';
+    : 'Vuelve a dejar el progreso de este PC como estaba antes de importar.');
   ui.confirm.textContent = importing ? 'Importar' : 'Deshacer';
   if (!ui.modal.open) ui.modal.showModal();
 }
@@ -278,7 +283,7 @@ async function confirmImport() {
     if (planKey(fresh) !== planKey(pending.plan)) {
       pending = { ...pending, plan: fresh };
       renderPlan(fresh, pending.games);
-      ui.modalStatus.textContent = 'Algo ha cambiado en este PC mientras tanto: revisa el resumen y vuelve a confirmar.';
+      ui.modalStatus.textContent = dev('Algo ha cambiado en este PC mientras tanto: revisa el resumen y vuelve a confirmar.');
       return;
     }
     const { applied, diskErrors } = await progress.applyImport(fresh, pending.games);
@@ -376,6 +381,8 @@ export function progressModalOpen() {
 
 export function initProgressPanel({ catalog, launcherVersion }) {
   if (!ui.exportBtn || !ui.modal) return;
+  // Táctil: el texto fijo del panel también habla de «dispositivo» (en escritorio no se toca nada).
+  for (const node of document.querySelectorAll('[data-device-text]')) node.textContent = dev(node.textContent);
   getCatalog = catalog;
   getLauncherVersion = launcherVersion;
   ui.exportBtn.addEventListener('click', () => void exportProgress());

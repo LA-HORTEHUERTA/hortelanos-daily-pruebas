@@ -38,6 +38,9 @@ const bootLog = document.getElementById('boot-log');
 const bootSection = document.getElementById('boot');
 const menuSection = document.getElementById('menu');
 const gameList = document.getElementById('game-list');
+const playBtn = document.getElementById('play-btn');
+// Táctil: sin teclado, así que ni leyenda de teclas ni textos que hablen de teclas.
+const touchQuery = window.matchMedia('(pointer: coarse)');
 const menuStatus = document.getElementById('menu-status');
 const shell = document.getElementById('shell');
 const updateBar = document.getElementById('update-bar');
@@ -193,7 +196,7 @@ async function runBoot() {
   }
   await sleep(150);
   bootLog.textContent += 'Press START\n';
-  setBootHint('Pulsa Enter o haz clic para continuar');
+  setBootHint(touchQuery.matches ? 'Toca para continuar' : 'Pulsa Enter o haz clic para continuar');
   await sleep(250);
   showMenu();
 }
@@ -734,13 +737,18 @@ function renderList() {
   renderDisplay();
 }
 
+// Botón «Jugar» (solo se ve en táctil): entrar a un daily sin depender de volver a tocar el entrenador.
+playBtn?.addEventListener('click', () => void launchSelected());
+
 async function launchSelected() {
   const game = games[selected];
   if (!game) return;
   if (!game.playable) {
     const upd = contentUpdates.find((u) => u.gameId === game.id && u.downloadUrl);
     if (upd) {
-      menuStatus.textContent = `${game.name}: Sin ROM local. Pulsa U para descargar el content pack.`;
+      menuStatus.textContent = touchQuery.matches
+        ? `${game.name}: Sin ROM local.`
+        : `${game.name}: Sin ROM local. Pulsa U para descargar el content pack.`;
       return;
     }
     menuStatus.textContent = `${game.name}: ${game.reason}. Ver docs/PROTOCOL.md y Releases del repo fuente.`;
@@ -1060,7 +1068,7 @@ async function syncUpdatesOnOpen() {
       });
     } catch (err) {
       menuStatus.textContent = errorText(err);
-      setUpdateStatus('Fallo al actualizar packs — pulsa U para reintentar');
+      setUpdateStatus(touchQuery.matches ? 'Fallo al actualizar packs' : 'Fallo al actualizar packs — pulsa U para reintentar');
       if (updateBtn) {
         updateBtn.hidden = false;
         updateBtn.textContent = 'Reintentar packs (U)';
@@ -1419,7 +1427,7 @@ loadCatalogFromFetch()
       return;
     }
 
-    setBootHint('Pulsa Enter o haz clic para saltar');
+    setBootHint(touchQuery.matches ? 'Toca para saltar' : 'Pulsa Enter o haz clic para saltar');
     return runBoot();
   })
   .catch((err) => {

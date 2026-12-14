@@ -348,6 +348,7 @@
           </article>
 
           <ul class="trainer-rail" id="game-list" role="listbox" aria-label="Entrenadores"></ul>
+          <button type="button" class="play-btn" id="play-btn">Jugar</button>
         </div>
 
         <aside class="rank-stage" aria-label="Usuario y ranking">
@@ -391,11 +392,11 @@
           <section class="ranking-panel progress-panel" id="progress-panel" aria-labelledby="progress-title">
             <header class="ranking-head">
               <h3 class="ranking-title" id="progress-title">Tu progreso</h3>
-              <p class="ranking-status">Guardado en este PC</p>
+              <p class="ranking-status" data-device-text>Guardado en este PC</p>
             </header>
             <button type="button" class="ranking-tab hof-open" id="hof-open" aria-haspopup="dialog" aria-controls="hof-modal">Hall of Fame · Pokédex · Logros</button>
-            <p class="progress-copy">Pásalo a otro PC con un archivo: estadísticas e historial de cada daily.</p>
-            <p class="progress-copy progress-export-warning">No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono.</p>
+            <p class="progress-copy" data-device-text>Pásalo a otro PC con un archivo: estadísticas e historial de cada daily.</p>
+            <p class="progress-copy progress-export-warning" data-device-text>No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono.</p>
             <div class="ranking-tabs progress-actions">
               <button type="button" class="ranking-tab" id="progress-export">Exportar</button>
               <button type="button" class="ranking-tab" id="progress-import">Importar</button>

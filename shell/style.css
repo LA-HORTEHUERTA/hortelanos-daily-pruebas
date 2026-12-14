@@ -2692,3 +2692,175 @@ body {
   image-rendering: pixelated;
   box-shadow: 0 0 0 2px var(--hof-ink);
 }
+
+/* ——— Táctil (pointer: coarse): menú pensado para el dedo. En escritorio no cambia nada. ——— */
+.play-btn { display: none; }
+
+@media (pointer: coarse) {
+  /* Sin teclado: fuera la leyenda de teclas y el botón «i» (solo explicaba teclas). */
+  .menu-help,
+  .help-fab { display: none !important; }
+
+  /* Zonas seguras: muesca arriba, barra de inicio abajo y bordes en horizontal. */
+  .shell {
+    justify-content: flex-start;
+    padding:
+      max(14px, env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+  }
+
+  /* Una sola columna: logo pequeño, selector, ranking, progreso y al final redes y créditos. */
+  .menu-layout {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 520px);
+    gap: 14px;
+    align-items: start;
+  }
+  .menu-head,
+  .brand-row { display: contents; }
+  .brand-logo {
+    order: 1;
+    justify-self: center;
+    width: 64px;
+    padding: 8px;
+    border-radius: 10px;
+    box-shadow: 0 0 0 2px #f0d060, 0 4px 0 rgba(0, 0, 0, 0.4);
+  }
+  .select-stage { order: 2; }
+  .rank-stage {
+    order: 3;
+    grid-column: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  .brand-socials {
+    order: 4;
+    justify-self: center;
+    padding-top: 0;
+  }
+  .social-tip { display: none; }
+  .brand-row .love {
+    order: 5;
+    text-align: center;
+  }
+  .brand-row .site-foot {
+    order: 6;
+    text-align: center;
+  }
+
+  /* Selector compacto: que quepa entero en la primera pantalla. */
+  .select-stage { gap: 10px; }
+  .tagline { font-size: 12px; }
+  .select-display {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .display-card {
+    max-width: none;
+    aspect-ratio: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 10px;
+    padding: 8px 10px;
+  }
+  .display-kicker { flex: 0 0 100%; font-size: 9px; text-align: left; }
+  .display-name { font-size: 16px; }
+  .display-boss { font-size: 12px; }
+  .display-copy { gap: 2px; padding: 0; }
+  .display-blurb { font-size: 13px; line-height: 1.3; }
+  .display-meta { font-size: 10px; }
+  .display-repo { min-height: 44px; margin: 0; padding: 0 8px; }
+
+  .trainer-rail { flex-wrap: wrap; gap: 6px; }
+  .trainer-slot {
+    flex: 0 0 calc(25% - 5px);
+    width: auto;
+    min-width: 0;
+    gap: 4px;
+  }
+  .trainer-slot .cursor { height: 18px; }
+  .trainer-slot .cursor-ball { width: 18px; height: 18px; }
+  .trainer-slot .sprite-wrap {
+    width: 100%;
+    max-width: 84px;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .trainer-slot .sprite { width: 82%; height: 82%; }
+  .trainer-slot .slot-label { font-size: 12px; letter-spacing: 0.04em; }
+
+  .play-btn {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #06140e;
+    cursor: pointer;
+    background: var(--green);
+    border: 3px solid #0f3a24;
+    border-radius: 10px;
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+  }
+  .play-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Todo lo tocable mide 44 px como mínimo (redes, créditos, pestañas, botones y ventanas). */
+@media (pointer: coarse) {
+  .social { width: 44px; height: 44px; }
+  .dev-credit a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+  .ranking-tab,
+  .ranking-more,
+  .ranking-handle,
+  .player-ig-link,
+  .player-ig-cta-btn,
+  .player-ig-save,
+  .ig-onboard-primary,
+  .ig-onboard-secondary { min-height: 44px; }
+  .help-modal-close,
+  .player-ig-edit { width: 44px; height: 44px; }
+  .ranking-modal-close,
+  .hof-button,
+  .hof-tab,
+  .hof-view { min-width: 44px; min-height: 44px; }
+}
+
+/* Horizontal en el móvil: tarjeta y botón a la izquierda, entrenadores en 2×2 a la derecha:
+   el selector entero cabe en la primera pantalla; ranking, progreso y créditos van debajo. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .menu-layout { width: min(100%, 760px); gap: 10px; }
+  .brand-logo { width: 48px; padding: 5px; }
+  .tagline { display: none; }
+  .select-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: "display rail" "play rail";
+    column-gap: 12px;
+    row-gap: 8px;
+    align-items: start;
+  }
+  .select-display { grid-area: display; }
+  .trainer-rail { grid-area: rail; align-content: start; }
+  .play-btn { grid-area: play; }
+  .display-kicker { display: none; }
+  .trainer-slot { flex: 0 0 calc(50% - 3px); }
+  .trainer-slot .cursor { height: 14px; }
+  .trainer-slot .cursor-ball { width: 14px; height: 14px; }
+  .trainer-slot .sprite-wrap { max-width: 64px; }
+}
