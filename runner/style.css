@@ -1324,6 +1324,41 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 
 /* Horizontal: el enlace al menú queda discreto (solo flecha) y lejos de la cruceta. */
 @media (pointer: coarse) and (orientation: landscape) {
-  .back-text { display: none; }
-  .back a { padding: 6px 12px; opacity: 0.6; }
+  /* Se oculta el texto sin tocar el HTML (así en escritorio el enlace es idéntico al de siempre). */
+  .back a { font-size: 0; padding: 6px 12px; opacity: 0.6; }
+  .back a::before { content: "←"; font-size: 12px; line-height: 1.2; }
+}
+
+/* Mando táctil: zonas de toque más grandes que lo que se ve ----------------------
+   Un pseudo-elemento transparente amplía el área de la cruceta y de A/B unos píxeles por
+   cada lado (no se ve nada distinto ni se mueve nada). Donde dos controles se acercan
+   (cruceta↔B y B↔A) la ampliación es menor para que las zonas nunca se pisen. */
+@media (pointer: coarse) {
+  /* Lado donde la cruceta y B se acercan: la ampliación se reduce en pantallas estrechas. */
+  .pad { --facing: clamp(6px, calc(10vw - 24px), 14px); }
+  .dpad::before,
+  .pad-button::before {
+    content: "";
+    position: absolute;
+    top: -14px;
+    right: -14px;
+    bottom: -14px;
+    left: -14px;
+  }
+  .pad-button { position: relative; }
+  .dpad::before { right: calc(-1 * var(--facing)); }   /* mira hacia B */
+  .pad-b::before { left: calc(-1 * var(--facing)); right: -5px; }   /* cruceta a la izquierda, A a la derecha */
+  .pad-a::before { left: -5px; }    /* B a la izquierda */
+}
+
+/* Horizontal: Select y Start con altura cómoda para el dedo (44 px). */
+@media (pointer: coarse) and (orientation: landscape) {
+  .pad-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
 }

@@ -2,6 +2,7 @@ import { Nostalgist } from './vendor/nostalgist.js';
 import { createSlowMonitor } from './slow-monitor.js';
 import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
+import { createHaptics, directionPressed } from './pad-feel.js';
 import { loadGameFiles } from './game-files.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -844,6 +845,8 @@ document.addEventListener('dblclick', (event) => {
   if (event.target instanceof Element && event.target.closest('.pad, .toolbar')) event.preventDefault();
 });
 
+const haptics = createHaptics(navigator);
+
 for (const button of document.querySelectorAll('[data-button]')) {
   const release = () => {
     if (!button.classList.contains('is-down')) return;
@@ -855,6 +858,7 @@ for (const button of document.querySelectorAll('[data-button]')) {
     button.setPointerCapture(event.pointerId);
     button.classList.add('is-down');
     emu?.pressDown(button.dataset.button);
+    haptics.tap();
   });
   button.addEventListener('pointerup', release);
   button.addEventListener('pointercancel', release);
@@ -866,6 +870,7 @@ let heldDirection = null;
 
 function setDirection(next) {
   if (next === heldDirection) return;
+  if (directionPressed(heldDirection, next)) haptics.tap();
   if (heldDirection) emu?.pressUp(heldDirection);
   if (next) emu?.pressDown(next);
   heldDirection = next;
@@ -891,6 +896,7 @@ dpad.addEventListener('pointermove', (event) => {
 });
 dpad.addEventListener('pointerup', () => setDirection(null));
 dpad.addEventListener('pointercancel', () => setDirection(null));
+dpad.addEventListener('lostpointercapture', () => setDirection(null));
 
 async function boot() {
   packBase = new URL(`../games/${gameId}/`, import.meta.url).href;
