@@ -30,7 +30,7 @@
 <body>
   <main class="app" data-state="title">
     <header class="masthead">
-      <p class="back"><a id="back-menu" href="../shell/?from=game">← Menú Hortelano</a></p>
+      <p class="back"><a id="back-menu" href="../shell/?from=game">← <span class="back-text">Menú Hortelano</span></a></p>
       <h1 class="title" id="game-title">…</h1>
     </header>
 
@@ -146,6 +146,14 @@
       <p class="archive-status" id="archive-status" hidden></p>
       <ul class="archive-team" id="archive-team" hidden></ul>
     </section>
+
+    <dialog class="exit-dialog" id="exit-dialog" aria-labelledby="exit-dialog-text">
+      <p class="exit-dialog-text" id="exit-dialog-text">Si sales ahora, el combate de hoy contará como derrota.</p>
+      <div class="exit-dialog-actions">
+        <button class="exit-dialog-button exit-dialog-stay" id="exit-stay" type="button" autofocus>Seguir jugando</button>
+        <button class="exit-dialog-button" id="exit-leave" type="button">Salir</button>
+      </div>
+    </dialog>
 
     <dialog class="card-modal" id="card-modal" aria-labelledby="card-modal-title">
       <div class="card-modal-window">

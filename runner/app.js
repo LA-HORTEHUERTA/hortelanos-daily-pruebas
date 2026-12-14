@@ -1,6 +1,7 @@
 import { Nostalgist } from './vendor/nostalgist.js';
 import { createSlowMonitor } from './slow-monitor.js';
 import { countdownReady } from './countdown-guard.js';
+import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { loadGameFiles } from './game-files.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -133,6 +134,7 @@ function volumeKey() {
 function setState(state) {
   app.dataset.state = state;
   const playing = state === 'playing';
+  document.documentElement.classList.toggle('is-playing', playing); // bloquea el scroll en táctil (CSS)
   ui.sound.disabled = !playing;
   if (ui.volume) ui.volume.disabled = !playing;
   ui.fullscreen.disabled = !playing || !canFullscreen();
@@ -397,6 +399,29 @@ async function startRun() {
   }
 }
 
+// Salir con el combate en marcha (solo táctil): diálogo propio en vez de perder el intento sin querer.
+const exitGuard = createExitGuard({
+  history,
+  url: location.href,
+  isInProgress: () => battleInProgress({
+    touch: touchQuery.matches,
+    state: app.dataset.state,
+    practice: practiceSeed,
+    battleSeen,
+    hasResult: stats && runDate ? resultFor(stats, runDate) : null,
+  }),
+  openDialog: () => { if (!$('exit-dialog').open) $('exit-dialog').showModal(); },
+});
+$('back-menu').addEventListener('click', (event) => {
+  if (exitGuard.interceptLink()) event.preventDefault();
+});
+window.addEventListener('popstate', () => { exitGuard.onPopState(); });
+$('exit-stay').addEventListener('click', () => $('exit-dialog').close());
+$('exit-leave').addEventListener('click', () => {
+  $('exit-dialog').close();
+  location.href = $('back-menu').href;
+});
+
 function watchGame() {
   let status;
   try { status = readGame?.(); } catch { return; }
@@ -415,6 +440,7 @@ function watchGame() {
   if (status.phase >= PHASE.BATTLE) {
     battleSeen = true;
     markBattleStarted(stats, runDate);
+    exitGuard.arm();
   } else if (battleSeen && status.result === RESULT.NONE) {
     recordResult(stats, runDate, false, 'left');
     endDailyGame(0);

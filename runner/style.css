@@ -1281,3 +1281,49 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   -webkit-tap-highlight-color: transparent;
 }
 .pad, .pad * { touch-action: none; }
+
+/* Táctil: con el juego en marcha la página no se desplaza ni se recarga al tirar hacia abajo. */
+@media (pointer: coarse) {
+  html.is-playing {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  html.is-playing body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
+/* Diálogo de salida con combate en marcha (táctil). */
+.exit-dialog {
+  max-width: min(92vw, 360px);
+  padding: 20px 18px 16px;
+  border: 2px solid var(--crimson);
+  border-radius: 12px;
+  background: var(--bezel);
+  color: var(--on-dark);
+  font-family: var(--font-pixel);
+}
+.exit-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.exit-dialog-text { margin: 0 0 16px; font-size: 18px; line-height: 1.35; }
+.exit-dialog-actions { display: flex; flex-direction: column; gap: 10px; }
+.exit-dialog-button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid #6f89a6;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: 600 17px/1 var(--font-pixel);
+  cursor: pointer;
+}
+.exit-dialog-stay { background: var(--crimson); border-color: var(--crimson-deep); color: #fff; }
+
+/* Horizontal: el enlace al menú queda discreto (solo flecha) y lejos de la cruceta. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .back-text { display: none; }
+  .back a { padding: 6px 12px; opacity: 0.6; }
+}

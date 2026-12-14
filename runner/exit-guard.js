@@ -1,0 +1,44 @@
+// Salir con un combate en marcha (solo táctil): pide confirmación antes de perder el intento.
+// Aquí solo hay lógica de decisión; el diálogo y la navegación los pone runner/app.js.
+
+/** ¿Hay un combate diario en marcha? (no en práctica ni en archivo, y sin resultado ya guardado) */
+export function battleInProgress({ touch, state, practice, battleSeen, hasResult }) {
+  return Boolean(touch) && state === 'playing' && !practice && Boolean(battleSeen) && !hasResult;
+}
+
+/**
+ * Gesto/botón de atrás: al empezar el combate se apila una entrada de historial; si el usuario
+ * "retrocede" con el combate en marcha, se vuelve a apilar y se abre el diálogo en lugar de salir.
+ * `history` solo necesita pushState y back (se inyecta para poder probarlo).
+ */
+export function createExitGuard({ history, isInProgress, openDialog, url = '' }) {
+  let armed = false;
+  return {
+    /** Llamar cuando el combate pasa a estar en marcha (es idempotente). */
+    arm() {
+      if (armed || !isInProgress()) return false;
+      history.pushState({ hortelanoExitGuard: true }, '', url);
+      armed = true;
+      return true;
+    },
+    /** Llamar en `popstate`. Devuelve 'stay' (se queda y avisa), 'leave' (deja seguir hacia atrás) o 'ignore'. */
+    onPopState() {
+      if (!armed) return 'ignore';
+      armed = false;
+      if (isInProgress()) {
+        history.pushState({ hortelanoExitGuard: true }, '', url);
+        armed = true;
+        openDialog();
+        return 'stay';
+      }
+      history.back();
+      return 'leave';
+    },
+    /** Enlace «← Menú»: true si hay que impedir la navegación y abrir el diálogo. */
+    interceptLink() {
+      if (!isInProgress()) return false;
+      openDialog();
+      return true;
+    },
+  };
+}
