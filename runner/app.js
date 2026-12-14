@@ -411,14 +411,26 @@ const exitGuard = createExitGuard({
     battleSeen,
     hasResult: stats && runDate ? resultFor(stats, runDate) : null,
   }),
-  openDialog: () => { if (!$('exit-dialog').open) $('exit-dialog').showModal(); },
+  openDialog: () => {
+    const dialog = $('exit-dialog');
+    if (dialog.open) return;
+    dialog.showModal();
+    try { emu?.pause(); } catch { /* sin emulador */ } // juego y sonido en pausa mientras se decide
+  },
 });
 $('back-menu').addEventListener('click', (event) => {
   if (exitGuard.interceptLink()) event.preventDefault();
 });
 window.addEventListener('popstate', () => { exitGuard.onPopState(); });
+let leavingFromDialog = false;
+// «Seguir jugando», Esc o gesto de cerrar: se reanuda el juego donde estaba.
+$('exit-dialog').addEventListener('close', () => {
+  if (leavingFromDialog || document.hidden) return;
+  try { emu?.resume(); } catch { /* sin emulador */ }
+});
 $('exit-stay').addEventListener('click', () => $('exit-dialog').close());
 $('exit-leave').addEventListener('click', () => {
+  leavingFromDialog = true;
   $('exit-dialog').close();
   location.href = $('back-menu').href;
 });
@@ -810,7 +822,7 @@ window.addEventListener('keydown', (event) => {
 document.addEventListener('visibilitychange', () => {
   if (!emu) return;
   if (document.hidden) emu.pause();
-  else emu.resume();
+  else if (!$('exit-dialog').open) emu.resume(); // con el diálogo abierto sigue en pausa
 });
 
 function resumeAudio() {
