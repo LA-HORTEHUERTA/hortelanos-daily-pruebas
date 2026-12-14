@@ -1,5 +1,6 @@
 import { Nostalgist } from './vendor/nostalgist.js';
 import { createSlowMonitor } from './slow-monitor.js';
+import { countdownReady } from './countdown-guard.js';
 import { loadGameFiles } from './game-files.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -305,7 +306,7 @@ function updateCountdown() {
   if (!ui.played.hidden) ui.playedNext.textContent = `Próximo combate en ${formatTime(msUntilTomorrow())}`;
 }
 setInterval(() => {
-  if (app.dataset.state === 'title') updateCountdown();
+  if (countdownReady({ state: app.dataset.state, stats, manifest })) updateCountdown();
 }, 1000);
 
 async function startRun() {
