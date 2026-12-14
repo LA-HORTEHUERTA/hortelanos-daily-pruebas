@@ -908,3 +908,117 @@ kbd {
   background: #2858b8;
   color: #f8d030;
 }
+
+/* Pantallas táctiles --------------------------------------------------------
+   Sin teclado: se oculta la leyenda de teclas. En escritorio no cambia nada. */
+
+@media (pointer: coarse) {
+  .guide { display: none; }
+}
+
+/* Táctil en vertical: juego en la mitad superior a todo el ancho, mando en la inferior. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .app {
+    max-width: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) 0 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .masthead {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0 var(--gutter) 6px;
+  }
+
+  .back { margin: 0; white-space: nowrap; }
+  .title { font-size: 24px; letter-spacing: 0; }
+
+  .console {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 0;
+    background: var(--bezel);
+  }
+
+  .dpad-arm, .pad-button { background: #3a4f66; }
+  .pad-pill { background: #4d637c; }
+  .dpad[data-dir="up"] .dpad-up,
+  .dpad[data-dir="down"] .dpad-down,
+  .dpad[data-dir="left"] .dpad-left,
+  .dpad[data-dir="right"] .dpad-right,
+  .pad-button.is-down,
+  .pad-pill.is-down { background: var(--crimson); }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+    min-height: 0;
+    background: var(--bezel);
+  }
+
+  .toolbar {
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 6px var(--gutter);
+    color: var(--on-dark);
+  }
+
+  .toolbar .icon-button { border-color: #3a4c5e; color: var(--on-dark); }
+
+  .bezel {
+    width: 100%;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .screen { border-radius: 0; }
+
+  .pad {
+    margin-top: 0;
+    padding: 12px var(--gutter) max(16px, env(safe-area-inset-bottom));
+    gap: 12px 8px;
+    align-content: space-evenly;
+    min-height: 0;
+  }
+
+  .pad { --dp: min(204px, 40vw); --btn: min(92px, 20vw); }
+  .dpad { width: var(--dp); height: var(--dp); }
+  .dpad-arm { width: calc(var(--dp) / 3); height: calc(var(--dp) / 3); }
+  .dpad-up, .dpad-down { left: calc(var(--dp) / 3); }
+  .dpad-left, .dpad-right { top: calc(var(--dp) / 3); }
+  .dpad-center { left: calc(var(--dp) / 3); top: calc(var(--dp) / 3); }
+
+  .face { gap: 14px; padding-right: 0; }
+  .pad-button { width: var(--btn); height: var(--btn); font-size: 32px; }
+  .pad-a { transform: translateY(calc(var(--btn) * -0.37)); }
+
+  .meta { gap: 24px; }
+  .pad-pill { min-width: 120px; padding: 16px 18px; font-size: 18px; }
+
+  .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
+
+  /* Pantalla completa en vertical: misma disposición, ocupando todo el alto. */
+  .console:fullscreen {
+    display: grid;
+    height: 100vh;
+    height: 100dvh;
+    padding: 0;
+  }
+
+  .console:fullscreen .stage {
+    width: 100%;
+    max-width: none;
+    justify-self: stretch;
+    margin: 0;
+    display: flex;
+    align-items: stretch;
+  }
+}
