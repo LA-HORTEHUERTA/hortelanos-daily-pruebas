@@ -2446,6 +2446,136 @@ body {
   box-shadow: 0 0 0 1px var(--hof-blue-dark);
 }
 
+.hof-ach-new {
+  margin: 0;
+  padding: 8px 12px;
+  font: 700 13px/1.3 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--hof-ink);
+  background: var(--hof-yellow);
+  box-shadow: 0 0 0 2px var(--hof-blue-dark);
+}
+
+/* Rejilla de sellos de la vista Logros */
+.ach-section-title {
+  margin: 10px 0 0;
+  font: 700 14px/1.2 var(--font);
+  letter-spacing: 0.06em;
+  color: var(--hof-yellow);
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+}
+
+.ach-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  text-align: center;
+  color: var(--hof-muted);
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+}
+
+.ach-done {
+  color: var(--hof-light);
+}
+
+.ach-icon {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  background: var(--hof-bg);
+  border: 2px solid var(--hof-dark);
+}
+
+.ach-done .ach-icon { border-color: var(--hof-yellow); }
+.ach-tier-bronze .ach-icon { border-color: #c8803c; }
+.ach-tier-silver .ach-icon { border-color: #c8d0e0; }
+.ach-tier-gold .ach-icon { border-color: var(--hof-yellow); }
+.ach-tier-master .ach-icon {
+  border-color: #f8f8f8;
+  box-shadow: inset 0 0 0 1px var(--hof-ink), inset 0 0 0 2px #f8f8f8;
+}
+
+.ach-img {
+  display: block;
+  flex: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.ach-img-item { width: 48px; height: 48px; }
+.ach-img-trainer { width: 64px; height: 64px; } /* sin reescalar: el contenedor lo recorta */
+.ach-img-seal { width: 45px; height: 45px; }
+
+.ach-cell:not(.ach-done) .ach-img {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.ach-name {
+  font: 700 11px/1.2 var(--font);
+  letter-spacing: 0.02em;
+}
+
+.ach-date,
+.ach-next,
+.ach-since {
+  font: 400 10px/1.2 var(--font);
+  color: var(--hof-muted);
+}
+
+.ach-bar {
+  position: relative;
+  box-sizing: border-box;
+  width: 90%;
+  height: 12px;
+  background: var(--hof-bg);
+  box-shadow: 0 0 0 1px var(--hof-dark);
+}
+
+.ach-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--hof-blue);
+}
+
+.ach-bar-text {
+  position: relative;
+  font: 700 9px/12px var(--font);
+  color: var(--hof-light);
+}
+
+.ach-pips {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.ach-pip {
+  min-width: 8px;
+  height: 8px;
+  font: 400 8px/8px var(--font);
+  color: var(--hof-muted);
+  background: var(--hof-bg);
+  box-shadow: 0 0 0 1px var(--hof-dark);
+}
+
+.ach-pip-done.ach-pip-bronze { background: #c8803c; }
+.ach-pip-done.ach-pip-silver { background: #c8d0e0; }
+.ach-pip-done.ach-pip-gold { background: var(--hof-yellow); }
+.ach-pip-done.ach-pip-master { background: #f8f8f8; }
+
 .hof-warning {
   margin: 0 16px 8px;
   padding: 8px 10px;

@@ -66,6 +66,11 @@ export const RIVAL_VARIANTS_BY_ROM = {
  * Las variantes pueden venir también en archive/symbols.json (`rivalVariants`), para que un pack
  * nuevo las declare sin tocar el launcher.
  */
+/** ¿Sabe esta familia de ROM leer el equipo rival? (Que el daily tenga variantes es otra cosa.) */
+export function supportsRivalVariants(reader) {
+  return Boolean(OPPONENT_PARTIES[reader]);
+}
+
 export function rivalLayout(reader, symbols) {
   const slots = OPPONENT_PARTIES[reader];
   if (!slots || !symbols || !Number.isInteger(symbols.gPlayerParty)) return null;
@@ -128,4 +133,14 @@ export function variantInfo(rom, id, symbols = null) {
   const byRom = typeof rom === 'string' && Object.hasOwn(RIVAL_VARIANTS_BY_ROM, rom) ? RIVAL_VARIANTS_BY_ROM[rom] : null;
   const list = validVariants(symbols?.rivalVariants) ?? byRom;
   return list?.find((v) => v.id === id) ?? null;
+}
+
+/**
+ * Ids de las variantes VISIBLES de una ROM (las que no llevan `hideOnCard`), o [] si la ROM no está
+ * en la tabla. Solo lectura: la variante reservada nunca sale de aquí, para que los logros que
+ * cuentan variantes no la cuenten ni la insinúen.
+ */
+export function visibleVariantIds(rom) {
+  const list = typeof rom === 'string' && Object.hasOwn(RIVAL_VARIANTS_BY_ROM, rom) ? RIVAL_VARIANTS_BY_ROM[rom] : null;
+  return (list ?? []).filter((v) => !v.hideOnCard).map((v) => v.id);
 }
