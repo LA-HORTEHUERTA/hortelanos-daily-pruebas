@@ -14,6 +14,39 @@ function addDays(date, days) {
 }
 
 /**
+ * Combate empezado y aún sin cerrar (solo para mostrar, no escribe nada). Un combate abandonado
+ * solo se cierra al volver a entrar en el daily (settleAbandonedGame): hasta entonces el equipo
+ * vive en `history.pending` y el intento ya está gastado (`stats.pending`). Si los dos coinciden,
+ * la vista lo cuenta como un día jugado provisional:
+ * - con su equipo (si se leyó; sin él no se inventa nada), para la Pokédex;
+ * - sin resultado (`result: null`, `provisional: true`): no es una derrota segura, el combate
+ *   puede seguir en curso en otro launcher, así que nunca cuenta como derrota ni como victoria;
+ * - en la racha de días (la mejor, del historial, y la actual, de los contadores); la de
+ *   victorias queda en 0.
+ * Si ya hay día de esa fecha (el runner lo cerró) o los contadores ya la dieron por jugada, no
+ * se añade nada: no se cuenta dos veces. Devuelve { history, stats, provisional: fecha|null }.
+ */
+export function withPendingDay(history, stats) {
+  const p = history?.pending;
+  if (!p || !stats || stats.pending !== p.date || (stats.lastPlayed && stats.lastPlayed >= p.date)) {
+    return { history, stats, provisional: null };
+  }
+  // Un día cerrado de esa fecha o posterior: el pendiente ya no sirve (mismo criterio que history.js).
+  const latest = Object.keys(history.days ?? {}).sort().at(-1);
+  if (latest && p.date <= latest) return { history, stats, provisional: null };
+  const day = {
+    result: null, end: null, provisional: true, at: p.at ?? null, content: p.content ?? null,
+    rom: p.rom ?? null, team: p.team ?? null, teamSource: p.teamSource ?? null, rival: p.rival ?? null,
+  };
+  const consecutive = stats.lastPlayed === addDays(p.date, -1);
+  return {
+    history: { ...history, days: { ...history.days, [p.date]: day } },
+    stats: { ...stats, dayStreak: consecutive ? (stats.dayStreak || 0) + 1 : 1, winStreak: 0, lastPlayed: p.date },
+    provisional: p.date,
+  };
+}
+
+/**
  * Especies que te han tocado en el equipo del daily (días con equipo guardado) y con cuáles has
  * ganado. `entries`, por número de especie: { id, name, sprite, days, wins, first, lastWin }.
  */

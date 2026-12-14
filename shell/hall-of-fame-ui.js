@@ -10,7 +10,7 @@ import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H }
 import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
 import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
-import { dexFor, streaksFor } from '../runner/daily-dex.js';
+import { dexFor, streaksFor, withPendingDay } from '../runner/daily-dex.js';
 import { achievementsFor } from '../runner/achievements.js';
 import { today, currentStreaks } from '../runner/daily.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
@@ -287,12 +287,16 @@ function statBox(value, label) {
 
 function renderDex(game) {
   const data = state.data[game.id];
-  const dex = dexFor(data.history, game.manifest);
-  const best = streaksFor(data.history, today());
+  // Un combate empezado y sin cerrar (abandonado, aún sin volver a entrar en el daily) cuenta aquí
+  // como día jugado con su equipo, sin resultado. Solo para mostrar: no se escribe nada.
+  const shown = withPendingDay(data.history, data.stats);
+  const dex = dexFor(shown.history, game.manifest);
+  const best = streaksFor(shown.history, today());
   // La racha actual sale de los contadores, igual que en la pantalla principal del daily; la mejor
   // racha, del historial (cuenta desde su primer día).
-  const now = data.stats ? currentStreaks(data.stats, today()) : { dayStreak: 0, winStreak: 0 };
-  ui.note.textContent = `Tu Pokédex y tus mejores rachas cuentan ${sinceText(dex.since ?? best.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí. La racha actual es la de tus contadores, la misma de la pantalla del daily.`;
+  const now = shown.stats ? currentStreaks(shown.stats, today()) : { dayStreak: 0, winStreak: 0 };
+  const openNote = shown.provisional ? ` El combate del ${prettyDate(shown.provisional, shortFmt).toLowerCase()} sigue sin cerrar: cuenta como día jugado, sin resultado, hasta que vuelvas a entrar en el daily.` : '';
+  ui.note.textContent = `Tu Pokédex y tus mejores rachas cuentan ${sinceText(dex.since ?? best.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí. La racha actual sale de tus contadores, como en la pantalla del daily.${openNote}`;
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();
