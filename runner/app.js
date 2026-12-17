@@ -6,6 +6,7 @@ import { createHaptics, directionPressed } from './pad-feel.js';
 import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
+import { OFFLINE_NOTE, showOfflineNote } from './offline-note.js';
 import { downloadedKey, formatMegabytes, measureDownload, needsDownloadNote } from './download-size.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -40,6 +41,7 @@ const screen = $('screen');
 const ui = {
   play: $('play'),
   downloadNote: $('download-note'),
+  offlineNote: $('offline-note'),
   retry: $('retry'),
   sound: $('sound'),
   soundControl: document.querySelector('.sound-control'),
@@ -234,7 +236,36 @@ function renderTitle() {
   ui.shareCard.hidden = !(result === 'won' && todayCardEntry());
   updateCountdown();
   void showDownloadNote();
+  updateOfflineNote();
 }
+
+// Táctil, combate del día, sin conexión: aviso informativo bajo «Jugar» (no bloquea nada ni toca el ranking).
+// navigator.onLine no basta (wifi sin internet dice «true»): si dice que hay red, se confirma con una petición ligera.
+let offlineNoteToken = 0;
+async function updateOfflineNote() {
+  const token = ++offlineNoteToken;
+  const gate = { touch: touchQuery.matches, practice: Boolean(practiceSeed), playAvailable: !ui.play.hidden };
+  let online = navigator.onLine;
+  if (online && showOfflineNote({ ...gate, online: false })) online = await probeOnline();
+  if (token !== offlineNoteToken) return;
+  const show = showOfflineNote({ ...gate, online });
+  ui.offlineNote.textContent = show ? OFFLINE_NOTE : '';
+  ui.offlineNote.hidden = !show;
+}
+async function probeOnline() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 3000);
+  try {
+    await fetch(`${packBase}game.manifest.json?probe=${Date.now()}`, { method: 'HEAD', cache: 'no-store', signal: ctl.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+window.addEventListener('online', updateOfflineNote);
+window.addEventListener('offline', updateOfflineNote);
 
 // Táctil, primera vez en este dispositivo: el peso de la descarga se dice antes de pulsar «Jugar».
 let downloadNoteToken = 0;
