@@ -287,6 +287,10 @@
   </dialog>
 
   <main class="shell" data-screen="boot" id="shell">
+    <div class="install-notice" id="install-notice" role="status" hidden>
+      <p><strong id="install-notice-main"></strong><span id="install-notice-steps"></span></p>
+      <button class="install-notice-close" id="install-notice-close" type="button" aria-label="Cerrar aviso">✕</button>
+    </div>
     <section class="crt" id="boot" aria-live="polite">
       <pre class="boot-log" id="boot-log"></pre>
       <p class="boot-hint">Cargando…</p>
@@ -411,10 +415,5 @@
       <p class="menu-status" id="menu-status" role="status"></p>
     </section>
   </main>
-
-  <div class="install-notice" id="install-notice" role="status" hidden>
-    <p id="install-notice-text"></p>
-    <button class="install-notice-close" id="install-notice-close" type="button" aria-label="Cerrar aviso">✕</button>
-  </div>
 </body>
 </html>

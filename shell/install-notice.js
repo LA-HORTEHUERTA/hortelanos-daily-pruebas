@@ -24,7 +24,11 @@ export function installNoticeToShow({ touch, installed, dismissed, platform }) {
   return platform === 'ios' || platform === 'android' ? platform : null;
 }
 
-export const INSTALL_TEXT = {
-  ios: 'Para tenerlo como app: toca Compartir y «Añadir a pantalla de inicio».',
-  android: 'Para tenerlo como app: menú ⋮ → «Instalar aplicación» o «Añadir a pantalla de inicio».',
+// Sin la palabra «instalar» en el texto principal: no es una app que haya que descargar.
+export const INSTALL_MAIN = "Añade Hortelano's Daily a tu pantalla de inicio para entrar con un toque.";
+
+// «Instalar aplicación» solo aparece como nombre del botón que hay que pulsar en algunos navegadores Android.
+export const INSTALL_STEPS = {
+  ios: 'Toca Compartir y luego «Añadir a pantalla de inicio».',
+  android: 'Abre el menú ⋮ y toca «Añadir a pantalla de inicio» (en algunos navegadores el botón se llama «Instalar aplicación»).',
 };

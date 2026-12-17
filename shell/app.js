@@ -32,7 +32,8 @@ import { autoFitText } from '../shared/fit-text.js';
 import { initProgressPanel, progressModalOpen } from './progress-ui.js';
 import {
   INSTALL_NOTICE_KEY,
-  INSTALL_TEXT,
+  INSTALL_MAIN,
+  INSTALL_STEPS,
   installNoticeToShow,
   installPlatform,
   isInstalled,
@@ -305,7 +306,8 @@ function maybeShowInstallNotice() {
       }),
     });
     if (!kind) return;
-    document.getElementById('install-notice-text').textContent = INSTALL_TEXT[kind];
+    document.getElementById('install-notice-main').textContent = INSTALL_MAIN;
+    document.getElementById('install-notice-steps').textContent = INSTALL_STEPS[kind];
     installNotice.hidden = false;
   }, 1500);
 }

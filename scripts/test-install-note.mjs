@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { installPlatform, isInstalled, installNoticeToShow, INSTALL_TEXT } from '../shell/install-notice.js';
+import { installPlatform, isInstalled, installNoticeToShow, INSTALL_MAIN, INSTALL_STEPS } from '../shell/install-notice.js';
 import { totalBytes, formatMegabytes, needsDownloadNote, measureDownload, downloadedKey } from '../runner/download-size.js';
 
 let ok = 0;
@@ -40,12 +40,19 @@ await test('aviso: sale en táctil iOS/Android, una vez, y nunca si ya está ins
   assert.equal(installNoticeToShow({ touch: false, installed: false, dismissed: false, platform: 'android' }), null);
   assert.equal(installNoticeToShow({ touch: true, installed: false, dismissed: false, platform: null }), null);
 });
-await test('textos distintos para iPhone y Android', () => {
-  assert.match(INSTALL_TEXT.ios, /Compartir/);
-  assert.match(INSTALL_TEXT.ios, /Añadir a pantalla de inicio/);
-  assert.match(INSTALL_TEXT.android, /menú/);
-  assert.match(INSTALL_TEXT.android, /Instalar aplicación/);
-  assert.notEqual(INSTALL_TEXT.ios, INSTALL_TEXT.android);
+await test('textos: el principal no dice «instalar» y es el pedido', () => {
+  assert.equal(INSTALL_MAIN, "Añade Hortelano's Daily a tu pantalla de inicio para entrar con un toque.");
+  assert.doesNotMatch(INSTALL_MAIN, /instal/i);
+});
+await test('textos: iPhone usa Compartir; Android el menú; ninguno pide «instalar» como acción', () => {
+  assert.equal(INSTALL_STEPS.ios, 'Toca Compartir y luego «Añadir a pantalla de inicio».');
+  assert.doesNotMatch(INSTALL_STEPS.ios, /instal/i);
+  assert.match(INSTALL_STEPS.android, /^Abre el menú ⋮ y toca «Añadir a pantalla de inicio»/);
+  assert.notEqual(INSTALL_STEPS.ios, INSTALL_STEPS.android);
+});
+await test('textos: «Instalar aplicación» solo aparece en Android y como nombre de botón entre comillas', () => {
+  assert.match(INSTALL_STEPS.android, /el botón se llama «Instalar aplicación»/);
+  assert.equal((INSTALL_STEPS.android.match(/instal/gi) || []).length, 1);
 });
 
 await test('peso: suma y formato con coma', () => {

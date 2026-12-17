@@ -2865,7 +2865,8 @@ body {
   .trainer-slot .sprite-wrap { max-width: 64px; }
 }
 
-/* Aviso «Añadir a pantalla de inicio»: solo táctil. Flota arriba, donde solo tapa el logo (nunca el selector ni «Jugar»). */
+/* Aviso «Añadir a pantalla de inicio»: solo táctil. Va dentro de la página, arriba del todo, y empuja el contenido
+   (no flota), así que nunca tapa el selector ni «Jugar». */
 .install-notice { display: none; }
 
 @media (pointer: coarse) {
@@ -2873,11 +2874,10 @@ body {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    position: fixed;
-    left: max(10px, env(safe-area-inset-left));
-    right: max(10px, env(safe-area-inset-right));
-    top: max(8px, env(safe-area-inset-top));
-    z-index: 40;
+    flex: none;
+    box-sizing: border-box;
+    width: min(100%, 520px);
+    margin: 0 0 10px;
     padding: 6px 8px 6px 12px;
     border: 2px solid var(--crimson, #d0202c);
     border-radius: 10px;
@@ -2887,6 +2887,7 @@ body {
     line-height: 1.3;
   }
   .install-notice p { margin: 0; flex: 1; align-self: center; }
+  .install-notice strong { display: block; font-weight: 700; margin-bottom: 2px; }
   .install-notice-close {
     flex: none;
     min-width: 44px;
@@ -2899,5 +2900,3 @@ body {
     cursor: pointer;
   }
 }
-
-
