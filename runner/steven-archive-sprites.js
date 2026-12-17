@@ -1,4 +1,5 @@
 import { SPECIES_NAMES } from './archive-data.js';
+import { frontSpritePath } from './front-sprites.js';
 
 export const STEVEN_SPRITE_ROM_SHA256 = new Set([
   'e34c3805231bc919e27c9443b1e588ca9f54ed8a4bb3cf72b6d15bb82f031360', // content-v0.1.2
@@ -65,4 +66,12 @@ export function stevenArchiveIconId(species, romSha256) {
   if (!key || FORM_SPECIFIC.has(key)) return null;
   const id = SPECIES_NAMES.indexOf(key);
   return id > 0 && id === SPECIES_NAMES.lastIndexOf(key) ? id : null;
+}
+
+// Los iconos del pack Gold solo llegan a la tercera generación. Para el resto (la cuarta, y las
+// formas que el icono no distingue) se usa el sprite frontal de la expansión, que llega al 493.
+// Ruta relativa a runner/, o null si la ROM no es una conocida o no hay sprite fiable.
+export function stevenArchiveFrontPath(species, romSha256) {
+  if (!STEVEN_SPRITE_ROM_SHA256.has(romSha256)) return null;
+  return frontSpritePath('steven-archive', species);
 }
