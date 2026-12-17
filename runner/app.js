@@ -507,7 +507,10 @@ function renderArchiveTeam(party) {
     if (mon.shiny) li.classList.add('is-shiny');
 
     const iconId = isSteven ? mon.archiveIconId ?? null : mon.species;
-    if (iconId === null) {
+    const spriteUrl = iconId !== null
+      ? new URL(`icons/${iconId}.png`, archiveIconBase).href
+      : isSteven && mon.archiveFrontPath ? new URL(mon.archiveFrontPath, import.meta.url).href : null;
+    if (spriteUrl === null) {
       li.appendChild(archiveSpriteFallback());
     } else {
       const img = document.createElement('img');
@@ -518,7 +521,7 @@ function renderArchiveTeam(party) {
       img.loading = 'lazy';
       img.decoding = 'async';
       if (isSteven) img.addEventListener('error', () => img.replaceWith(archiveSpriteFallback()), { once: true });
-      img.src = new URL(`icons/${iconId}.png`, archiveIconBase).href;
+      img.src = spriteUrl;
       li.appendChild(img);
     }
 
