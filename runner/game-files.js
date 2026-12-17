@@ -7,6 +7,12 @@ const CORE = {
 
 const cache = new Map();
 
+/** Las tres URLs que se descargan (ROM comprimida, núcleo JS y WASM), por si hay que medirlas antes. */
+export function gameFileUrls(packBaseUrl, romRelPath) {
+  const base = packBaseUrl.endsWith('/') ? packBaseUrl : `${packBaseUrl}/`;
+  return [new URL(romRelPath, base).href, CORE.coreJs, CORE.coreWasm];
+}
+
 /** packBaseUrl: absolute or root-relative folder of the game pack (…/games/dailygold) */
 export function loadGameFiles(packBaseUrl, romRelPath, onProgress = () => {}) {
   const base = packBaseUrl.endsWith('/') ? packBaseUrl : `${packBaseUrl}/`;

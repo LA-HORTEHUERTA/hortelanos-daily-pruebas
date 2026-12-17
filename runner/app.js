@@ -4,7 +4,8 @@ import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
 import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
-import { loadGameFiles } from './game-files.js';
+import { gameFileUrls, loadGameFiles } from './game-files.js';
+import { downloadedKey, formatMegabytes, measureDownload, needsDownloadNote } from './download-size.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
 import {
@@ -37,6 +38,7 @@ const app = document.querySelector('.app');
 const screen = $('screen');
 const ui = {
   play: $('play'),
+  downloadNote: $('download-note'),
   retry: $('retry'),
   sound: $('sound'),
   soundControl: document.querySelector('.sound-control'),
@@ -229,6 +231,21 @@ function renderTitle() {
   // Tarjeta para compartir: solo si hoy es una victoria con equipo guardado.
   ui.shareCard.hidden = !(result === 'won' && todayCardEntry());
   updateCountdown();
+  void showDownloadNote();
+}
+
+// Táctil, primera vez en este dispositivo: el peso de la descarga se dice antes de pulsar «Jugar».
+let downloadNoteToken = 0;
+async function showDownloadNote() {
+  const token = ++downloadNoteToken;
+  ui.downloadNote.hidden = true;
+  let downloaded = null;
+  try { downloaded = localStorage.getItem(downloadedKey(gameId)); } catch { /* sin almacenamiento */ }
+  if (ui.play.hidden || !needsDownloadNote({ touch: touchQuery.matches, downloaded })) return;
+  const bytes = await measureDownload(gameFileUrls(packBase, manifest.rom.path));
+  if (token !== downloadNoteToken || !bytes || ui.play.hidden) return;
+  ui.downloadNote.textContent = `Primera descarga: ${formatMegabytes(bytes)}`;
+  ui.downloadNote.hidden = false;
 }
 
 // --- Tarjeta para compartir (paso 10b): aparece al ganar y se puede volver a abrir.
@@ -342,6 +359,7 @@ async function startRun() {
         : `${megabytes(loaded)} MB`;
     });
 
+    try { localStorage.setItem(downloadedKey(gameId), manifest.rom.path); } catch { /* sin almacenamiento */ }
     runDate = today();
     stats = loadStats();
     if (!practiceSeed && resultFor(stats, runDate)) {

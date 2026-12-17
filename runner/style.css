@@ -1395,3 +1395,12 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
     transform: translate(-50%, -50%);
   }
 }
+
+/* Peso de la primera descarga (solo se rellena y se muestra en táctil). */
+.download-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+  text-align: center;
+}
