@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { installPlatform, isInstalled, installNoticeToShow, INSTALL_MAIN, INSTALL_STEPS } from '../shell/install-notice.js';
+import { installPlatform, isInAppBrowser, isInstalled, installNoticeToShow, INSTALL_MAIN, INSTALL_STEPS, INAPP_MAIN, INAPP_NOTICE_KEY, INSTALL_NOTICE_KEY } from '../shell/install-notice.js';
 import { totalBytes, formatMegabytes, needsDownloadNote, measureDownload, downloadedKey } from '../runner/download-size.js';
 
 let ok = 0;
@@ -55,6 +55,26 @@ await test('textos: «Instalar aplicación» solo aparece en Android y como nomb
   assert.equal((INSTALL_STEPS.android.match(/instal/gi) || []).length, 1);
 });
 
+await test('navegador integrado: Instagram y Facebook lo son; Chrome y Safari normales no', () => {
+  assert.equal(isInAppBrowser(IG), true);
+  assert.equal(isInAppBrowser(FB), true);
+  assert.equal(isInAppBrowser(ANDROID), false);
+  assert.equal(isInAppBrowser(IPHONE), false);
+  assert.equal(isInAppBrowser(''), false);
+});
+await test('navegador integrado: en vez de nada, sale su aviso, una vez por dispositivo y solo en táctil', () => {
+  const base = { touch: true, installed: false, dismissed: false, platform: null, inApp: true, inAppDismissed: false };
+  assert.equal(installNoticeToShow(base), 'inapp');
+  assert.equal(installNoticeToShow({ ...base, inAppDismissed: true }), null);
+  assert.equal(installNoticeToShow({ ...base, touch: false }), null);
+  // cerrar el de pantalla de inicio no cierra el del navegador integrado, ni al revés
+  assert.equal(installNoticeToShow({ ...base, dismissed: true }), 'inapp');
+  assert.equal(installNoticeToShow({ touch: true, installed: false, dismissed: false, platform: 'android', inApp: false, inAppDismissed: true }), 'android');
+});
+await test('navegador integrado: texto pedido y marca propia', () => {
+  assert.equal(INAPP_MAIN, 'Para guardar tu progreso, abre esta página en Chrome o Safari');
+  assert.notEqual(INAPP_NOTICE_KEY, INSTALL_NOTICE_KEY);
+});
 await test('peso: suma y formato con coma', () => {
   assert.equal(totalBytes([5469838, 1099441, 62290]), 6631569);
   assert.equal(formatMegabytes(6631569), '6,3 MB');

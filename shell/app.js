@@ -30,12 +30,16 @@ import { createAvatar, setGameNames } from '../shared/player-modal.js';
 import { mountProfilePreview, pickPhoto } from '../shared/avatar-picker.js';
 import { autoFitText } from '../shared/fit-text.js';
 import { initProgressPanel, progressModalOpen } from './progress-ui.js';
+import { registerServiceWorker } from '../shared/sw-register.js';
 import {
+  INAPP_MAIN,
+  INAPP_NOTICE_KEY,
   INSTALL_NOTICE_KEY,
   INSTALL_MAIN,
   INSTALL_STEPS,
   installNoticeToShow,
   installPlatform,
+  isInAppBrowser,
   isInstalled,
 } from './install-notice.js';
 import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
@@ -49,6 +53,7 @@ const gameList = document.getElementById('game-list');
 const playBtn = document.getElementById('play-btn');
 // Táctil: sin teclado, así que ni leyenda de teclas ni textos que hablen de teclas.
 const touchQuery = window.matchMedia('(pointer: coarse)');
+registerServiceWorker({ touch: touchQuery.matches }); // copia para jugar sin conexión (solo táctil)
 const menuStatus = document.getElementById('menu-status');
 const shell = document.getElementById('shell');
 const updateBar = document.getElementById('update-bar');
@@ -277,10 +282,13 @@ async function enrichFromDesktop(catalog) {
 // Aviso «Añadir a pantalla de inicio» (solo táctil): una vez por dispositivo, cerrable, nunca si ya está instalada.
 const installNotice = document.getElementById('install-notice');
 let installNoticeScheduled = false;
-const installFlag = {
-  get() { try { return localStorage.getItem(INSTALL_NOTICE_KEY) === '1'; } catch { return false; } },
-  set() { try { localStorage.setItem(INSTALL_NOTICE_KEY, '1'); } catch { /* sin almacenamiento */ } },
-};
+const noticeFlag = (key) => ({
+  get() { try { return localStorage.getItem(key) === '1'; } catch { return false; } },
+  set() { try { localStorage.setItem(key, '1'); } catch { /* sin almacenamiento */ } },
+});
+const installFlag = noticeFlag(INSTALL_NOTICE_KEY);
+const inAppFlag = noticeFlag(INAPP_NOTICE_KEY);
+let shownKind = null;
 
 function hideInstallNotice() {
   if (!installNotice) return;
@@ -299,6 +307,8 @@ function maybeShowInstallNotice() {
         navigatorStandalone: navigator.standalone,
       }),
       dismissed: installFlag.get(),
+      inApp: isInAppBrowser(navigator.userAgent),
+      inAppDismissed: inAppFlag.get(),
       platform: installPlatform({
         ua: navigator.userAgent,
         platform: navigator.platform,
@@ -306,14 +316,15 @@ function maybeShowInstallNotice() {
       }),
     });
     if (!kind) return;
-    document.getElementById('install-notice-main').textContent = INSTALL_MAIN;
-    document.getElementById('install-notice-steps').textContent = INSTALL_STEPS[kind];
+    shownKind = kind;
+    document.getElementById('install-notice-main').textContent = kind === 'inapp' ? INAPP_MAIN : INSTALL_MAIN;
+    document.getElementById('install-notice-steps').textContent = kind === 'inapp' ? '' : INSTALL_STEPS[kind];
     installNotice.hidden = false;
   }, 1500);
 }
 
 document.getElementById('install-notice-close')?.addEventListener('click', () => {
-  installFlag.set(); // «una vez por dispositivo»: al cerrarlo no vuelve
+  (shownKind === 'inapp' ? inAppFlag : installFlag).set(); // «una vez por dispositivo»: al cerrarlo no vuelve
   hideInstallNotice();
 });
 window.addEventListener('appinstalled', () => { installFlag.set(); hideInstallNotice(); });

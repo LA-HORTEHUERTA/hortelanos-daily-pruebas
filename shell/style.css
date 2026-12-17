@@ -2887,7 +2887,8 @@ body {
     line-height: 1.3;
   }
   .install-notice p { margin: 0; flex: 1; align-self: center; }
-  .install-notice strong { display: block; font-weight: 700; margin-bottom: 2px; }
+  .install-notice strong { display: block; font-weight: 700; }
+  .install-notice strong + span:not(:empty) { display: block; margin-top: 2px; }
   .install-notice-close {
     flex: none;
     min-width: 44px;

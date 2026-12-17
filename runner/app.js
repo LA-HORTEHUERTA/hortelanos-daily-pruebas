@@ -5,6 +5,7 @@ import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
 import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
+import { registerServiceWorker } from '../shared/sw-register.js';
 import { downloadedKey, formatMegabytes, measureDownload, needsDownloadNote } from './download-size.js';
 import { getProtocolAdapter } from './protocols/index.js';
 import { checkGameCompat, getLauncherVersion } from './compat.js';
@@ -86,6 +87,7 @@ const session = {
 // Pantalla completa: la API real si el navegador la ofrece; si no (iPhone), en táctil se simula
 // ocupando toda la página (clase is-fs). El estado del emulador no se toca en ningún caso.
 const touchQuery = window.matchMedia('(pointer: coarse)');
+registerServiceWorker({ touch: touchQuery.matches }); // copia para jugar sin conexión (solo táctil)
 let pseudoFullscreen = false;
 const canFullscreen = () => Boolean(document.fullscreenEnabled) || touchQuery.matches;
 const fullscreenActive = () => Boolean(document.fullscreenElement) || pseudoFullscreen;

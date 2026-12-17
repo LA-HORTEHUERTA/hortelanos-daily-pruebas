@@ -2,8 +2,14 @@
 // Aquí solo hay decisiones; el aviso lo pinta shell/app.js.
 
 export const INSTALL_NOTICE_KEY = 'hortelano:install-notice';
+export const INAPP_NOTICE_KEY = 'hortelano:inapp-notice';
 
 const IN_APP = /(Instagram|FBAN|FBAV|FB_IAB|Line\/|MicroMessenger|Snapchat|TikTok|musical_ly)/i;
+
+/** ¿Es el navegador integrado de Instagram, Facebook, etc.? (ahí no se puede añadir a la pantalla de inicio ni se guarda bien el progreso) */
+export function isInAppBrowser(ua = '') {
+  return IN_APP.test(ua);
+}
 
 /** 'ios' | 'android' | null (otro sistema, o un navegador integrado que no puede instalar). */
 export function installPlatform({ ua = '', platform = '', maxTouchPoints = 0 } = {}) {
@@ -18,9 +24,15 @@ export function isInstalled({ standaloneMedia = false, navigatorStandalone = fal
   return Boolean(standaloneMedia) || navigatorStandalone === true;
 }
 
-/** Qué aviso enseñar: 'ios', 'android' o null (no enseñar nada). */
-export function installNoticeToShow({ touch, installed, dismissed, platform }) {
-  if (!touch || installed || dismissed) return null;
+/**
+ * Qué aviso enseñar: 'inapp' (navegador integrado), 'ios', 'android' o null (nada).
+ * Cada aviso se enseña una vez por dispositivo: `dismissed` es el del de pantalla de inicio e
+ * `inAppDismissed` el del navegador integrado.
+ */
+export function installNoticeToShow({ touch, installed, dismissed, platform, inApp = false, inAppDismissed = false }) {
+  if (!touch) return null;
+  if (inApp) return inAppDismissed ? null : 'inapp';
+  if (installed || dismissed) return null;
   return platform === 'ios' || platform === 'android' ? platform : null;
 }
 
@@ -32,3 +44,6 @@ export const INSTALL_STEPS = {
   ios: 'Toca Compartir y luego «Añadir a pantalla de inicio».',
   android: 'Abre el menú ⋮ y toca «Añadir a pantalla de inicio» (en algunos navegadores el botón se llama «Instalar aplicación»).',
 };
+
+// Navegador integrado (Instagram, Facebook…): no hay «Añadir a pantalla de inicio»; se pide abrir en Chrome o Safari.
+export const INAPP_MAIN = 'Para guardar tu progreso, abre esta página en Chrome o Safari';
