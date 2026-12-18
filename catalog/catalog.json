@@ -15,7 +15,7 @@
       "name": "Daily Gold",
       "boss": "GOLD",
       "blurb": "Un combate al d\u00eda contra GOLD.",
-      "contentVersion": "0.1.17",
+      "contentVersion": "0.1.18",
       "protocolId": "dailyred-conf-v2+status-v1",
       "packPath": "games/dailygold",
       "menu": {
