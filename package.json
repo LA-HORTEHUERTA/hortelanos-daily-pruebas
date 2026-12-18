@@ -22,6 +22,7 @@
     "test:pad": "node scripts/test-pad-feel.mjs",
     "test:sound": "node scripts/test-sound-toggle.mjs",
     "test:install": "node scripts/test-install-note.mjs",
+    "test:beta": "node scripts/test-beta-notice.mjs",
     "test:sw": "node scripts/test-sw.mjs",
     "test:offline": "node scripts/test-offline-note.mjs",
     "test:slow": "node scripts/test-slow-monitor.mjs",
@@ -33,8 +34,8 @@
     "test:sw-browser": "node scripts/test-sw-browser.mjs",
     "check:web-files": "node scripts/check-web-files.mjs",
     "publish-pack": "node scripts/publish-pack.mjs",
-    "test:web": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:countdown && npm run test:slow && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:publish-pack && npm run check:web-files",
-    "test": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:countdown && npm run test:slow && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:rust && npm run test:publish-pack && npm run verify"
+    "test:web": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:countdown && npm run test:slow && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:beta && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:publish-pack && npm run check:web-files",
+    "test": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:countdown && npm run test:slow && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:beta && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:rust && npm run test:publish-pack && npm run verify"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.8.4"
