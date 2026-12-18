@@ -21,7 +21,7 @@ await wait(1200);
 const ctl = async (q) => (await fetch(`${BASE}/__ctl?${q}`)).json();
 const stats = async () => (await fetch(`${BASE}/__stats`)).json();
 
-const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
+const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let ok = 0; const fails = [];
 const check = (n, c, e = '') => { if (c) ok++; else { fails.push(n); console.log('  FALLO', n, e); } };
 const h = (x) => createHash('sha1').update(x).digest('hex').slice(0, 10);
@@ -46,7 +46,10 @@ async function waitState(p, want, tries = 80) {
 const frames = async (p) => {
   const el = await p.$('.screen');
   const out = new Set();
-  for (let i = 0; i < 8; i++) { out.add(h(await el.screenshot())); await wait(600); }
+  // En un equipo lento (CI sin GPU) el emulador puede tardar en salir de una pantalla fija:
+  // se muestrea al menos 8 veces y, mientras no haya movimiento, hasta ~40 s.
+  const t0 = Date.now();
+  for (let i = 0; i < 8 || (out.size < 2 && Date.now() - t0 < 40000); i++) { out.add(h(await el.screenshot())); await wait(600); }
   return out.size;
 };
 const swInfo = (p) => p.evaluate(async () => {

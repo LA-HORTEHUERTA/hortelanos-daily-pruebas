@@ -1,0 +1,30 @@
+# Prueba del service worker en Chrome real (la misma que usa la accion publish-pack).
+# Corre en los pull request que tocan lo que sirve la web; no es una comprobacion obligatoria.
+name: sw-browser
+
+on:
+  pull_request:
+    paths:
+      - sw.js
+      - scripts/test-sw-browser.mjs
+      - scripts/sw-test-server.mjs
+      - .github/workflows/sw-browser.yml
+      - .github/workflows/publish-pack.yml
+      - shell/**
+      - runner/**
+
+permissions:
+  contents: read
+
+jobs:
+  sw-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save puppeteer-core --no-audit --no-fund
+      - run: CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)" npm run test:sw-browser
