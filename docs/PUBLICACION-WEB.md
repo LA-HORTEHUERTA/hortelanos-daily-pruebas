@@ -123,6 +123,23 @@ Aquí la rama por defecto es `main`, que no se toca, así que `publish-pack.yml`
 lanzar todavía (`gh workflow run` da 404 «not found on the default branch»). Solución limpia: poner `web` como
 rama por defecto del repo (Settings → General → Default branch); no modifica `main`. Pendiente de decidir.
 
+### Prueba en seco (`dry_run`)
+
+El botón tiene un parámetro `dry_run`, marcado por defecto. Con él solo descarga la release, comprueba el hash y
+las tablas, y deja el informe en la página de la ejecución. No cambia `games/`, no toca el catálogo y no abre PR.
+Para publicar de verdad hay que desmarcarlo. Es lo mismo que `node scripts/publish-pack.mjs <juego> --dry-run`.
+
+### Orden de publicación aprobado
+
+1. Gold, 2. Red (pasa directamente de 0.2.1 a 0.2.3), 3. Steven, 4. Cintia. Antes de cada uno, las tablas del
+lanzador tienen que reconocer su ROM nueva (ver `docs/inv.json`).
+
+### Inventario de ROMs (18/12/2026)
+
+`docs/inv.json`: por juego, versión y SHA-256 de la ROM que lleva la web, última release no borrador y SHA-256 de
+su ROM, y los de las versiones que las tablas conocen. Los SHA-256 son de la ROM descomprimida, calculados bajando
+los zips de las releases.
+
 ### Cómo se usa
 
 1. Actions → publish-pack → Run workflow → elegir juego.
