@@ -1,5 +1,6 @@
 // Pruebas de scripts/publish-pack.mjs (comprobaciones puras, sin red).
 import assert from 'node:assert/strict';
+import { namesTableFor } from '../runner/names-es.js';
 import { bumpCatalogText, checkPack, compareVersions, hashFromSums, parseVersion, pickRelease } from './publish-pack.mjs';
 
 let ok = 0;
@@ -78,5 +79,17 @@ test('catalogo: solo cambia la version del juego pedido y deja el resto igual', 
   assert.equal(out, text.replace('"0.2.1"', '"0.2.3"'));
   assert.ok(out.includes('"0.1.17"') && out.includes('a\\u00f1o'));
   assert.throws(() => bumpCatalogText(text, 'noexiste', '1.0.0'));
+});
+test('nombres: vale un alias SAME_TEXT_AS (hasNames), igual que el lanzador', () => {
+  const hasNames = (romSha256) => Boolean(namesTableFor({ reader: 'steven-archive', romSha256 }));
+  // Steven 0.1.12 y Cintia 0.1.4: sin tabla propia, pero con el texto de la version anterior.
+  for (const rom of ['d408efbfa90fd68a34fdfec50340f053c80b4b6b028e59baecb3e7149b6dfde8', '27cc28a775eefd7ead2a8d6b0611f461051aeb00edb4df9d40536e16b4ba78c3']) {
+    assert.ok(hasNames(rom), rom);
+    const r = run({ romSha: rom, symbols: { romSha256: rom }, tables: { battle: { [rom]: 1 }, rival: { [rom]: [] }, names: [], hasNames } });
+    assert.ok(!has(r, /tabla de nombres/), 'no debe pedir tabla de nombres');
+  }
+  assert.ok(!hasNames('0'.repeat(64)));
+  const r = run({ tables: { battle: { [SHA]: 1 }, rival: { [SHA]: [] }, names: [], hasNames } });
+  assert.ok(has(r, /tabla de nombres/), 'una ROM desconocida sigue pidiendo la tabla');
 });
 console.log(`\n${ok} pruebas ok`);
