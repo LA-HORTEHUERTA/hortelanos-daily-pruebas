@@ -21,7 +21,7 @@ await wait(1200);
 const ctl = async (q) => (await fetch(`${BASE}/__ctl?${q}`)).json();
 const stats = async () => (await fetch(`${BASE}/__stats`)).json();
 
-const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
+const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let ok = 0; const fails = [];
 const check = (n, c, e = '') => { if (c) ok++; else { fails.push(n); console.log('  FALLO', n, e); } };
 const h = (x) => createHash('sha1').update(x).digest('hex').slice(0, 10);
