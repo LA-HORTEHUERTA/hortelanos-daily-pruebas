@@ -9,11 +9,20 @@
 
 import { EXPANSION_NAMES_ES, GEN3_NAMES_ES } from './names-es-data.js';
 
+// ROMs con el mismo texto que otra ya tabulada (el pack solo cambió gráficos).
+const SAME_TEXT_AS = {
+  '27cc28a775eefd7ead2a8d6b0611f461051aeb00edb4df9d40536e16b4ba78c3': '131961127d0a9963d831b9dd1fd6eb26056fecd7365548d2d8798d1a9799b929', // Cintia 0.1.4
+  'd408efbfa90fd68a34fdfec50340f053c80b4b6b028e59baecb3e7149b6dfde8': 'e17e37919fbd9b613b49e024ab4cac2aa62ac44ab2b6ca8bf3473c447d939ab5', // Steven 0.1.12
+};
+
 /** Tabla de nombres para un equipo, o null si no hay ninguna para esa ROM. */
 export function namesTableFor({ reader, game = null, content = null, romSha256 = null } = {}) {
   if (reader === 'gen3-party') return GEN3_NAMES_ES;
   if (reader !== 'steven-archive') return null;
-  if (romSha256) return EXPANSION_NAMES_ES.find((t) => t.romSha256 === romSha256) ?? null;
+  if (romSha256) {
+    const known = SAME_TEXT_AS[romSha256] ?? romSha256;
+    return EXPANSION_NAMES_ES.find((t) => t.romSha256 === known) ?? null;
+  }
   if (game && content) return EXPANSION_NAMES_ES.find((t) => t.game === game && t.content === content) ?? null;
   return null;
 }

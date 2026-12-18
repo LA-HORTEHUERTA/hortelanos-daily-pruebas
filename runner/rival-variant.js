@@ -61,11 +61,20 @@ export const RIVAL_VARIANTS_BY_ROM = {
   ],
 };
 
+// Packs que solo cambian gráficos: mismos equipos que la ROM anterior.
+RIVAL_VARIANTS_BY_ROM['27cc28a775eefd7ead2a8d6b0611f461051aeb00edb4df9d40536e16b4ba78c3'] = RIVAL_VARIANTS_BY_ROM['131961127d0a9963d831b9dd1fd6eb26056fecd7365548d2d8798d1a9799b929']; // Cintia 0.1.4
+RIVAL_VARIANTS_BY_ROM['d408efbfa90fd68a34fdfec50340f053c80b4b6b028e59baecb3e7149b6dfde8'] = RIVAL_VARIANTS_BY_ROM['e17e37919fbd9b613b49e024ab4cac2aa62ac44ab2b6ca8bf3473c447d939ab5']; // Steven 0.1.12
+
 /**
  * Dónde leer los equipos rivales de este juego, o null si no tiene variantes o no se puede.
  * Las variantes pueden venir también en archive/symbols.json (`rivalVariants`), para que un pack
  * nuevo las declare sin tocar el launcher.
  */
+/** ¿Sabe esta familia de ROM leer el equipo rival? (Que el daily tenga variantes es otra cosa.) */
+export function supportsRivalVariants(reader) {
+  return Boolean(OPPONENT_PARTIES[reader]);
+}
+
 export function rivalLayout(reader, symbols) {
   const slots = OPPONENT_PARTIES[reader];
   if (!slots || !symbols || !Number.isInteger(symbols.gPlayerParty)) return null;
@@ -128,4 +137,14 @@ export function variantInfo(rom, id, symbols = null) {
   const byRom = typeof rom === 'string' && Object.hasOwn(RIVAL_VARIANTS_BY_ROM, rom) ? RIVAL_VARIANTS_BY_ROM[rom] : null;
   const list = validVariants(symbols?.rivalVariants) ?? byRom;
   return list?.find((v) => v.id === id) ?? null;
+}
+
+/**
+ * Ids de las variantes VISIBLES de una ROM (las que no llevan `hideOnCard`), o [] si la ROM no está
+ * en la tabla. Solo lectura: la variante reservada nunca sale de aquí, para que los logros que
+ * cuentan variantes no la cuenten ni la insinúen.
+ */
+export function visibleVariantIds(rom) {
+  const list = typeof rom === 'string' && Object.hasOwn(RIVAL_VARIANTS_BY_ROM, rom) ? RIVAL_VARIANTS_BY_ROM[rom] : null;
+  return (list ?? []).filter((v) => !v.hideOnCard).map((v) => v.id);
 }

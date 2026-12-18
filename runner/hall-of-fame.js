@@ -19,6 +19,7 @@
 import { teamView } from './history-view.js';
 import { rivalStampView } from './rival-stamp.js';
 import { historySince } from './history.js';
+import { coverageWarnings } from './rom-coverage.js';
 
 /**
  * @param {object} history  historial normalizado (normalizeHistory)
@@ -57,19 +58,21 @@ export function hallOfFame(history, manifest, stats = null) {
 
 /**
  * Avisos de lectura para la pantalla del Hall of Fame, Pokédex y logros.
- * @param {Array<{ name: string, diskError?: any, blocked?: any }>} games  lo leído de cada daily
+ * @param {Array<{ name: string, history?: object, diskError?: any, blocked?: any }>} games  lo leído de cada daily
  * @returns {string[]}
  */
-export function readWarnings(games) {
+export function readWarnings(games, { web = false } = {}) {
   const out = [];
   const newer = games.filter((g) => g.blocked);
   const disk = games.filter((g) => !g.blocked && g.diskError);
   const names = (list) => list.map((g) => g.name).join(', ');
   if (newer.length) {
-    out.push(`El historial de ${names(newer)} es de una versión más nueva del launcher: no se muestra ni se ha cambiado nada. Actualiza el launcher para verlo.`);
+    out.push(`El historial de ${names(newer)} es de una versión más nueva del launcher: no se muestra ni se ha cambiado nada. ${web ? 'Recarga la página para verlo.' : 'Actualiza el launcher para verlo.'}`);
   }
   if (disk.length) {
     out.push(`No se ha podido leer la copia en disco de ${names(disk)}: se muestra solo lo guardado en este launcher y puede faltar algún día.`);
   }
+  // ROM instalada que el launcher no conoce (sin turnos o sin variante del rival): rom-coverage.js.
+  out.push(...coverageWarnings(games.filter((g) => !g.blocked), { web }));
   return out;
 }

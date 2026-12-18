@@ -1,0 +1,42 @@
+# Copia web-pruebas-ux al repo de pruebas (LA-HORTEHUERTA/hortelanos-daily-pruebas, rama web), con su historial.
+# Solo viaja lo nuevo (push normal). NUNCA force push: si el repo de pruebas rechaza el envio
+# (por ejemplo porque se reescribio historial en web-pruebas-ux), el workflow FALLA y GitHub avisa por correo.
+# Necesita el secreto SYNC_DEPLOY_KEY: la clave privada de una deploy key con escritura solo en el repo de pruebas.
+name: sync-pruebas
+
+on:
+  push:
+    branches: [web-pruebas-ux]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-pruebas
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Enviar web-pruebas-ux a la rama web del repo de pruebas
+        env:
+          DEPLOY_KEY: ${{ secrets.SYNC_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_KEY}" ]; then echo "Falta el secreto SYNC_DEPLOY_KEY" >&2; exit 1; fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/ssh/id"
+          # Clave publica de host de GitHub (publicada por GitHub), fijada para no fiarse de ssh-keyscan.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/ssh/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/ssh/id -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts"
+          # Sin --force, sin +: si no es avance rapido, git lo rechaza y este paso falla.
+          git push git@github.com:LA-HORTEHUERTA/hortelanos-daily-pruebas.git "${GITHUB_SHA}:refs/heads/web"
+      - name: Borrar la clave del runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh"

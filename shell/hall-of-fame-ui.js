@@ -12,6 +12,8 @@ import { trainerPicFor } from '../runner/trainer-pics.js';
 import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
 import { dexFor, streaksFor, withPendingDay } from '../runner/daily-dex.js';
 import { achievementsFor } from '../runner/achievements.js';
+import { stampsView, newAchievements, noticeText, sinceLabel, stampTitle, stampDetail, TIER_NAMES, HIDDEN_LABEL, NEXT_HIDDEN_TEXT } from '../runner/achievement-view.js';
+import { rivalStampView } from '../runner/rival-stamp.js';
 import { today, currentStreaks } from '../runner/daily.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
 import { createProgressStore, gamesFromCatalog } from './progress-store.js';
@@ -34,7 +36,10 @@ const ui = {
 };
 
 let getCatalog = () => [];
-let state = { games: [], data: {}, tab: null, entry: null, view: 'hof' };
+let state = { games: [], data: {}, tab: null, entry: null, view: 'hof', achNotice: undefined };
+
+// Qué logros ya se habían visto (solo estado de interfaz, no es progreso): para avisar de los nuevos.
+const SEEN_KEY = 'hortelano:achievements:seen';
 
 const dateFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const shortFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -336,6 +341,159 @@ function renderDex(game) {
   ui.list.append(grid);
 }
 
+/** Aviso de logros nuevos: se calcula una vez por apertura de la ventana y se repinta igual. */
+function achievementsNotice(doneKeys, hasHistory, complete) {
+  if (state.achNotice !== undefined) return state.achNotice;
+  let raw = null;
+  try { raw = localStorage.getItem(SEEN_KEY); } catch { /* sin almacenamiento: como la primera vez */ }
+  const res = newAchievements(raw, doneKeys, hasHistory);
+  state.achNotice = noticeText(res);
+  // Solo se guarda con todos los dailies leídos: con alguno bloqueado o sin poder leer del disco,
+  // lo calculado está incompleto y no debe contar como «visto».
+  if (res.nextSeen !== null && complete) {
+    try { localStorage.setItem(SEEN_KEY, res.nextSeen); } catch { /* no es progreso: si no se guarda, no pasa nada */ }
+  }
+  return state.achNotice;
+}
+
+/** Icono de 48×48 de una celda: objeto (×2), entrenador (64×64 recortado) o sello (45×45 a ×1). */
+function stampIcon(cell, game) {
+  const box = el('div', 'ach-icon');
+  const icon = cell.icon;
+  if (icon.kind === 'seal') {
+    const view = icon.day ? rivalStampView(icon.day, game?.manifest) : null;
+    if (view) {
+      void renderSeal(document, view, spriteUrl).then((canvas) => {
+        if (!canvas) return; // sin todas las imágenes, sin sello
+        canvas.className = 'ach-img ach-img-seal';
+        canvas.style.width = `${SEAL_SIZE}px`;
+        canvas.style.height = `${SEAL_SIZE}px`;
+        box.append(canvas);
+      }).catch(() => {});
+    }
+  } else if (icon.path) {
+    const img = el('img', `ach-img ach-img-${icon.kind}`);
+    img.src = spriteUrl(icon.path);
+    img.alt = '';
+    img.loading = 'lazy';
+    if (icon.kind === 'item') { img.width = 48; img.height = 48; } else { img.width = 64; img.height = 64; }
+    box.append(img);
+  }
+  return box;
+}
+
+// ——— Táctil: un toque en un sello abre un panel con su descripción y sus niveles ———
+// (el tooltip `title` del ratón no existe con el dedo). Solo se crea con pointer: coarse; en escritorio
+// la rejilla no cambia. Se cierra con la ✕, tocando fuera, con «atrás» del sistema (Escape) o al cambiar de vista.
+const touchQuery = window.matchMedia('(pointer: coarse)');
+let sheet = null; // { root, title, desc, status, levels, close }
+let sheetOpener = null;
+
+function ensureSheet() {
+  if (sheet) return sheet;
+  const host = ui.modal.querySelector('.hof-window');
+  const root = el('div', 'ach-sheet');
+  root.hidden = true;
+  const card = el('div', 'ach-sheet-card');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'ach-sheet-title');
+  const head = el('div', 'ach-sheet-head');
+  const title = el('h3', 'ach-sheet-title');
+  title.id = 'ach-sheet-title';
+  const close = el('button', 'hof-button ach-sheet-close', '✕');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Cerrar');
+  head.append(title, close);
+  const desc = el('p', 'ach-sheet-desc');
+  const status = el('p', 'ach-sheet-status');
+  const levels = el('ul', 'ach-sheet-levels');
+  card.append(head, desc, status, levels);
+  root.append(card);
+  host.append(root);
+  close.addEventListener('click', () => closeSheet());
+  root.addEventListener('click', (e) => { if (e.target === root) closeSheet(); }); // tocar fuera del panel
+  sheet = { root, title, desc, status, levels, close };
+  return sheet;
+}
+
+function openSheet(cell, opener) {
+  const d = stampDetail(cell);
+  const sh = ensureSheet();
+  sh.title.textContent = d.name;
+  sh.desc.textContent = d.desc;
+  sh.desc.hidden = !d.desc;
+  sh.status.textContent = d.done ? `Conseguido${d.date ? ` el ${prettyDate(d.date, shortFmt)}` : ''}` : d.progress ?? 'Sin conseguir';
+  sh.levels.replaceChildren(...d.levels.map((l) => el('li', `ach-sheet-level ach-tier-${l.tier}${l.done ? ' ach-sheet-level-done' : ''}`, l.text)));
+  sh.levels.hidden = d.levels.length === 0;
+  sheetOpener = opener;
+  sh.root.hidden = false;
+  sh.close.focus({ preventScroll: true });
+}
+
+function closeSheet() {
+  if (!sheet || sheet.root.hidden) return false;
+  sheet.root.hidden = true;
+  const back = sheetOpener;
+  sheetOpener = null;
+  if (back?.isConnected) back.focus({ preventScroll: true });
+  return true;
+}
+
+function makeTappable(c, cell) {
+  c.classList.add('ach-tappable');
+  c.tabIndex = 0;
+  c.setAttribute('role', 'button');
+  c.setAttribute('aria-haspopup', 'dialog');
+  c.setAttribute('aria-label', cell.name);
+  c.addEventListener('click', () => openSheet(cell, c));
+  c.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(cell, c); }
+  });
+}
+
+function stampCell(cell, game) {
+  const c = el('section', `ach-cell${cell.done ? ' ach-done' : ''}${cell.tier ? ` ach-tier-${cell.tier}` : ''}`);
+  c.title = stampTitle(cell); // tooltip del ratón (igual que siempre)
+  if (touchQuery.matches) makeTappable(c, cell); // táctil: no hay tooltip, así que un toque abre el panel
+  c.dataset.family = cell.family;
+  c.append(stampIcon(cell, game), el('span', 'ach-name', cell.name));
+  if (cell.done) {
+    if (cell.date) c.append(el('span', 'ach-date', prettyDate(cell.date, shortFmt)));
+  } else if (cell.nextHidden) {
+    c.append(el('span', 'ach-next', NEXT_HIDDEN_TEXT));
+  } else if (cell.bar && cell.bar.target > 0) {
+    const bar = el('span', 'ach-bar');
+    const fill = el('span', 'ach-bar-fill');
+    fill.style.width = `${Math.min(100, Math.round((cell.bar.value / cell.bar.target) * 100))}%`;
+    bar.append(fill, el('span', 'ach-bar-text', `${cell.bar.value}/${cell.bar.target}`));
+    c.append(bar);
+  }
+  if (cell.tiers.length) {
+    const pips = el('span', 'ach-pips');
+    for (const t of cell.tiers) {
+      const p = el('span', `ach-pip ach-pip-${t.tier}${t.done ? ' ach-pip-done' : ''}`, t.n == null ? HIDDEN_LABEL : '');
+      p.title = `${TIER_NAMES[t.tier]}: ${t.n == null ? HIDDEN_LABEL : t.n}`;
+      pips.append(p);
+    }
+    c.append(pips);
+  }
+  if (cell.since) c.append(el('span', 'ach-since', sinceLabel(cell.since)));
+  return c;
+}
+
+/** Rejilla de sellos bajo las tarjetas: una sección global y una por daily. */
+function renderStamps(stamps) {
+  for (const sec of stamps.sections) {
+    if (!sec.cells.length) continue;
+    const game = state.games.find((g) => g.id === sec.id);
+    ui.list.append(el('h3', 'ach-section-title', sec.title.toUpperCase()));
+    const grid = el('div', 'ach-grid');
+    for (const cell of sec.cells) grid.append(stampCell(cell, game));
+    ui.list.append(grid);
+  }
+}
+
 function renderAchievements() {
   const histories = Object.fromEntries(state.games.map((g) => [g.id, state.data[g.id]?.history]));
   const ach = achievementsFor(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
@@ -345,6 +503,10 @@ function renderAchievements() {
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();
+  const stamps = stampsView(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
+  const hasHistory = Object.values(histories).some((h) => Object.keys(h?.days ?? {}).length > 0);
+  const notice = achievementsNotice(stamps.doneKeys, hasHistory, state.games.every((g) => !state.data[g.id]?.blocked && !state.data[g.id]?.diskError));
+  if (notice) ui.list.append(el('p', 'hof-ach-new', notice));
   const card = (title, desc, done, extra) => {
     const c = el('section', `hof-ach${done ? ' hof-ach-done' : ''}`);
     const head = el('div', 'hof-ach-head');
@@ -381,18 +543,21 @@ function renderAchievements() {
     if (icon) { icon.src = spriteUrl(sec.stamp.parts[0].path); icon.width = 64; icon.height = 64; icon.alt = ''; }
     ui.list.append(card(sec.title, `${sec.desc} (${prettyDate(sec.date, shortFmt)})`, true, icon));
   }
+  renderStamps(stamps);
 }
 
 function renderWarnings(game) {
   if (!ui.warning) return;
   // En Logros cuentan todos los dailies; en las otras vistas, el de la pestaña.
   const shown = state.view === 'ach' || !game ? state.games : [game];
-  const list = readWarnings(shown.map((g) => ({ name: g.name, ...state.data[g.id] })));
+  // En la web (no en la app de escritorio) el aviso de ROM desconocida dice «Recarga la página».
+  const list = readWarnings(shown.map((g) => ({ name: g.name, ...state.data[g.id] })), { web: !isDesktop() });
   ui.warning.textContent = list.join(' ');
   ui.warning.hidden = list.length === 0;
 }
 
 function render() {
+  closeSheet();
   renderViews();
   renderWarnings(state.games.find((g) => g.id === state.tab));
   renderTabs();
@@ -431,6 +596,7 @@ async function open() {
   }
   if (!state.games.some((g) => g.id === state.tab)) state.tab = state.games[0]?.id ?? null;
   state.entry = null;
+  state.achNotice = undefined; // el aviso de logros nuevos se calcula una vez por apertura
   render();
 }
 
@@ -447,4 +613,8 @@ export function initHallOfFame({ catalog }) {
   getCatalog = catalog;
   ui.open.addEventListener('click', () => void open());
   ui.close.addEventListener('click', () => ui.modal.close());
+  // «Atrás»/Escape con el panel abierto cierra solo el panel, no toda la ventana.
+  ui.modal.addEventListener('cancel', (e) => { if (closeSheet()) e.preventDefault(); });
+  ui.modal.addEventListener('close', () => { closeSheet(); });
+  ui.modal.addEventListener('click', (e) => { if (e.target === ui.modal) closeSheet(); }); // el hueco del marco también es «fuera»
 }
