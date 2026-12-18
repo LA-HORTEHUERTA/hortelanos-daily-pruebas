@@ -314,5 +314,58 @@ await test('la pantalla lee y escribe solo la clave de «vistos» y usa la rejil
   assert.deepEqual(setItems, ['SEEN_KEY']);
 });
 
+// --- Panel al tocar un sello (solo táctil): stampTitle y stampDetail ---
+const { stampTitle, stampDetail, TIER_NAMES } = V;
+const progressView = () => view(catalog, { [g0.id]: winsRun('2027-01-01', 12) });
+
+await test('stampTitle: el tooltip del ratón es exactamente el de siempre (escritorio idéntico)', () => {
+  const cells = cellsOf(progressView());
+  assert.ok(cells.length > 30);
+  for (const c of cells) {
+    const legacy = [c.desc, ...c.tiers.map((t) => `${TIER_NAMES[t.tier]}: ${t.n == null ? HIDDEN_LABEL : t.n}${t.done ? ' (conseguido)' : ''}`)].join('\n');
+    assert.equal(stampTitle(c), legacy, c.family);
+  }
+  assert.deepEqual(TIER_NAMES, { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', master: 'Maestro' });
+});
+
+await test('stampDetail: nombre, descripción y niveles de cada sello, los mismos que el tooltip', () => {
+  for (const c of cellsOf(progressView())) {
+    const d = stampDetail(c);
+    assert.equal(d.name, c.name);
+    assert.equal(d.desc, c.desc);
+    assert.equal(d.levels.length, c.tiers.length);
+    assert.deepEqual(d.levels.map((l) => l.text), stampTitle(c).split('\n').slice(1), 'niveles = líneas del tooltip');
+    assert.equal(d.done, Boolean(c.done));
+  }
+});
+
+await test('stampDetail: un nivel oculto nunca enseña su número', () => {
+  const hiddenCells = cellsOf(progressView()).filter((c) => c.tiers.some((t) => t.n == null));
+  assert.ok(hiddenCells.length > 0, 'hay sellos con niveles ocultos para probarlo');
+  for (const c of hiddenCells) {
+    const d = stampDetail(c);
+    c.tiers.forEach((t, i) => {
+      if (t.n != null) return;
+      assert.equal(d.levels[i].n, null);
+      assert.equal(d.levels[i].text, `${TIER_NAMES[t.tier]}: ${HIDDEN_LABEL}${t.done ? ' (conseguido)' : ''}`);
+    });
+  }
+  assert.equal(stampDetail({ name: 'X', desc: 'd', done: false, tiers: [{ tier: 'gold', n: null, done: false }], nextHidden: true }).levels[0].n, null);
+});
+
+await test('stampDetail: conseguido con fecha; si no, progreso o «Siguiente: ???»; el progreso no se inventa', () => {
+  const cells = cellsOf(progressView());
+  const done = cells.find((c) => c.done && c.date);
+  assert.deepEqual([stampDetail(done).done, stampDetail(done).date, stampDetail(done).progress], [true, done.date, null]);
+  const bar = cells.find((c) => !c.done && c.bar?.target > 0);
+  assert.equal(stampDetail(bar).progress, `Progreso: ${bar.bar.value}/${bar.bar.target}`);
+  assert.equal(stampDetail(bar).date, null);
+  const hiddenNext = stampDetail({ name: 'N', desc: 'd', done: false, nextHidden: true, bar: { value: 7, target: 99 }, tiers: [] });
+  assert.equal(hiddenNext.progress, NEXT_HIDDEN_TEXT);
+  assert.ok(!JSON.stringify(hiddenNext).includes('99'), 'el objetivo oculto no se cuela');
+  assert.equal(stampDetail({ name: 'S', done: false, tiers: [] }).progress, null);
+  assert.equal(stampDetail({ name: 'S', done: false, tiers: [] }).desc, '');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

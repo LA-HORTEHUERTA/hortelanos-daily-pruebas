@@ -12,7 +12,7 @@ import { trainerPicFor } from '../runner/trainer-pics.js';
 import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
 import { dexFor, streaksFor, withPendingDay } from '../runner/daily-dex.js';
 import { achievementsFor } from '../runner/achievements.js';
-import { stampsView, newAchievements, noticeText, sinceLabel, HIDDEN_LABEL, NEXT_HIDDEN_TEXT } from '../runner/achievement-view.js';
+import { stampsView, newAchievements, noticeText, sinceLabel, stampTitle, stampDetail, TIER_NAMES, HIDDEN_LABEL, NEXT_HIDDEN_TEXT } from '../runner/achievement-view.js';
 import { rivalStampView } from '../runner/rival-stamp.js';
 import { today, currentStreaks } from '../runner/daily.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
@@ -356,8 +356,6 @@ function achievementsNotice(doneKeys, hasHistory, complete) {
   return state.achNotice;
 }
 
-const TIER_NAMES = { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', master: 'Maestro' };
-
 /** Icono de 48×48 de una celda: objeto (×2), entrenador (64×64 recortado) o sello (45×45 a ×1). */
 function stampIcon(cell, game) {
   const box = el('div', 'ach-icon');
@@ -384,10 +382,80 @@ function stampIcon(cell, game) {
   return box;
 }
 
+// ——— Táctil: un toque en un sello abre un panel con su descripción y sus niveles ———
+// (el tooltip `title` del ratón no existe con el dedo). Solo se crea con pointer: coarse; en escritorio
+// la rejilla no cambia. Se cierra con la ✕, tocando fuera, con «atrás» del sistema (Escape) o al cambiar de vista.
+const touchQuery = window.matchMedia('(pointer: coarse)');
+let sheet = null; // { root, title, desc, status, levels, close }
+let sheetOpener = null;
+
+function ensureSheet() {
+  if (sheet) return sheet;
+  const host = ui.modal.querySelector('.hof-window');
+  const root = el('div', 'ach-sheet');
+  root.hidden = true;
+  const card = el('div', 'ach-sheet-card');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'ach-sheet-title');
+  const head = el('div', 'ach-sheet-head');
+  const title = el('h3', 'ach-sheet-title');
+  title.id = 'ach-sheet-title';
+  const close = el('button', 'hof-button ach-sheet-close', '✕');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Cerrar');
+  head.append(title, close);
+  const desc = el('p', 'ach-sheet-desc');
+  const status = el('p', 'ach-sheet-status');
+  const levels = el('ul', 'ach-sheet-levels');
+  card.append(head, desc, status, levels);
+  root.append(card);
+  host.append(root);
+  close.addEventListener('click', () => closeSheet());
+  root.addEventListener('click', (e) => { if (e.target === root) closeSheet(); }); // tocar fuera del panel
+  sheet = { root, title, desc, status, levels, close };
+  return sheet;
+}
+
+function openSheet(cell, opener) {
+  const d = stampDetail(cell);
+  const sh = ensureSheet();
+  sh.title.textContent = d.name;
+  sh.desc.textContent = d.desc;
+  sh.desc.hidden = !d.desc;
+  sh.status.textContent = d.done ? `Conseguido${d.date ? ` el ${prettyDate(d.date, shortFmt)}` : ''}` : d.progress ?? 'Sin conseguir';
+  sh.levels.replaceChildren(...d.levels.map((l) => el('li', `ach-sheet-level ach-tier-${l.tier}${l.done ? ' ach-sheet-level-done' : ''}`, l.text)));
+  sh.levels.hidden = d.levels.length === 0;
+  sheetOpener = opener;
+  sh.root.hidden = false;
+  sh.close.focus({ preventScroll: true });
+}
+
+function closeSheet() {
+  if (!sheet || sheet.root.hidden) return false;
+  sheet.root.hidden = true;
+  const back = sheetOpener;
+  sheetOpener = null;
+  if (back?.isConnected) back.focus({ preventScroll: true });
+  return true;
+}
+
+function makeTappable(c, cell) {
+  c.classList.add('ach-tappable');
+  c.tabIndex = 0;
+  c.setAttribute('role', 'button');
+  c.setAttribute('aria-haspopup', 'dialog');
+  c.setAttribute('aria-label', cell.name);
+  c.addEventListener('click', () => openSheet(cell, c));
+  c.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(cell, c); }
+  });
+}
+
 function stampCell(cell, game) {
-  const levels = cell.tiers.map((t) => `${TIER_NAMES[t.tier]}: ${t.n == null ? HIDDEN_LABEL : t.n}${t.done ? ' (conseguido)' : ''}`);
   const c = el('section', `ach-cell${cell.done ? ' ach-done' : ''}${cell.tier ? ` ach-tier-${cell.tier}` : ''}`);
-  c.title = [cell.desc, ...levels].join('\n');
+  c.title = stampTitle(cell); // tooltip del ratón (igual que siempre)
+  if (touchQuery.matches) makeTappable(c, cell); // táctil: no hay tooltip, así que un toque abre el panel
   c.dataset.family = cell.family;
   c.append(stampIcon(cell, game), el('span', 'ach-name', cell.name));
   if (cell.done) {
@@ -482,12 +550,14 @@ function renderWarnings(game) {
   if (!ui.warning) return;
   // En Logros cuentan todos los dailies; en las otras vistas, el de la pestaña.
   const shown = state.view === 'ach' || !game ? state.games : [game];
-  const list = readWarnings(shown.map((g) => ({ name: g.name, ...state.data[g.id] })));
+  // En la web (no en la app de escritorio) el aviso de ROM desconocida dice «Recarga la página».
+  const list = readWarnings(shown.map((g) => ({ name: g.name, ...state.data[g.id] })), { web: !isDesktop() });
   ui.warning.textContent = list.join(' ');
   ui.warning.hidden = list.length === 0;
 }
 
 function render() {
+  closeSheet();
   renderViews();
   renderWarnings(state.games.find((g) => g.id === state.tab));
   renderTabs();
@@ -543,4 +613,8 @@ export function initHallOfFame({ catalog }) {
   getCatalog = catalog;
   ui.open.addEventListener('click', () => void open());
   ui.close.addEventListener('click', () => ui.modal.close());
+  // «Atrás»/Escape con el panel abierto cierra solo el panel, no toda la ventana.
+  ui.modal.addEventListener('cancel', (e) => { if (closeSheet()) e.preventDefault(); });
+  ui.modal.addEventListener('close', () => { closeSheet(); });
+  ui.modal.addEventListener('click', (e) => { if (e.target === ui.modal) closeSheet(); }); // el hueco del marco también es «fuera»
 }

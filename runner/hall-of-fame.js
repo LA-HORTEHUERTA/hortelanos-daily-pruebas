@@ -61,7 +61,7 @@ export function hallOfFame(history, manifest, stats = null) {
  * @param {Array<{ name: string, history?: object, diskError?: any, blocked?: any }>} games  lo leído de cada daily
  * @returns {string[]}
  */
-export function readWarnings(games) {
+export function readWarnings(games, { web = false } = {}) {
   const out = [];
   const newer = games.filter((g) => g.blocked);
   const disk = games.filter((g) => !g.blocked && g.diskError);
@@ -73,6 +73,6 @@ export function readWarnings(games) {
     out.push(`No se ha podido leer la copia en disco de ${names(disk)}: se muestra solo lo guardado en este launcher y puede faltar algún día.`);
   }
   // ROM instalada que el launcher no conoce (sin turnos o sin variante del rival): rom-coverage.js.
-  out.push(...coverageWarnings(games.filter((g) => !g.blocked)));
+  out.push(...coverageWarnings(games.filter((g) => !g.blocked), { web }));
   return out;
 }

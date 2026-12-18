@@ -107,5 +107,27 @@ await test('readWarnings: incluye los de cobertura y salta los historiales bloqu
   assert.match(readWarnings([{ ...bad, blocked: true }])[0], /versión más nueva/);
 });
 
+await test('aviso de ROM desconocida: escritorio igual que siempre; web dice que se recargue la página', () => {
+  const noTurns = game('Daily Red', { '2026-12-14': won(UNKNOWN, { turns: null, hp }) });
+  const noRival = game('Daily Cintia', { '2026-12-12': won(CINTIA, null, { rival: { v: 'dp' } }), '2026-12-14': won(UNKNOWN2, null) });
+  for (const g of [noTurns, noRival]) {
+    const [desktop] = coverageWarnings([g]);
+    const [desktop2] = coverageWarnings([g], { web: false });
+    const [web] = coverageWarnings([g], { web: true });
+    assert.match(desktop, /Actualiza el launcher cuando puedas\.$/);
+    assert.equal(desktop2, desktop, 'sin opciones = escritorio');
+    assert.match(web, /Recarga la página para actualizar\.$/);
+    assert.doesNotMatch(web, /Actualiza el launcher/);
+    assert.equal(web.replace(/Recarga la página para actualizar\.$/, ''), desktop.replace(/Actualiza el launcher cuando puedas\.$/, ''), 'solo cambia el final');
+  }
+});
+
+await test('readWarnings pasa web a los avisos de cobertura y no toca el de versión más nueva', () => {
+  const bad = { name: 'Daily Red', history: { v: 2, days: { '2026-12-14': won(UNKNOWN, { turns: null, hp }) } } };
+  assert.match(readWarnings([bad])[0], /Actualiza el launcher cuando puedas\./);
+  assert.match(readWarnings([bad], { web: true })[0], /Recarga la página para actualizar\./);
+  assert.match(readWarnings([{ ...bad, blocked: true }], { web: true })[0], /versión más nueva/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

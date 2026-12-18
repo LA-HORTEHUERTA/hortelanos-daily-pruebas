@@ -40,6 +40,40 @@ export const ACHIEVEMENT_ICONS = {
 export const HIDDEN_LABEL = '???';
 export const NEXT_HIDDEN_TEXT = `Siguiente: ${HIDDEN_LABEL}`;
 
+export const TIER_NAMES = { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', master: 'Maestro' };
+
+/** «Bronce: 10 (conseguido)». Un nivel oculto nunca enseña su número: sale HIDDEN_LABEL. */
+function levelText(t) {
+  return `${TIER_NAMES[t.tier]}: ${t.n == null ? HIDDEN_LABEL : t.n}${t.done ? ' (conseguido)' : ''}`;
+}
+
+/** Texto del tooltip del ratón (atributo title) de una celda: descripción y niveles, uno por línea. */
+export function stampTitle(cell) {
+  return [cell.desc, ...cell.tiers.map(levelText)].join('\n');
+}
+
+/**
+ * Lo que enseña el panel que se abre al tocar un sello (solo táctil, donde no hay tooltip):
+ * nombre, descripción, estado (conseguido y fecha, o lo que falta) y los niveles.
+ * Es el mismo contenido que el tooltip, sin añadir nada que la rejilla no sepa: un nivel oculto
+ * sigue oculto (`n: null`, texto «???»).
+ */
+export function stampDetail(cell) {
+  const levels = cell.tiers.map((t) => ({
+    tier: t.tier,
+    name: TIER_NAMES[t.tier],
+    n: t.n == null ? null : t.n,
+    done: Boolean(t.done),
+    text: levelText(t),
+  }));
+  let progress = null;
+  if (!cell.done) {
+    if (cell.nextHidden) progress = NEXT_HIDDEN_TEXT;
+    else if (cell.bar && cell.bar.target > 0) progress = `Progreso: ${cell.bar.value}/${cell.bar.target}`;
+  }
+  return { name: cell.name, desc: cell.desc ?? '', done: Boolean(cell.done), date: cell.done ? cell.date ?? null : null, progress, levels };
+}
+
 /** Familias con tarjeta propia arriba: no entran en la rejilla. */
 const EXCLUDED = new Set(['firstTry', 'complete', 'secret']);
 

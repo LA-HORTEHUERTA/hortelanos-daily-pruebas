@@ -9,6 +9,10 @@
 import { BATTLE_RESULTS_BY_ROM, battleEndLayout } from './battle-end.js';
 import { RIVAL_VARIANTS_BY_ROM, rivalLayout, supportsRivalVariants } from './rival-variant.js';
 
+/** Cómo se actualiza: en la web se recarga la página; en la app de escritorio, el launcher. */
+export const WEB_UPDATE_HINT = 'Recarga la página para actualizar.';
+export const DESKTOP_UPDATE_HINT = 'Actualiza el launcher cuando puedas.';
+
 /**
  * Qué sabe leer el launcher de esta ROM.
  * `turns`: hay dirección de gBattleResults (tabla o símbolos del pack).
@@ -58,9 +62,10 @@ function latestRom(days) {
  * - rival: el daily ha guardado alguna vez variante del rival (luego las tiene), esa ROM no está
  *   en RIVAL_VARIANTS_BY_ROM y ningún día con ella tiene variante.
  * @param {Array<{ name: string, history?: object }>} games
+ * @param {{ web?: boolean }} [opts]  `web`: es la web (no la app de escritorio): el aviso dice cómo actualizar en la web
  * @returns {string[]}
  */
-export function coverageWarnings(games) {
+export function coverageWarnings(games, { web = false } = {}) {
   const noTurns = [];
   const noRival = [];
   for (const g of games) {
@@ -77,12 +82,13 @@ export function coverageWarnings(games) {
       noRival.push(g.name);
     }
   }
+  const update = web ? WEB_UPDATE_HINT : DESKTOP_UPDATE_HINT;
   const out = [];
   if (noTurns.length) {
-    out.push(`${noTurns.join(', ')}: el launcher no conoce la versión instalada del juego y guarda las victorias sin el número de turnos (los PS finales sí). Actualiza el launcher cuando puedas.`);
+    out.push(`${noTurns.join(', ')}: el launcher no conoce la versión instalada del juego y guarda las victorias sin el número de turnos (los PS finales sí). ${update}`);
   }
   if (noRival.length) {
-    out.push(`${noRival.join(', ')}: el launcher no conoce la versión instalada del juego y guarda los días sin el sello del rival, así que no cuentan para lo que depende de él. Actualiza el launcher cuando puedas.`);
+    out.push(`${noRival.join(', ')}: el launcher no conoce la versión instalada del juego y guarda los días sin el sello del rival, así que no cuentan para lo que depende de él. ${update}`);
   }
   return out;
 }
