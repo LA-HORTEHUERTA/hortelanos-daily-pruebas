@@ -65,8 +65,92 @@ probar), las ROMs (~30 MB) se duplican, la cuenta/organización extra se gestion
 y lo que se prueba no pasa por la protección ni los tests del repo real. Los jugadores
 nunca ven nada de este repo porque no tienen su dirección.
 
-Esta opción NO está montada. Pendiente del visto bueno.
+Esta opción está montada: ver «Entorno de pruebas» más abajo.
 
-## Pendiente: acción de botón
+## Plan aprobado, sección B: acción de botón para publicar un pack nuevo
 
-Segunda fase, después del informe de esta primera. Sin definir todavía.
+Texto del plan tal como se aprobó:
+
+- Acción con botón «Run workflow», parámetro: juego. Pasos: leer la última
+  release no borrador de su repo, descargar el zip y el SHA256SUMS, comprobar
+  el hash, descomprimir en games/<id>/.
+- Comprobaciones automáticas: la ROM (su SHA-256) debe estar en
+  BATTLE_RESULTS_BY_ROM y RIVAL_VARIANTS_BY_ROM (runner/battle-end.js,
+  runner/rival-variant.js) y tener nombres; compat.minLauncherVersion menor o
+  igual que la versión de la web; pasar npm test y verify-protocol.sh.
+- Si falta una ROM en las tablas, la acción se detiene y dice qué falta.
+- Resultado: abre un pull request hacia web con el resumen. Nunca publica
+  directamente.
+- Orden seguro: rechaza el pack si exige un lanzador más nuevo que la web.
+- Debe exigir que contentVersion suba respecto al publicado; si no, los
+  jugadores conservarían la ROM vieja.
+- Los packs salen de catalog/catalog.json: Red y Gold de unaisdev/dailyred y
+  unaisdev/dailygold, Steven de unaisdev/dailysteven, Cintia de
+  elhortelanoo/dailycintia-content. Etiqueta content-v*, archivo
+  <id>-content.zip.
+- Prueba en el pull request de que el service worker vuelve a bajar la ROM al
+  cambiar el manifiesto (la de m8.mjs, pasada a scripts/).
+- Etiqueta web-v1, web-v2… en cada publicación, para la marcha atrás.
+
+### Cómo está hecha
+
+- `.github/workflows/publish-pack.yml`: el botón. Parámetro `game` (lista de los cuatro juegos).
+  Trabaja siempre sobre `web`, deja el resultado en la rama `pack/<juego>-<versión>` y abre un PR hacia `web`.
+- `scripts/publish-pack.mjs`: baja, verifica y comprueba. Se puede probar sin tocar nada:
+  `node scripts/publish-pack.mjs dailysteven --dry-run` (necesita `gh` con sesión iniciada).
+  Pruebas del script: `npm run test:publish-pack`.
+- Comprobaciones: etiqueta y `contentVersion` coinciden; `contentVersion` sube respecto al manifiesto
+  publicado y al catálogo; `compat.minLauncherVersion` ≤ versión de la web (`catalog.launcher.version`);
+  mismo `protocolId` y adapters que ya tiene la web; el SHA-256 de la ROM descomprimida coincide con
+  `archive/symbols.json`; el zip no trae enlaces simbólicos; la ROM está en las tablas por ROM.
+  Luego `npm run test:web` (como `npm test` pero sin `cargo test`, que no hace falta para la web),
+  `scripts/verify-protocol.sh` del pack y `npm run test:sw-browser`.
+- **Diferencia con el texto del plan:** `RIVAL_VARIANTS_BY_ROM` y la tabla de nombres por ROM solo existen
+  para Steven y Cintia (familia `dailymax`). Red y Gold no tienen variantes de rival y sus nombres vienen de
+  la tabla común de Rojo Fuego, así que a ellos solo se les exige `BATTLE_RESULTS_BY_ROM`. Para la familia
+  de Steven y Cintia se exigen las tres. Un pack puede traer `gBattleResults` o `rivalVariants` en su
+  `archive/symbols.json` en vez de pasar por las tablas (es el camino preferido de CONTENT_RELEASES.md).
+- Prueba del service worker: `scripts/test-sw-browser.mjs` (la de m8, en Chrome sin pantalla). Necesita
+  `npm i --no-save puppeteer-core` y `CHROME_PATH`. Comprueba, entre otras cosas, que cambiar la
+  `contentVersion` del manifiesto vuelve a bajar la ROM de ese daily una sola vez.
+- `.github/workflows/tag-web.yml`: cada commit que entra en `web` recibe la etiqueta `web-vN` siguiente.
+  Marcha atrás: ver más abajo.
+
+### Para que aparezca el botón
+
+GitHub solo muestra («Run workflow») y deja lanzar por API un workflow que esté en la **rama por defecto** del repo.
+Aquí la rama por defecto es `main`, que no se toca, así que `publish-pack.yml` (que vive en `web`) no se puede
+lanzar todavía (`gh workflow run` da 404 «not found on the default branch»). Solución limpia: poner `web` como
+rama por defecto del repo (Settings → General → Default branch); no modifica `main`. Pendiente de decidir.
+
+### Cómo se usa
+
+1. Actions → publish-pack → Run workflow → elegir juego.
+2. Si se detiene, el resumen de la ejecución dice qué falta (normalmente la ROM en una tabla).
+   Se arregla con un PR a `web` y se vuelve a lanzar.
+3. Si todo pasa, aparece un PR `Pack <juego> <versión>` con el resumen. Un PR abierto por Actions no
+   arranca los checks solo (límite de GitHub): ciérralo y reábrelo para que corra `verify`.
+4. Revisar y fusionar. Pages publica en 1-2 minutos.
+
+### Marcha atrás
+
+`git fetch --tags`, `git checkout -b revertir origin/web`, `git revert <commit>` (o `git revert -m 1 <merge>`
+del PR) y PR a `web`. Las etiquetas `web-vN` sirven para saber a qué publicación volver:
+`git diff web-v3 web-v4 --stat`. No se hace reset ni force push.
+
+## Entorno de pruebas
+
+- Repo: https://github.com/LA-HORTEHUERTA/hortelanos-daily-pruebas (público, Pages sobre la rama `web`).
+- Dirección: https://la-hortehuerta.github.io/hortelanos-daily-pruebas/
+- Es otro origen (`la-hortehuerta.github.io` ≠ `elhortelanoo.github.io`), así que el progreso guardado
+  (localStorage, IndexedDB, cachés, service worker) queda separado del de la web real.
+- Sincronización: `.github/workflows/sync-pruebas.yml`. Con cada push a `web-pruebas-ux` envía esa rama,
+  con su historial, a la rama `web` del repo de pruebas (push normal). Si el repo de pruebas lo rechaza
+  (por ejemplo si se reescribe historial), el workflow falla y GitHub avisa; nunca hay force push.
+- Permisos: una deploy key SSH con escritura solo en el repo de pruebas. La clave privada está solo como
+  secreto `SYNC_DEPLOY_KEY` de este repo. Para rotarla: crear otra pareja de claves, sustituir la deploy key
+  en el repo de pruebas (Settings → Deploy keys) y el secreto, y borrar la copia local.
+- No registres un @ de Instagram en la web de pruebas: `shared/ranking-config.json` apunta al ranking real y
+  mandaría datos de pruebas al ranking de los jugadores.
+- No hay nada que haga la web de pruebas distinta de la real salvo su dirección: el icono y el nombre al
+  añadirla a la pantalla de inicio son los mismos.
