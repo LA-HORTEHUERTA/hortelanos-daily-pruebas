@@ -1,0 +1,87 @@
+# Publicar un pack de contenido nuevo en la web: boton «Run workflow» con el parametro «juego».
+# NUNCA publica directamente: deja el resultado en una rama pack/<juego>-<version> y abre un pull request hacia `web`.
+# Pasos: lee la ultima release no borrador del repo del juego (catalog/catalog.json), baja el zip y SHA256SUMS,
+# comprueba el hash, descomprime en games/<id>/, comprueba el pack y pasa los tests. Si algo falla, se detiene y lo dice.
+# Con dry_run (marcado por defecto) solo descarga y comprueba, y deja el informe en la pagina de la ejecucion:
+# no toca games/, ni el catalogo, ni abre pull request.
+name: publish-pack
+
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: Juego cuyo pack nuevo se publica
+        type: choice
+        required: true
+        options: [dailygold, dailyred, dailysteven, dailycintia]
+      dry_run:
+        description: Prueba en seco (solo descarga y comprueba; no cambia nada ni abre pull request)
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: publish-pack-${{ inputs.game }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GAME: ${{ inputs.game }}
+      DRY_FLAG: ${{ inputs.dry_run && '--dry-run' || '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: web
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bajar, verificar y comprobar el pack (se detiene si algo falla)
+        run: |
+          set -o pipefail
+          # $DRY_FLAG sin comillas a proposito: vale '--dry-run' o nada.
+          node scripts/publish-pack.mjs "$GAME" $DRY_FLAG --summary "$RUNNER_TEMP/summary.md" 2>&1 | tee "$RUNNER_TEMP/prepare.log"
+        # Pase lo que pase, el resumen (o lo que falta) queda a la vista en la pagina de la ejecucion.
+      - name: Resumen en la pagina de la ejecucion
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/summary.md" ]; then cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Tests del repo y verificacion del protocolo del pack nuevo
+        if: ${{ !inputs.dry_run }}
+        run: |
+          npm run test:web
+          chmod +x scripts/verify-protocol.sh
+          scripts/verify-protocol.sh "games/$GAME"
+
+      - name: Prueba del service worker (cambia el manifiesto, se vuelve a bajar la ROM)
+        if: ${{ !inputs.dry_run }}
+        run: |
+          npm i --no-save puppeteer-core --no-audit --no-fund
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)" npm run test:sw-browser
+
+      - name: Abrir el pull request hacia web
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "JSON.parse(require('fs').readFileSync('games/$GAME/game.manifest.json','utf8')).contentVersion")"
+          BRANCH="pack/$GAME-$VERSION"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "La rama $BRANCH ya existe en el repo: hay un pull request abierto o se publico antes. No se hace nada." >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A games catalog
+          git commit -m "Pack $GAME $VERSION (release publicada, verificada por SHA-256)"
+          git push origin "$BRANCH"
+          gh pr create --base web --head "$BRANCH" --title "Pack $GAME $VERSION" --body-file "$RUNNER_TEMP/summary.md"

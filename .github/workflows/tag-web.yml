@@ -1,0 +1,33 @@
+# Cada vez que entra algo en `web` (cada publicacion) se etiqueta web-v1, web-v2... para poder volver atras.
+name: tag-web
+
+on:
+  push:
+    branches: [web]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tag-web
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Poner la siguiente etiqueta web-vN
+        run: |
+          set -euo pipefail
+          if git tag --points-at "$GITHUB_SHA" | grep -qE '^web-v[0-9]+$'; then echo "Este commit ya tiene etiqueta."; exit 0; fi
+          LAST="$(git tag -l 'web-v*' | sed -n 's/^web-v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)"
+          NEXT="web-v$(( ${LAST:-0} + 1 ))"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEXT" "$GITHUB_SHA" -m "Publicacion $NEXT"
+          git push origin "$NEXT"
+          echo "Etiqueta $NEXT en $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
