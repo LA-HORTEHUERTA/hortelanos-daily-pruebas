@@ -46,7 +46,10 @@ async function waitState(p, want, tries = 80) {
 const frames = async (p) => {
   const el = await p.$('.screen');
   const out = new Set();
-  for (let i = 0; i < 8; i++) { out.add(h(await el.screenshot())); await wait(600); }
+  // En un equipo lento (CI sin GPU) el emulador puede tardar en salir de una pantalla fija:
+  // se muestrea al menos 8 veces y, mientras no haya movimiento, hasta ~40 s.
+  const t0 = Date.now();
+  for (let i = 0; i < 8 || (out.size < 2 && Date.now() - t0 < 40000); i++) { out.add(h(await el.screenshot())); await wait(600); }
   return out.size;
 };
 const swInfo = (p) => p.evaluate(async () => {
