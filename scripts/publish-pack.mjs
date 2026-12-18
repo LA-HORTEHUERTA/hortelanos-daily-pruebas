@@ -150,7 +150,10 @@ export function checkPack({ catalogGame, launcher, currentVersion, tagVersion, m
       if (!inRival) {
         errors.push(`Falta la ROM ${sha} en RIVAL_VARIANTS_BY_ROM (runner/rival-variant.js), o rivalVariants en archive/symbols.json.`);
       }
-      const named = (tables.names ?? []).some((t) => t.romSha256 === sha);
+      // Mismo criterio que el lanzador (namesTableFor): vale la tabla propia o un alias SAME_TEXT_AS.
+      const named = typeof tables.hasNames === 'function'
+        ? tables.hasNames(sha)
+        : (tables.names ?? []).some((t) => t.romSha256 === sha);
       if (!named) {
         errors.push(`Falta la tabla de nombres de la ROM ${sha} en runner/names-es-data.js (docs/names-es.md, "Repetir con un pack nuevo").`);
       }
@@ -225,12 +228,14 @@ function loadPack(dir) {
 }
 
 async function loadTables() {
-  const [{ BATTLE_RESULTS_BY_ROM }, { RIVAL_VARIANTS_BY_ROM }, { EXPANSION_NAMES_ES }] = await Promise.all([
+  const [{ BATTLE_RESULTS_BY_ROM }, { RIVAL_VARIANTS_BY_ROM }, { EXPANSION_NAMES_ES }, { namesTableFor }] = await Promise.all([
     import('../runner/battle-end.js'),
     import('../runner/rival-variant.js'),
     import('../runner/names-es-data.js'),
+    import('../runner/names-es.js'),
   ]);
-  return { battle: BATTLE_RESULTS_BY_ROM, rival: RIVAL_VARIANTS_BY_ROM, names: EXPANSION_NAMES_ES };
+  const hasNames = (romSha256) => Boolean(namesTableFor({ reader: 'steven-archive', romSha256 }));
+  return { battle: BATTLE_RESULTS_BY_ROM, rival: RIVAL_VARIANTS_BY_ROM, names: EXPANSION_NAMES_ES, hasNames };
 }
 
 export function summaryMarkdown({ game, oldVersion, tag, repo, zipSha, romSha, result, dryRun, prerelease, notes }) {
