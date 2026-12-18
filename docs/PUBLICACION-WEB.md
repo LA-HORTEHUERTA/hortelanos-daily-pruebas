@@ -116,6 +116,13 @@ Texto del plan tal como se aprobó:
 - `.github/workflows/tag-web.yml`: cada commit que entra en `web` recibe la etiqueta `web-vN` siguiente.
   Marcha atrás: ver más abajo.
 
+### Para que aparezca el botón
+
+GitHub solo muestra («Run workflow») y deja lanzar por API un workflow que esté en la **rama por defecto** del repo.
+Aquí la rama por defecto es `main`, que no se toca, así que `publish-pack.yml` (que vive en `web`) no se puede
+lanzar todavía (`gh workflow run` da 404 «not found on the default branch»). Solución limpia: poner `web` como
+rama por defecto del repo (Settings → General → Default branch); no modifica `main`. Pendiente de decidir.
+
 ### Cómo se usa
 
 1. Actions → publish-pack → Run workflow → elegir juego.
