@@ -67,7 +67,7 @@ export function readWarnings(games, { web = false } = {}) {
   const disk = games.filter((g) => !g.blocked && g.diskError);
   const names = (list) => list.map((g) => g.name).join(', ');
   if (newer.length) {
-    out.push(`El historial de ${names(newer)} es de una versión más nueva del launcher: no se muestra ni se ha cambiado nada. Actualiza el launcher para verlo.`);
+    out.push(`El historial de ${names(newer)} es de una versión más nueva del launcher: no se muestra ni se ha cambiado nada. ${web ? 'Recarga la página para verlo.' : 'Actualiza el launcher para verlo.'}`);
   }
   if (disk.length) {
     out.push(`No se ha podido leer la copia en disco de ${names(disk)}: se muestra solo lo guardado en este launcher y puede faltar algún día.`);

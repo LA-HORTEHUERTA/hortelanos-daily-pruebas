@@ -129,5 +129,17 @@ await test('readWarnings pasa web a los avisos de cobertura y no toca el de vers
   assert.match(readWarnings([{ ...bad, blocked: true }], { web: true })[0], /versión más nueva/);
 });
 
+await test('historial de una versión más nueva: escritorio «Actualiza el launcher para verlo», web «Recarga la página para verlo»', () => {
+  const newer = { name: 'Daily Red', blocked: true, history: null };
+  const [desktop] = readWarnings([newer]);
+  const [desktop2] = readWarnings([newer], { web: false });
+  const [web] = readWarnings([newer], { web: true });
+  assert.match(desktop, /es de una versión más nueva del launcher: no se muestra ni se ha cambiado nada\. Actualiza el launcher para verlo\.$/);
+  assert.equal(desktop2, desktop, 'sin opciones = escritorio');
+  assert.match(web, /Recarga la página para verlo\.$/);
+  assert.doesNotMatch(web, /Actualiza el launcher/);
+  assert.equal(web.replace(/Recarga la página para verlo\.$/, ''), desktop.replace(/Actualiza el launcher para verlo\.$/, ''), 'solo cambia el final');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
