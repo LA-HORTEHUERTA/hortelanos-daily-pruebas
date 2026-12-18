@@ -25,6 +25,7 @@ import { teamReaderFor, readTeamFromEmulator } from './history-team.js';
 import { unwrapSaveState } from './archive-party.js';
 import { battleEndLayout, readBattleEndFromMemory } from './battle-end.js';
 import { rivalLayout, readRivalFromMemory } from './rival-variant.js';
+import { warnRomCoverage } from './rom-coverage.js';
 
 async function snapshotFromEmulator(emu) {
   const { state } = await emu.saveState();
@@ -73,6 +74,12 @@ export function createHistoryRecorder({
   function symbols() {
     symbolsPromise ??= Promise.resolve()
       .then(() => loadSymbols?.())
+      .then((syms) => {
+        // ROM que el launcher no conoce: se avisa en consola en vez de dejar turnos y rival en
+        // null en silencio (rom-coverage.js; nunca lanza).
+        warnRomCoverage(reader, syms, manifest?.name || manifest?.id || '');
+        return syms;
+      })
       .catch((err) => {
         console.warn('Historial: sin símbolos para leer el equipo', err);
         return null;

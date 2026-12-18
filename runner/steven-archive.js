@@ -1,5 +1,5 @@
 // Stable export from Daily Steven's pokeemerald-expansion ROM.
-import { stevenArchiveIconId } from './steven-archive-sprites.js';
+import { stevenArchiveIconId, stevenArchiveFrontPath } from './steven-archive-sprites.js';
 
 export const STEVEN_ARCHIVE_FORMAT = 'steven-expansion-v1';
 const MON_BYTES = 216;
@@ -45,6 +45,7 @@ export function readStevenParty(mem, symbols, seed) {
     return {
       species,
       archiveIconId: stevenArchiveIconId(species, symbols.romSha256),
+      archiveFrontPath: stevenArchiveFrontPath(species, symbols.romSha256),
       name: text(0),
       level: bytes[base + 27],
       shiny: Boolean(bytes[base + 28]),

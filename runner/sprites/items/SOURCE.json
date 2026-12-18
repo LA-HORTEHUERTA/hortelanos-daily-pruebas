@@ -1,0 +1,465 @@
+{
+ "what": "Iconos de objetos para los sellos de logros (paso 4 de la 3.1.0). 24×24, color 0 transparente, colores de 5 bits, imagen y paleta de sItemIconTable.",
+ "script": "python -I scripts/extract-item-icons.py <pokefirered> runner/sprites/items --rom juego=ruta.gba.gz ...",
+ "source": "https://github.com/pret/pokefirered",
+ "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+ "files": {
+  "miracle_seed.png": {
+   "item": "ITEM_MIRACLE_SEED",
+   "achievement": "firstWin (Primera cosecha)",
+   "image": "graphics/items/icons/miracle_seed.png",
+   "palette": "graphics/items/icon_palettes/miracle_seed.pal",
+   "symbols": [
+    "gItemIcon_MiracleSeed",
+    "gItemIconPalette_MiracleSeed"
+   ]
+  },
+  "berry_pouch.png": {
+   "item": "ITEM_BERRY_POUCH",
+   "achievement": "wins (Cosecha)",
+   "image": "graphics/items/icons/berry_pouch.png",
+   "palette": "graphics/items/icon_palettes/berry_pouch.pal",
+   "symbols": [
+    "gItemIcon_BerryPouch",
+    "gItemIconPalette_BerryPouch"
+   ]
+  },
+  "fire_stone.png": {
+   "item": "ITEM_FIRE_STONE",
+   "achievement": "winStreak (En racha)",
+   "image": "graphics/items/icons/fire_stone.png",
+   "palette": "graphics/items/icon_palettes/fire_stone.pal",
+   "symbols": [
+    "gItemIcon_FireStone",
+    "gItemIconPalette_FireStone"
+   ]
+  },
+  "leftovers.png": {
+   "item": "ITEM_LEFTOVERS",
+   "achievement": "playDays (Constancia)",
+   "image": "graphics/items/icons/leftovers.png",
+   "palette": "graphics/items/icon_palettes/leftovers.pal",
+   "symbols": [
+    "gItemIcon_Leftovers",
+    "gItemIconPalette_Leftovers"
+   ]
+  },
+  "fresh_water.png": {
+   "item": "ITEM_FRESH_WATER",
+   "achievement": "playStreak (Ni un día sin huerto)",
+   "image": "graphics/items/icons/fresh_water.png",
+   "palette": "graphics/items/icon_palettes/fresh_water.pal",
+   "symbols": [
+    "gItemIcon_FreshWater",
+    "gItemIconPalette_FreshWater"
+   ]
+  },
+  "sitrus_berry.png": {
+   "item": "ITEM_SITRUS_BERRY",
+   "achievement": "anyWinStreak (Racha de cosecha)",
+   "image": "graphics/items/icons/sitrus_berry.png",
+   "palette": "graphics/items/icon_palettes/sitrus_berry.pal",
+   "symbols": [
+    "gItemIcon_SitrusBerry",
+    "gItemIconPalette_SitrusBerry"
+   ]
+  },
+  "master_ball.png": {
+   "item": "ITEM_MASTER_BALL",
+   "achievement": "fullHouse (Pleno al huerto)",
+   "image": "graphics/items/icons/master_ball.png",
+   "palette": "graphics/items/icon_palettes/master_ball.pal",
+   "symbols": [
+    "gItemIcon_MasterBall",
+    "gItemIconPalette_MasterBall"
+   ]
+  },
+  "town_map.png": {
+   "item": "ITEM_TOWN_MAP",
+   "achievement": "weekTour (Gira semanal)",
+   "image": "graphics/items/icons/town_map.png",
+   "palette": "graphics/items/icon_palettes/town_map.pal",
+   "symbols": [
+    "gItemIcon_TownMap",
+    "gItemIconPalette_TownMap"
+   ]
+  },
+  "big_pearl.png": {
+   "item": "ITEM_BIG_PEARL",
+   "achievement": "perfectWeek (Semana redonda)",
+   "image": "graphics/items/icons/big_pearl.png",
+   "palette": "graphics/items/icon_palettes/pearl.pal",
+   "symbols": [
+    "gItemIcon_BigPearl",
+    "gItemIconPalette_Pearl"
+   ]
+  },
+  "poke_ball.png": {
+   "item": "ITEM_POKE_BALL",
+   "achievement": "dex (Pokédex del daily)",
+   "image": "graphics/items/icons/poke_ball.png",
+   "palette": "graphics/items/icon_palettes/poke_ball.pal",
+   "symbols": [
+    "gItemIcon_PokeBall",
+    "gItemIconPalette_PokeBall"
+   ]
+  },
+  "soothe_bell.png": {
+   "item": "ITEM_SOOTHE_BELL",
+   "achievement": "loyal (Compañero fiel)",
+   "image": "graphics/items/icons/soothe_bell.png",
+   "palette": "graphics/items/icon_palettes/soothe_bell.pal",
+   "symbols": [
+    "gItemIcon_SootheBell",
+    "gItemIconPalette_SootheBell"
+   ]
+  },
+  "star_piece.png": {
+   "item": "ITEM_STAR_PIECE",
+   "achievement": "allVariants (Coleccionista de sellos)",
+   "image": "graphics/items/icons/star_piece.png",
+   "palette": "graphics/items/icon_palettes/star.pal",
+   "symbols": [
+    "gItemIcon_StarPiece",
+    "gItemIconPalette_Star"
+   ]
+  },
+  "quick_claw.png": {
+   "item": "ITEM_QUICK_CLAW",
+   "achievement": "allFirstTry (A la primera, en todos)",
+   "image": "graphics/items/icons/quick_claw.png",
+   "palette": "graphics/items/icon_palettes/quick_claw.pal",
+   "symbols": [
+    "gItemIcon_QuickClaw",
+    "gItemIconPalette_QuickClaw"
+   ]
+  },
+  "full_restore.png": {
+   "item": "ITEM_FULL_RESTORE",
+   "achievement": "noLoss (Sin bajas)",
+   "image": "graphics/items/icons/large_potion.png",
+   "palette": "graphics/items/icon_palettes/full_restore.pal",
+   "symbols": [
+    "gItemIcon_LargePotion",
+    "gItemIconPalette_FullRestore"
+   ]
+  },
+  "focus_band.png": {
+   "item": "ITEM_FOCUS_BAND",
+   "achievement": "lastStand (Por los pelos)",
+   "image": "graphics/items/icons/focus_band.png",
+   "palette": "graphics/items/icon_palettes/focus_band.pal",
+   "symbols": [
+    "gItemIcon_FocusBand",
+    "gItemIconPalette_FocusBand"
+   ]
+  },
+  "poke_flute.png": {
+   "item": "ITEM_POKE_FLUTE",
+   "achievement": "early (Madrugador)",
+   "image": "graphics/items/icons/poke_flute.png",
+   "palette": "graphics/items/icon_palettes/poke_flute.pal",
+   "symbols": [
+    "gItemIcon_PokeFlute",
+    "gItemIconPalette_PokeFlute"
+   ]
+  },
+  "moon_stone.png": {
+   "item": "ITEM_MOON_STONE",
+   "achievement": "nightOwl (Noctámbulo)",
+   "image": "graphics/items/icons/moon_stone.png",
+   "palette": "graphics/items/icon_palettes/moon_stone.pal",
+   "symbols": [
+    "gItemIcon_MoonStone",
+    "gItemIconPalette_MoonStone"
+   ]
+  },
+  "rare_candy.png": {
+   "item": "ITEM_RARE_CANDY",
+   "achievement": "dateXmas (Turrón y Poké Balls)",
+   "image": "graphics/items/icons/rare_candy.png",
+   "palette": "graphics/items/icon_palettes/rare_candy.pal",
+   "symbols": [
+    "gItemIcon_RareCandy",
+    "gItemIconPalette_RareCandy"
+   ]
+  },
+  "cleanse_tag.png": {
+   "item": "ITEM_CLEANSE_TAG",
+   "achievement": "dateTuesday13 (Martes y 13)",
+   "image": "graphics/items/icons/cleanse_tag.png",
+   "palette": "graphics/items/icon_palettes/cleanse_tag.pal",
+   "symbols": [
+    "gItemIcon_CleanseTag",
+    "gItemIconPalette_CleanseTag"
+   ]
+  },
+  "nugget.png": {
+   "item": "ITEM_NUGGET",
+   "achievement": "meta (Vitrina)",
+   "image": "graphics/items/icons/nugget.png",
+   "palette": "graphics/items/icon_palettes/nugget.pal",
+   "symbols": [
+    "gItemIcon_Nugget",
+    "gItemIconPalette_Nugget"
+   ]
+  }
+ },
+ "rom": {
+  "dailyred-0.2.2": {
+   "table": "0x84679f0",
+   "items": {
+    "ITEM_MIRACLE_SEED": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BERRY_POUCH": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FIRE_STONE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_LEFTOVERS": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FRESH_WATER": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_SITRUS_BERRY": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MASTER_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_TOWN_MAP": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BIG_PEARL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_POKE_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_SOOTHE_BELL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_STAR_PIECE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_QUICK_CLAW": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FULL_RESTORE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FOCUS_BAND": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_POKE_FLUTE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MOON_STONE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_RARE_CANDY": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_CLEANSE_TAG": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_NUGGET": {
+     "pixels": true,
+     "palette": true
+    }
+   }
+  },
+  "dailygold-0.1.17": {
+   "table": "0x8463464",
+   "items": {
+    "ITEM_MIRACLE_SEED": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BERRY_POUCH": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FIRE_STONE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_LEFTOVERS": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FRESH_WATER": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_SITRUS_BERRY": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MASTER_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_TOWN_MAP": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BIG_PEARL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_POKE_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_SOOTHE_BELL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_STAR_PIECE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_QUICK_CLAW": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FULL_RESTORE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FOCUS_BAND": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_POKE_FLUTE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MOON_STONE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_RARE_CANDY": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_CLEANSE_TAG": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_NUGGET": {
+     "pixels": true,
+     "palette": true
+    }
+   }
+  },
+  "dailyred-0.2.1-instalador": {
+   "table": "0x846b4e4",
+   "items": {
+    "ITEM_MIRACLE_SEED": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BERRY_POUCH": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FIRE_STONE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_LEFTOVERS": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FRESH_WATER": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_SITRUS_BERRY": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MASTER_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_TOWN_MAP": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BIG_PEARL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_POKE_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_SOOTHE_BELL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_STAR_PIECE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_QUICK_CLAW": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FULL_RESTORE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_FOCUS_BAND": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_POKE_FLUTE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MOON_STONE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_RARE_CANDY": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_CLEANSE_TAG": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_NUGGET": {
+     "pixels": true,
+     "palette": true
+    }
+   }
+  }
+ }
+}

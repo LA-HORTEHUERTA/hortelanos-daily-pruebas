@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { readStevenParty, STEVEN_ARCHIVE_FORMAT, verifyStevenArchive } from '../runner/steven-archive.js';
-import { STEVEN_SPRITE_ROM_SHA256, stevenArchiveIconId } from '../runner/steven-archive-sprites.js';
+import { STEVEN_SPRITE_ROM_SHA256, stevenArchiveIconId, stevenArchiveFrontPath } from '../runner/steven-archive-sprites.js';
 
 const [referenceRom, ...otherRoms] = STEVEN_SPRITE_ROM_SHA256;
 const ids = Array.from({ length: 386 }, (_, i) => i + 1);
@@ -28,6 +28,17 @@ test('archive sprites fall back for ambiguous forms and unknown IDs', () => {
     assert.equal(icon(species), null);
   }
   assert.equal(stevenArchiveIconId(252, '0'.repeat(64)), null);
+});
+
+test('gen 4 species use the expansion front sprite when there is no Gold icon', () => {
+  for (const species of [387, 440, 493]) {
+    assert.equal(icon(species), null);
+    const path = stevenArchiveFrontPath(species, referenceRom);
+    assert.equal(path, `sprites/front/expansion-8fb02c6/${species}.png`);
+    assert.ok(existsSync(new URL(`../runner/${path}`, import.meta.url)), path);
+  }
+  assert.equal(stevenArchiveFrontPath(387, '0'.repeat(64)), null);
+  assert.equal(stevenArchiveFrontPath(494, referenceRom), null);
 });
 
 test('archive symbols are rejected when the ROM bytes change', async () => {
