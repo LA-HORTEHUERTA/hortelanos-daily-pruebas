@@ -1,7 +1,7 @@
 {
   "id": "dailyred",
   "name": "Daily Red",
-  "contentVersion": "0.2.1",
+  "contentVersion": "0.2.3",
   "protocolId": "dailyred-conf-v2+status-v1",
   "rom": {
     "path": "rom/dailyred.gba.gz",
