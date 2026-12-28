@@ -9,6 +9,11 @@
 // Con --dry-run descarga y comprueba, pero no toca games/ ni el catalogo.
 //
 // Las comprobaciones (checkPack) son una funcion pura, probada en scripts/test-publish-pack.mjs.
+// Hay dos juegos de comprobaciones: el de los packs v1 (tablas por SHA del lanzador, congeladas en
+// runner/legacy/) y el de los packs v2 (manifestVersion 2: el pack trae todo lo suyo; ver
+// docs/PACK-V2.md). En los dos, el zip se lee con scripts/zip-lite.mjs (no hace falta `unzip`).
+// Con un pack v2 se conservan en games/<id>/names/<hash>.json las tablas de nombres de las
+// versiones anteriores, para que el historial de otros PC siga mostrando lo que se jugo.
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -17,6 +22,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { isNamesTable } from '../runner/names-cache.js';
+import { catalogText, toCatalogV2 } from './gen-catalog-v2.mjs';
+import { validate } from './json-schema-lite.mjs';
+import { unzipTo } from './zip-lite.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -48,11 +57,11 @@ export function hashFromSums(text, fileName) {
   return null;
 }
 
-/** La release a publicar: la ultima no borrador cuya etiqueta empieza por el prefijo, por version mas alta. */
+/** La release a publicar: la ultima ni borrador ni pre-release cuya etiqueta empieza por el prefijo, por version mas alta. */
 export function pickRelease(releases, tagPrefix) {
   const candidates = [];
   for (const r of releases) {
-    if (r.draft || typeof r.tag_name !== 'string' || !r.tag_name.startsWith(tagPrefix)) continue;
+    if (r.draft || r.prerelease || typeof r.tag_name !== 'string' || !r.tag_name.startsWith(tagPrefix)) continue;
     const version = r.tag_name.slice(tagPrefix.length);
     if (!parseVersion(version)) continue;
     candidates.push({ release: r, version });
@@ -72,6 +81,18 @@ export function bumpCatalogText(text, gameId, newVersion) {
   return text.slice(0, m.index) + m[1] + newVersion + m[3] + text.slice(m.index + m[0].length);
 }
 
+/**
+ * Sube contentVersion en catalog/catalog.json y, en el mismo cambio, regenera la vista previa v2
+ * (catalog/catalog-v2.preview.json), que si no se quedaría con la versión anterior.
+ */
+export function writeCatalogVersion({ root, gameId, version }) {
+  const catalogPath = join(root, 'catalog', 'catalog.json');
+  const next = bumpCatalogText(readFileSync(catalogPath, 'utf8'), gameId, version);
+  const preview = catalogText(toCatalogV2(JSON.parse(next)));
+  writeFileSync(catalogPath, next);
+  writeFileSync(join(root, 'catalog', 'catalog-v2.preview.json'), preview);
+}
+
 // ---------- comprobaciones ----------
 
 /**
@@ -87,7 +108,7 @@ export function bumpCatalogText(text, gameId, newVersion) {
  * @param {object} p.tables        { battle, rival, names } -> objetos por SHA-256 de ROM
  * @returns {{errors: string[], warnings: string[], notes: string[]}}
  */
-export function checkPack({ catalogGame, launcher, currentVersion, tagVersion, manifest, symbols, romSha, tables }) {
+export function checkPack({ catalogGame, launcher, currentVersion, tagVersion, manifest, symbols, romSha, tables, v2 = null }) {
   const errors = [];
   const warnings = [];
   const notes = [];
@@ -136,6 +157,12 @@ export function checkPack({ catalogGame, launcher, currentVersion, tagVersion, m
     errors.push(`romSha256 de archive/symbols.json (${symbols.romSha256}) no es el de la ROM (${romSha}).`);
   }
 
+  // Pack v2: no consulta las tablas por SHA (congeladas); lo suyo va en el propio pack.
+  if (isManifestV2(manifest)) {
+    checkPackV2({ manifest, symbols, v2, errors, warnings, notes });
+    return { errors, warnings, notes };
+  }
+
   // Tablas por ROM. El SHA es el de la ROM calculada, no el declarado.
   const expansion = String(catalogGame.protocolId).startsWith('dailymax');
   const sha = romSha;
@@ -143,25 +170,97 @@ export function checkPack({ catalogGame, launcher, currentVersion, tagVersion, m
   if (sha) {
     const inBattle = has(tables.battle) || Number.isInteger(symbols?.gBattleResults);
     if (!inBattle) {
-      errors.push(`Falta la ROM ${sha} en BATTLE_RESULTS_BY_ROM (runner/battle-end.js). Sin ella, el historial guarda los dias sin turnos. Anadela, o que el pack declare gBattleResults en archive/symbols.json (docs/CONTENT_RELEASES.md, "Turnos y PS finales").`);
+      errors.push(`Falta la ROM ${sha} en BATTLE_RESULTS_BY_ROM (runner/legacy/battle-results.js, congelada: un pack nuevo debe declarar gBattleResults en archive/symbols.json). Sin ella, el historial guarda los dias sin turnos. Anadela, o que el pack declare gBattleResults en archive/symbols.json (docs/CONTENT_RELEASES.md, "Turnos y PS finales").`);
     }
     if (expansion) {
       const inRival = has(tables.rival) || Array.isArray(symbols?.rivalVariants);
       if (!inRival) {
-        errors.push(`Falta la ROM ${sha} en RIVAL_VARIANTS_BY_ROM (runner/rival-variant.js), o rivalVariants en archive/symbols.json.`);
+        errors.push(`Falta la ROM ${sha} en RIVAL_VARIANTS_BY_ROM (runner/legacy/rival-variants.js, congelada: un pack nuevo declara rivalVariants), o rivalVariants en archive/symbols.json.`);
       }
       // Mismo criterio que el lanzador (namesTableFor): vale la tabla propia o un alias SAME_TEXT_AS.
       const named = typeof tables.hasNames === 'function'
         ? tables.hasNames(sha)
         : (tables.names ?? []).some((t) => t.romSha256 === sha);
       if (!named) {
-        errors.push(`Falta la tabla de nombres de la ROM ${sha} en runner/names-es-data.js (docs/names-es.md, "Repetir con un pack nuevo").`);
+        errors.push(`Falta la tabla de nombres de la ROM ${sha} en runner/legacy/names-es-data.js (docs/names-es.md, "Repetir con un pack nuevo").`);
       }
     } else {
       notes.push('Juego de la familia pokefirered (Red/Gold): sus nombres vienen de la tabla comun de Rojo Fuego ES-ES y no tiene variantes de rival, asi que RIVAL_VARIANTS_BY_ROM y la tabla de nombres por ROM no aplican. Con un pack nuevo hay que pasar scripts/verify-names-es.py.');
     }
   }
   return { errors, warnings, notes };
+}
+
+// ---------- pack v2 ----------
+
+/** Primer lanzador con el lector v2 (bloque 6.2). Un pack v2 no puede declarar uno anterior. */
+export const FIRST_V2_LAUNCHER = '3.2.0';
+
+export const isManifestV2 = (manifest) => Number.isInteger(manifest?.manifestVersion) && manifest.manifestVersion >= 2;
+
+/** Ruta relativa dentro del pack: sin barra inicial, sin `\`, sin `..`. */
+export const isPackRelPath = (p) => typeof p === 'string' && p !== '' && !p.startsWith('/') && !p.includes('\\') && !/^[A-Za-z]:/.test(p)
+  && p.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+
+const FAMILIES = new Set(['pokefirered', 'hol-expansion']);
+
+/**
+ * Comprobaciones de un pack v2 (docs/PACK-V2.md, «Validacion de un pack v2»). Las de version,
+ * lanzador, protocolo, adapters y SHA de la ROM ya las hizo checkPack.
+ * @param {object} p.v2 { schema, files: Set<string> (rutas dentro del zip), names: object|null, spriteSets: string[] }
+ */
+function checkPackV2({ manifest, symbols, v2, errors, warnings, notes }) {
+  if (!v2) { errors.push('Faltan los datos de comprobacion de un pack v2 (esquema, archivos, nombres).'); return; }
+  const fail = (msg) => errors.push(msg);
+
+  if (manifest.manifestVersion !== 2) fail(`manifestVersion ${manifest.manifestVersion}: el lanzador solo conoce la 2.`);
+  const schemaErrors = validate(v2.schema, manifest);
+  for (const e of schemaErrors.slice(0, 12)) fail(`El manifiesto no cumple docs/pack-v2.schema.json: ${e}`);
+  if (schemaErrors.length > 12) fail(`...y ${schemaErrors.length - 12} errores mas del esquema.`);
+
+  const minLauncher = manifest.compat?.minLauncherVersion;
+  if (parseVersion(minLauncher) && compareVersions(minLauncher, FIRST_V2_LAUNCHER) < 0) {
+    fail(`Un pack v2 exige como minimo el lanzador ${FIRST_V2_LAUNCHER} (el primero con lector v2) y declara ${minLauncher}: un lanzador mas viejo lo leeria con las tablas por SHA y perderia sprites, turnos y variantes.`);
+  }
+
+  const family = manifest.engine?.family;
+  if (!FAMILIES.has(family)) fail(`engine.family tiene que ser pokefirered o hol-expansion: ${JSON.stringify(family)}.`);
+  const expansion = family === 'hol-expansion';
+
+  const need = ['gBattleResults', 'gPlayerParty', 'gPlayerPartyCount', ...(expansion ? ['gDailyMaxArchive'] : [])];
+  for (const key of need) {
+    if (!Number.isInteger(symbols?.[key])) fail(`archive/symbols.json no declara ${key} (numero entero).`);
+  }
+
+  // Todo lo que el manifiesto nombra tiene que estar en el zip, dentro de la carpeta del pack.
+  const refs = [
+    ['rom.path', manifest.rom?.path], ['archive.symbols', manifest.archive?.symbols], ['archive.names', manifest.archive?.names],
+    ['ui.bossImage', manifest.ui?.bossImage], ['ui.hofRoom', manifest.ui?.hofRoom],
+    ...(manifest.rival?.variants ?? []).map((v) => [`rival.variants[${v?.id}].stamp.image`, v?.stamp?.image]),
+  ];
+  for (const [what, rel] of refs) {
+    if (rel === undefined) continue;
+    if (!isPackRelPath(rel)) fail(`${what}: ruta no valida dentro del pack: ${JSON.stringify(rel)}.`);
+    else if (!v2.files.has(rel)) fail(`${what} apunta a ${rel}, que no esta en el zip.`);
+  }
+
+  if (!isNamesTable(v2.names)) fail('archive/names-es.json no es una tabla de nombres (species, moves e items como objetos id -> nombre).');
+
+  const spriteSet = manifest.archive?.spriteSet;
+  if (!v2.spriteSets.includes(spriteSet)) {
+    fail(`archive.spriteSet ${JSON.stringify(spriteSet)} no lo conoce el lanzador (${v2.spriteSets.join(', ')}): hay que publicar antes un lanzador que lo traiga.`);
+  }
+
+  const max = manifest.archive?.speciesMax;
+  if (Number.isInteger(max)) {
+    for (const v of manifest.rival?.variants ?? []) {
+      const ids = [...(v?.species ?? []), ...(Number.isInteger(v?.stamp?.species) ? [v.stamp.species] : [])];
+      const bad = ids.find((id) => !Number.isInteger(id) || id < 1 || id > max);
+      if (bad !== undefined) fail(`La variante ${v?.id} usa la especie ${bad}, fuera de archive.speciesMax (${max}).`);
+    }
+  }
+  notes.push('Pack v2 (manifestVersion 2): trae sus propios simbolos, nombres y variantes; no se consultan las tablas por SHA del lanzador (congeladas en runner/legacy/).');
+  if (manifest.ui?.hofRoom === undefined) warnings.push('El pack no declara ui.hofRoom: el Hall of Fame saldra con fondo liso.');
 }
 
 // ---------- disco y red ----------
@@ -205,15 +304,31 @@ function fetchPack(catalogGame, work) {
   const actual = sha256(zipBytes);
   if (actual !== expected) throw new Error(`El SHA-256 de ${asset} no coincide: la release dice ${expected} y lo descargado es ${actual}. No se publica.`);
 
-  const dir = join(work, 'pack');
-  mkdirSync(dir, { recursive: true });
-  run('unzip', ['-q', '-o', join(dl, asset), '-d', dir]);
-  const links = walkNoLinks(dir);
-  if (links.length) throw new Error(`El zip contiene enlaces simbolicos (${links.join(', ')}). No se publica.`);
+  const dir = unpackZip(zipBytes, join(work, 'pack'));
   return { dir, tag: release.tag_name, version, zipSha: actual, prerelease: Boolean(release.prerelease), notes: String(release.body ?? '') };
 }
 
-function loadPack(dir) {
+/** Descomprime con scripts/zip-lite.mjs (rutas, enlaces, cifrado y tamaño comprobados) y revisa que no queden enlaces. */
+export function unpackZip(zipBytes, dir) {
+  mkdirSync(dir, { recursive: true });
+  unzipTo(zipBytes, dir);
+  const links = walkNoLinks(dir);
+  if (links.length) throw new Error(`El zip contiene enlaces simbolicos (${links.join(', ')}). No se publica.`);
+  return dir;
+}
+
+/** Rutas (con /) de todos los archivos bajo `dir`. */
+export function listFiles(dir, prefix = '') {
+  const out = [];
+  for (const name of readdirSync(join(dir, prefix))) {
+    const rel = prefix ? `${prefix}/${name}` : name;
+    if (lstatSync(join(dir, rel)).isDirectory()) out.push(...listFiles(dir, rel));
+    else out.push(rel);
+  }
+  return out;
+}
+
+export function loadPack(dir) {
   const manifest = readJson(join(dir, 'game.manifest.json'));
   const symbolsPath = join(dir, 'archive', 'symbols.json');
   const symbols = existsSync(symbolsPath) ? readJson(symbolsPath) : null;
@@ -224,14 +339,91 @@ function loadPack(dir) {
     const isGz = raw[0] === 0x1f && raw[1] === 0x8b;
     romSha = sha256(isGz ? gunzipSync(raw) : raw);
   }
-  return { manifest, symbols, romSha };
+  const files = new Set(listFiles(dir));
+  let names = null;
+  const namesRel = manifest.archive?.names;
+  if (isPackRelPath(namesRel) && files.has(namesRel)) {
+    try { names = JSON.parse(readFileSync(join(dir, namesRel), 'utf8')); } catch { names = null; }
+  }
+  return { manifest, symbols, romSha, files, names };
+}
+
+/** Datos que checkPack necesita de un pack v2 y que no salen del zip: el esquema y lo que conoce el lanzador. */
+export async function loadV2Context(pack) {
+  const [{ SPRITE_SETS }] = await Promise.all([import('../runner/front-sprites.js')]);
+  return { schema: readJson(join(ROOT, 'docs', 'pack-v2.schema.json')), files: pack.files, names: pack.names, spriteSets: Object.keys(SPRITE_SETS) };
+}
+
+// ---------- tablas de nombres de versiones anteriores ----------
+
+/** SHA-256 (64 hex) de los bytes de archive/names-es.json de un pack v2 ya en disco, o null. */
+export function namesHashOf(packDir) {
+  try {
+    const manifest = readJson(join(packDir, 'game.manifest.json'));
+    const rel = manifest.archive?.names;
+    if (!isManifestV2(manifest) || !isPackRelPath(rel)) return null;
+    return sha256(readFileSync(join(packDir, rel)));
+  } catch { return null; }
+}
+
+/**
+ * Lo que hay que conservar de la carpeta publicada hoy (`oldDir`) antes de sustituirla: su tabla de
+ * nombres (si era un pack v2) y las que ya estaban en `names/`. Mapa hash -> texto. Una tabla
+ * cuyo nombre de archivo no es el SHA-256 de su contenido, o que no es una tabla de nombres, no se conserva.
+ */
+export function collectOldNames(oldDir) {
+  const kept = new Map();
+  const add = (bytes) => {
+    try {
+      if (!isNamesTable(JSON.parse(bytes.toString('utf8')))) return;
+    } catch { return; }
+    kept.set(sha256(bytes), bytes);
+  };
+  try {
+    const manifest = readJson(join(oldDir, 'game.manifest.json'));
+    if (isManifestV2(manifest) && isPackRelPath(manifest.archive?.names)) add(readFileSync(join(oldDir, manifest.archive.names)));
+  } catch { /* sin pack publicado o sin tabla */ }
+  const dir = join(oldDir, 'names');
+  if (existsSync(dir)) {
+    for (const f of readdirSync(dir)) {
+      if (!/^[a-f0-9]{64}\.json$/.test(f)) continue;
+      const bytes = readFileSync(join(dir, f));
+      if (sha256(bytes) === f.slice(0, -5)) add(bytes);
+    }
+  }
+  return kept;
+}
+
+/** Escribe en `<packDir>/names/<hash>.json` las tablas conservadas, salvo la del propio pack (ya esta en archive/). Devuelve los hashes. */
+export function writeOldNames(packDir, kept) {
+  const own = namesHashOf(packDir);
+  const written = [];
+  for (const [hash, bytes] of kept) {
+    if (hash === own) continue;
+    mkdirSync(join(packDir, 'names'), { recursive: true });
+    writeFileSync(join(packDir, 'names', `${hash}.json`), bytes);
+    written.push(hash);
+  }
+  return written.sort();
+}
+
+/**
+ * Sustituye `dest` por el pack nuevo de `fetchedDir` (sin dejar archivos viejos) y deja en
+ * `dest/names/` las tablas de nombres de las versiones anteriores. Solo con un pack v2 nuevo.
+ */
+export function applyPack({ dest, fetchedDir }) {
+  const newIsV2 = namesHashOf(fetchedDir) !== null;
+  const kept = newIsV2 && existsSync(dest) ? collectOldNames(dest) : new Map();
+  rmSync(dest, { recursive: true, force: true });
+  cpSync(fetchedDir, dest, { recursive: true });
+  return { keptNames: kept.size ? writeOldNames(dest, kept) : [] };
 }
 
 async function loadTables() {
   const [{ BATTLE_RESULTS_BY_ROM }, { RIVAL_VARIANTS_BY_ROM }, { EXPANSION_NAMES_ES }, { namesTableFor }] = await Promise.all([
-    import('../runner/battle-end.js'),
-    import('../runner/rival-variant.js'),
-    import('../runner/names-es-data.js'),
+    import('../runner/legacy/battle-results.js'),
+    import('../runner/legacy/rival-variants.js'),
+    import('../runner/legacy/names-es-data.js'),
     import('../runner/names-es.js'),
   ]);
   const hasNames = (romSha256) => Boolean(namesTableFor({ reader: 'steven-archive', romSha256 }));
@@ -270,9 +462,7 @@ async function main() {
   const summaryPath = sIdx >= 0 ? args[sIdx + 1] : null;
   if (!game) throw new Error('Uso: node scripts/publish-pack.mjs <juego> [--dry-run] [--summary <archivo.md>]');
 
-  const catalogPath = join(ROOT, 'catalog', 'catalog.json');
-  const catalogText = readFileSync(catalogPath, 'utf8');
-  const catalog = JSON.parse(catalogText);
+  const catalog = readJson(join(ROOT, 'catalog', 'catalog.json'));
   const catalogGame = catalog.games.find((g) => g.id === game);
   if (!catalogGame) throw new Error(`"${game}" no esta en catalog/catalog.json. Juegos: ${catalog.games.map((g) => g.id).join(', ')}.`);
   if (!catalogGame.content?.repo) throw new Error(`${game} no tiene content.repo en el catalogo.`);
@@ -281,9 +471,11 @@ async function main() {
   const work = mkdtempSync(join(tmpdir(), 'publish-pack-'));
   try {
     const fetched = fetchPack(catalogGame, work);
-    const { manifest, symbols, romSha } = loadPack(fetched.dir);
+    const pack = loadPack(fetched.dir);
+    const { manifest, symbols, romSha } = pack;
     const tables = await loadTables();
-    const result = checkPack({ catalogGame, launcher: catalog.launcher, currentVersion, tagVersion: fetched.version, manifest, symbols, romSha, tables });
+    const v2 = isManifestV2(manifest) ? await loadV2Context(pack) : null;
+    const result = checkPack({ catalogGame, launcher: catalog.launcher, currentVersion, tagVersion: fetched.version, manifest, symbols, romSha, tables, v2 });
     const md = summaryMarkdown({ game, oldVersion: currentVersion, tag: fetched.tag, repo: catalogGame.content.repo, zipSha: fetched.zipSha, romSha, result, dryRun, prerelease: fetched.prerelease, notes: fetched.notes });
     if (summaryPath) writeFileSync(summaryPath, md);
     process.stdout.write(md);
@@ -296,10 +488,10 @@ async function main() {
 
     // Aplicar: sustituir el pack entero (sin dejar archivos viejos) y subir contentVersion en el catalogo.
     const dest = join(ROOT, catalogGame.packPath);
-    rmSync(dest, { recursive: true, force: true });
-    cpSync(fetched.dir, dest, { recursive: true });
-    writeFileSync(catalogPath, bumpCatalogText(catalogText, game, fetched.version));
+    const { keptNames } = applyPack({ dest, fetchedDir: fetched.dir });
+    writeCatalogVersion({ root: ROOT, gameId: game, version: fetched.version });
     console.log(`Aplicado: ${catalogGame.packPath} ahora es ${fetched.version}.`);
+    if (keptNames.length) console.log(`Tablas de nombres de versiones anteriores conservadas en ${catalogGame.packPath}/names/: ${keptNames.join(', ')}.`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

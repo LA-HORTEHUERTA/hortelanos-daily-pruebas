@@ -75,8 +75,8 @@ Texto del plan tal como se aprobó:
   release no borrador de su repo, descargar el zip y el SHA256SUMS, comprobar
   el hash, descomprimir en games/<id>/.
 - Comprobaciones automáticas: la ROM (su SHA-256) debe estar en
-  BATTLE_RESULTS_BY_ROM y RIVAL_VARIANTS_BY_ROM (runner/battle-end.js,
-  runner/rival-variant.js) y tener nombres; compat.minLauncherVersion menor o
+  BATTLE_RESULTS_BY_ROM y RIVAL_VARIANTS_BY_ROM (runner/legacy/battle-results.js,
+  runner/legacy/rival-variants.js, congeladas; un pack v2 trae lo suyo) y tener nombres; compat.minLauncherVersion menor o
   igual que la versión de la web; pasar npm test y verify-protocol.sh.
 - Si falta una ROM en las tablas, la acción se detiene y dice qué falta.
 - Resultado: abre un pull request hacia web con el resumen. Nunca publica
@@ -84,9 +84,9 @@ Texto del plan tal como se aprobó:
 - Orden seguro: rechaza el pack si exige un lanzador más nuevo que la web.
 - Debe exigir que contentVersion suba respecto al publicado; si no, los
   jugadores conservarían la ROM vieja.
-- Los packs salen de catalog/catalog.json: Red y Gold de unaisdev/dailyred y
-  unaisdev/dailygold, Steven de unaisdev/dailysteven, Cintia de
-  elhortelanoo/dailycintia-content. Etiqueta content-v*, archivo
+- Los packs salen de catalog/catalog.json: Red y Gold de elhortelanoo/dailyred y
+  elhortelanoo/dailygold (etiqueta content-v*), Steven y Cintia de
+  elhortelanoo/hortelanos-rooms (etiqueta <id>-v*). Archivo
   <id>-content.zip.
 - Prueba en el pull request de que el service worker vuelve a bajar la ROM al
   cambiar el manifiesto (la de m8.mjs, pasada a scripts/).

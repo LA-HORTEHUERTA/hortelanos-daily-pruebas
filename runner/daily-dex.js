@@ -3,9 +3,10 @@
 // Igual en los cuatro dailies: el lector, los nombres y los sprites salen del manifest.
 
 import { teamView } from './history-view.js';
-import { historySince } from './history.js';
+import { dailyOnly, historySince } from './history.js';
 import { teamReaderFor } from './history-team.js';
 import { frontSpriteFor } from './sprite-variant.js';
+import { packForGame } from './pack-v2.js';
 
 function addDays(date, days) {
   const d = new Date(`${date}T12:00:00Z`);
@@ -26,7 +27,8 @@ function addDays(date, days) {
  * Si ya hay día de esa fecha (el runner lo cerró) o los contadores ya la dieron por jugada, no
  * se añade nada: no se cuenta dos veces. Devuelve { history, stats, provisional: fecha|null }.
  */
-export function withPendingDay(history, stats) {
+export function withPendingDay(allHistory, stats) {
+  const history = dailyOnly(allHistory); // el modo lloron no cuenta en las stats ni en las rachas
   const p = history?.pending;
   if (!p || !stats || stats.pending !== p.date || (stats.lastPlayed && stats.lastPlayed >= p.date)) {
     return { history, stats, provisional: null };
@@ -50,7 +52,8 @@ export function withPendingDay(history, stats) {
  * Especies que te han tocado en el equipo del daily (días con equipo guardado) y con cuáles has
  * ganado. `entries`, por número de especie: { id, name, sprite, days, wins, first, lastWin }.
  */
-export function dexFor(history, manifest) {
+export function dexFor(allHistory, manifest) {
+  const history = dailyOnly(allHistory);
   const dates = Object.keys(history?.days ?? {}).sort();
   const reader = teamReaderFor(manifest);
   const byId = new Map();
@@ -65,7 +68,7 @@ export function dexFor(history, manifest) {
       let e = byId.get(mon.id);
       if (!e) {
         // Sprite normal de la especie (sin shiny ni variantes): es la ficha de la Pokédex.
-        const plain = reader ? frontSpriteFor(reader, { id: mon.id, personality: null, otId: null, shiny: null }) : null;
+        const plain = reader ? frontSpriteFor(reader, { id: mon.id, personality: null, otId: null, shiny: null }, packForGame(manifest?.id)?.spriteSet ?? null) : null;
         e = { id: mon.id, name: mon.species, sprite: plain?.path ?? null, days: 0, wins: 0, first: date, lastWin: null };
         byId.set(mon.id, e);
       }
@@ -89,7 +92,8 @@ export function dexFor(history, manifest) {
  * jugando (ganes o pierdas) y victorias seguidas en días seguidos. La racha actual solo sigue
  * viva si el último día jugado es hoy o ayer.
  */
-export function streaksFor(history, today) {
+export function streaksFor(allHistory, today) {
+  const history = dailyOnly(allHistory);
   const dates = Object.keys(history?.days ?? {}).sort();
   let day = 0; let win = 0; let bestDay = 0; let bestWin = 0; let prev = null; let prevWon = false;
   for (const date of dates) {

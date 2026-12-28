@@ -1,9 +1,9 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "launcher": {
     "id": "hortelanos-daily",
     "name": "Hortelano's Daily",
-    "version": "3.1.2",
+    "version": "3.2.0",
     "minProtocolAdapters": [
       "dailyred-conf-v2+status-v1",
       "dailymax-conf-v1+status-v1"
@@ -25,7 +25,7 @@
         "mascot": "GOLD (Ethan)"
       },
       "content": {
-        "repo": "unaisdev/dailygold",
+        "repo": "elhortelanoo/dailygold",
         "asset": "dailygold-content.zip",
         "tagPrefix": "content-v"
       }
@@ -45,7 +45,7 @@
         "mascot": "RED"
       },
       "content": {
-        "repo": "unaisdev/dailyred",
+        "repo": "elhortelanoo/dailyred",
         "asset": "dailyred-content.zip",
         "tagPrefix": "content-v"
       }
@@ -55,7 +55,7 @@
       "name": "Daily Steven",
       "boss": "STEVEN",
       "blurb": "Un combate doble al d\u00eda contra STEVEN y su compa\u00f1ero.",
-      "contentVersion": "0.1.12",
+      "contentVersion": "0.1.14",
       "protocolId": "dailymax-conf-v1+status-v1",
       "packPath": "games/dailysteven",
       "menu": {
@@ -65,9 +65,9 @@
         "mascot": "STEVEN"
       },
       "content": {
-        "repo": "unaisdev/dailysteven",
+        "repo": "elhortelanoo/hortelanos-rooms",
         "asset": "dailysteven-content.zip",
-        "tagPrefix": "content-v"
+        "tagPrefix": "dailysteven-v"
       }
     },
     {
@@ -75,7 +75,7 @@
       "name": "Daily Cintia",
       "boss": "CINTIA",
       "blurb": "Un combate al d\u00eda contra CINTIA.",
-      "contentVersion": "0.1.4",
+      "contentVersion": "0.1.7",
       "protocolId": "dailymax-conf-v1+status-v1",
       "packPath": "games/dailycintia",
       "menu": {
@@ -85,9 +85,9 @@
         "mascot": "CINTIA"
       },
       "content": {
-        "repo": "elhortelanoo/dailycintia-content",
+        "repo": "elhortelanoo/hortelanos-rooms",
         "asset": "dailycintia-content.zip",
-        "tagPrefix": "content-v"
+        "tagPrefix": "dailycintia-v"
       }
     }
   ]

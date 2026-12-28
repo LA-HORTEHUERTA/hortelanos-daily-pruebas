@@ -19,7 +19,8 @@ globalThis.localStorage = {
 };
 const quiet = console.warn;
 
-const { battleEndLayout, finalHpFor, readBattleEndFromMemory, BATTLE_RESULTS_BY_ROM } = await import('../runner/battle-end.js');
+const { battleEndLayout, finalHpFor, readBattleEndFromMemory } = await import('../runner/battle-end.js');
+const { BATTLE_RESULTS_BY_ROM } = await import('../runner/legacy/battle-results.js');
 const { teamReaderFor } = await import('../runner/history-team.js');
 const { normalizeDay, normalizeHistory, completeFinal, mergeHistory, emptyHistory, addDay } = await import('../runner/history.js');
 const daily = await import('../runner/daily.js');
@@ -332,6 +333,61 @@ for (const manifest of manifests) {
     const day = loadHistory().days[DATE];
     assert.equal(day.final.turns, 7);
     assert.deepEqual(day.final.hp.map((x) => x.hp), hps);
+  });
+
+  await test(`[${game}] winData: espera al final en curso y devuelve equipo, turnos y vivos`, async () => {
+    const hps = [0, 338, 220, 310, 0, 280];
+    const { recorder, stats } = await boot({ memory: endMemory(hps, 6, 2) });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, true);
+    // Sin idle(): la lectura del final sigue en curso y winData la espera.
+    const data = await recorder.winData(DATE);
+    assert.deepEqual(data, { team: TEAM.map((m) => m.id), turns: 7, aliveCount: 4 });
+  });
+
+  await test(`[${game}] winData: sin final (memoria sin datos) solo da el equipo`, async () => {
+    const { recorder, stats } = await boot({ memory: fakeMemory([]) });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, true);
+    assert.deepEqual(await recorder.winData(DATE), { team: TEAM.map((m) => m.id), turns: null, aliveCount: null });
+  });
+
+  await test(`[${game}] winData: PS parciales (alguno null) dan aliveCount null`, async () => {
+    // Un Pokémon del grupo ilegible (bytes a cero) => su entrada de hp es null.
+    const party = partyBytes([2, 1, 0, 3, 4, 5], FULL);
+    party.fill(0, 100, 200);
+    const memory = fakeMemory([
+      [PARTY, party],
+      [layout.battleResults, battleResults(layout.turnOffset, { faint: 0, counter: 3 })],
+    ]);
+    const { recorder, stats } = await boot({ memory });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, true);
+    await recorder.idle();
+    assert.ok(loadHistory().days[DATE].final.hp.some((x) => x === null), 'hay un hp null');
+    const data = await recorder.winData(DATE);
+    assert.equal(data.aliveCount, null);
+    assert.equal(data.turns, 4);
+  });
+
+  await test(`[${game}] winData: lectura colgada, el tope de tiempo evita que se cuelgue`, async () => {
+    const { recorder, stats } = await boot({ snapshotMemory: () => new Promise(() => {}), finalTimeoutMs: 300 });
+    daily.markBattleStarted(stats, DATE);
+    await recorder.idle();
+    daily.recordResult(stats, DATE, true);
+    const t0 = Date.now();
+    const data = await recorder.winData(DATE, { timeoutMs: 40 });
+    assert.ok(Date.now() - t0 < 1000, 'no espera más del tope');
+    assert.equal(data.turns, null);
+    assert.equal(data.aliveCount, null);
+  });
+
+  await test(`[${game}] winData: fecha sin día devuelve todo null`, async () => {
+    const { recorder } = await boot({ memory: endMemory(FULL, 3, 0) });
+    assert.deepEqual(await recorder.winData('2026-01-01'), { team: null, turns: null, aliveCount: null });
   });
 
   await test(`[${game}] derrota, salir a medias y abandono: sin final y sin leer la memoria`, async () => {

@@ -12,6 +12,7 @@ import {
   openExternalUrl,
   errorText,
 } from './desktop.js';
+import { failureNotice, installEach } from './pack-install.js';
 import {
   formatInstagram,
   loadAllTimeRankingInto,
@@ -43,6 +44,7 @@ import {
   isInstalled,
 } from './install-notice.js';
 import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
+import { initFeedback, feedbackOpen } from './feedback-ui.js';
 
 window.__hortelanoShellReady = true;
 
@@ -131,6 +133,7 @@ let bootTimer = null;
 let contentUpdates = [];
 let launcherUpdate = null;
 let desktopInfo = null;
+let catalogVersion = null; // versión del launcher según catalog.json (la que hay en la web)
 let skipRequested = false;
 let updateBusy = false;
 
@@ -221,6 +224,7 @@ async function loadCatalogFromFetch() {
   if (!Array.isArray(catalog.games) || !catalog.games.length) {
     throw new Error('El catálogo no tiene juegos.');
   }
+  catalogVersion = catalog.launcher?.version ?? null;
   const enriched = [];
   for (const entry of catalog.games) {
     let manifest = null;
@@ -1085,23 +1089,24 @@ async function refreshUpdates() {
   };
 }
 
+/** Instala los packs pendientes y devuelve el aviso de los que no se han podido ('' si todos). */
 async function installPendingPacks(pending) {
-  if (!pending.length) return false;
+  if (!pending.length) return '';
   updateBusy = true;
   if (updateBtn) updateBtn.disabled = true;
   if (updateLauncherBtn) updateLauncherBtn.disabled = true;
   try {
-    for (const item of pending) {
+    const { installed, failed } = await installEach(pending, async (item) => {
       setUpdateStatus(`Descargando ${item.gameId} ${item.remoteVersion || ''}…`.trim());
       await installContentPack(item.gameId, item.downloadUrl, item.sha256 || null);
-      updatedThisSession.add(item.gameId);
-    }
+    });
+    for (const id of installed) updatedThisSession.add(id);
     const base = await loadCatalogFromFetch();
     const catalog = await enrichFromDesktop(base);
     games = catalog.games;
     catalogReady = true;
     renderList();
-    return true;
+    return failureNotice(failed, (id) => games.find((g) => g.id === id)?.name, errorText);
   } finally {
     updateBusy = false;
     if (updateBtn) updateBtn.disabled = false;
@@ -1120,16 +1125,22 @@ async function syncUpdatesOnOpen() {
   }
   const { pendingContent } = await refreshUpdates();
 
+  let packNotice = '';
   if (pendingContent.length) {
     menuStatus.textContent = 'Actualizando content packs…';
     try {
-      await installPendingPacks(pendingContent);
+      packNotice = await installPendingPacks(pendingContent);
       await refreshUpdates();
-      paintUpdateBar({
-        autoNote: launcherUpdate?.updateAvailable
-          ? `Packs actualizados · launcher ${launcherUpdate.currentVersion} → ${launcherUpdate.latestVersion}`
-          : `Packs actualizados · Desktop v${desktopInfo?.launcherVersion || '?'}`,
-      });
+      menuStatus.textContent = packNotice;
+      if (packNotice) {
+        paintUpdateBar({ autoNote: packNotice });
+      } else {
+        paintUpdateBar({
+          autoNote: launcherUpdate?.updateAvailable
+            ? `Packs actualizados · launcher ${launcherUpdate.currentVersion} → ${launcherUpdate.latestVersion}`
+            : `Packs actualizados · Desktop v${desktopInfo?.launcherVersion || '?'}`,
+        });
+      }
     } catch (err) {
       menuStatus.textContent = errorText(err);
       setUpdateStatus(touchQuery.matches ? 'Fallo al actualizar packs' : 'Fallo al actualizar packs — pulsa U para reintentar');
@@ -1152,6 +1163,8 @@ async function syncUpdatesOnOpen() {
     return;
   }
   await installLauncher();
+  // Si el launcher no se ha actualizado ni ha fallado, el aviso de los packs sigue a la vista.
+  if (packNotice && updateManualBtn?.hidden !== false) menuStatus.textContent = packNotice;
 }
 
 /** Plain-Spanish explanation for the errors the self-update can produce. */
@@ -1273,9 +1286,9 @@ async function applyUpdates() {
   }
 
   try {
-    await installPendingPacks(pending);
+    const packNotice = await installPendingPacks(pending);
     await refreshUpdates();
-    menuStatus.textContent = 'Packs actualizados.';
+    menuStatus.textContent = packNotice || 'Packs actualizados.';
   } catch (err) {
     menuStatus.textContent = errorText(err);
     setUpdateStatus('Fallo al actualizar packs');
@@ -1284,7 +1297,7 @@ async function applyUpdates() {
 
 async function openLauncherRelease() {
   // Falls back to the releases page when the update check itself failed (e.g. offline).
-  const url = launcherUpdate?.htmlUrl || 'https://github.com/unaisdev/hortelanos-daily/releases/latest';
+  const url = launcherUpdate?.htmlUrl || 'https://github.com/elhortelanoo/hortelanos-daily/releases/latest';
   try {
     await openExternalUrl(url);
   } catch {
@@ -1310,7 +1323,7 @@ function onKey(event) {
   if (shell.dataset.screen !== 'menu') return;
   if (!games.length) return;
   // El diálogo de importar/deshacer gestiona sus teclas (Esc lo cierra el propio <dialog>).
-  if (progressModalOpen() || hallOfFameOpen()) return;
+  if (progressModalOpen() || hallOfFameOpen() || feedbackOpen()) return;
   // Don't steal U / arrows / Enter while editing Instagram (or any field).
   if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -1464,6 +1477,8 @@ if (skipBoot) {
 }
 
 initHallOfFame({ catalog: () => (catalogReady ? games : []) });
+
+initFeedback({ version: () => desktopInfo?.launcherVersion ?? catalogVersion });
 
 initProgressPanel({
   catalog: () => (catalogReady ? games : []),

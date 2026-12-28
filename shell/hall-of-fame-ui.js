@@ -3,20 +3,25 @@
 // primera victoria contra cada jefe marcada. Cada ficha se abre en grande y desde ahí se
 // genera la tarjeta para compartir (runner/share-card.js). Solo victorias.
 
-import { isDesktop, whenDesktopReady, loadPlayerStats, savePlayerStats, errorText } from './desktop.js';
+import { isDesktop, whenDesktopReady, loadPlayerStats, savePlayerStats, errorText, createNamesDiskStore } from './desktop.js';
 import { loadInstagram } from '../shared/player-profile.js';
 import { hallOfFame, readWarnings } from '../runner/hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
+import { prepareShare, pressShare, shareText } from '../runner/card-share.js';
 import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
 import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
 import { dexFor, streaksFor, withPendingDay } from '../runner/daily-dex.js';
 import { achievementsFor } from '../runner/achievements.js';
+import { daysOf } from '../runner/history.js';
 import { stampsView, newAchievements, noticeText, sinceLabel, stampTitle, stampDetail, TIER_NAMES, HIDDEN_LABEL, NEXT_HIDDEN_TEXT } from '../runner/achievement-view.js';
 import { rivalStampView } from '../runner/rival-stamp.js';
 import { today, currentStreaks } from '../runner/daily.js';
 import { spindaPixels } from '../runner/sprite-variant.js';
 import { createProgressStore, gamesFromCatalog } from './progress-store.js';
+import { isPackV2 } from '../runner/pack-v2.js';
+import { loadPackV2 } from '../runner/pack-loader.js';
+import { prefetchNames, useNamesDisk } from '../runner/names-cache.js';
 
 const $ = (id) => document.getElementById(id);
 const runnerBase = new URL('../runner/', import.meta.url);
@@ -36,7 +41,9 @@ const ui = {
 };
 
 let getCatalog = () => [];
-let state = { games: [], data: {}, tab: null, entry: null, view: 'hof', achNotice: undefined };
+let state = { games: [], data: {}, tab: null, entry: null, view: 'hof', achNotice: undefined, loading: false, loadError: null };
+// Cada apertura tiene su número: una carga que termina después de otra apertura no pinta nada.
+let openSeq = 0;
 
 // Qué logros ya se habían visto (solo estado de interfaz, no es progreso): para avisar de los nuevos.
 const SEEN_KEY = 'hortelano:achievements:seen';
@@ -225,7 +232,18 @@ async function showCard(game, entry, preview, status, button) {
         status.textContent = `No se pudo guardar: ${errorText(err)}`;
       }
     });
-    preview.replaceChildren(canvas, save);
+    // El PNG se prepara ya: al pulsar, el menú del móvil tiene que abrirse sin esperas.
+    const data = await prepareShare(canvas, { filename: model.filename, text: shareText({ boss: boss(game), name: game.name }) });
+    const actions = el('div', 'hof-share-actions');
+    if (data) {
+      const share = el('button', 'hof-button hof-button-primary', 'COMPARTIR');
+      share.type = 'button';
+      share.addEventListener('click', () => void pressShare({ data, button: share, saveButton: save, status }));
+      save.classList.remove('hof-button-primary');
+      actions.append(share);
+    }
+    actions.append(save);
+    preview.replaceChildren(canvas, actions);
     status.textContent = '';
   } catch (err) {
     status.textContent = `No se pudo dibujar la tarjeta: ${errorText(err)}`;
@@ -498,13 +516,13 @@ function renderAchievements() {
   const histories = Object.fromEntries(state.games.map((g) => [g.id, state.data[g.id]?.history]));
   const ach = achievementsFor(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
   const sinces = state.games.map((g) => state.data[g.id]?.history).filter(Boolean)
-    .flatMap((h) => Object.keys(h.days ?? {})).sort();
+    .flatMap((h) => Object.keys(daysOf(h))).sort();
   ui.note.textContent = `Los logros se calculan con tu historial: cuentan ${sinceText(sinces[0] ?? null)}, cuando el launcher empezó a guardarlo.`;
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();
   const stamps = stampsView(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
-  const hasHistory = Object.values(histories).some((h) => Object.keys(h?.days ?? {}).length > 0);
+  const hasHistory = Object.values(histories).some((h) => Object.keys(daysOf(h)).length > 0);
   const notice = achievementsNotice(stamps.doneKeys, hasHistory, state.games.every((g) => !state.data[g.id]?.blocked && !state.data[g.id]?.diskError));
   if (notice) ui.list.append(el('p', 'hof-ach-new', notice));
   const card = (title, desc, done, extra) => {
@@ -556,9 +574,26 @@ function renderWarnings(game) {
   ui.warning.hidden = list.length === 0;
 }
 
+// Mientras no está el historial solo cambian la vista y la pestaña elegidas; se pintan al terminar.
+function renderPending() {
+  ui.note.textContent = '';
+  if (ui.warning) ui.warning.hidden = true;
+  ui.detail.hidden = true;
+  ui.list.hidden = false;
+  ui.list.replaceChildren(el('p', 'hof-empty', state.loadError ?? 'Cargando…'));
+  const body = ui.list.closest('.hof-body');
+  body?.classList.remove('hof-body-room');
+  if (body) body.style.backgroundImage = '';
+}
+
 function render() {
   closeSheet();
   renderViews();
+  if (state.loading || state.loadError) {
+    renderTabs();
+    renderPending();
+    return;
+  }
   renderWarnings(state.games.find((g) => g.id === state.tab));
   renderTabs();
   const game = state.games.find((g) => g.id === state.tab);
@@ -574,30 +609,61 @@ function render() {
   else renderList(game, hof);
 }
 
+// Esta página no es la del juego: su registro de packs v2 (imagen del jefe, sala, nombres, sellos)
+// está vacío hasta que se cargan. Solo los packs v2 con manifiesto en el catálogo; con packs v1 no
+// hace nada y todo sale de las tablas legadas. Nunca lanza.
+async function loadV2Packs(catalog) {
+  try {
+    if (catalog.some((g) => g.manifest && isPackV2(g.manifest))) useNamesDisk(await createNamesDiskStore().catch(() => null));
+    await Promise.all(catalog.filter((g) => g.manifest && isPackV2(g.manifest) && g.packPath)
+      .map((g) => loadPackV2({ manifest: g.manifest, packBase: new URL(`../${g.packPath}/`, import.meta.url).href })));
+  } catch (err) { console.warn('Packs v2 del Hall of Fame', err); }
+}
+
+// Nombres de las versiones con las que se jugaron días de packs v2 y que esta página aún no tiene.
+async function prefetchV2Names(catalog, data) {
+  try {
+    for (const g of catalog) {
+      if (!g.manifest || !isPackV2(g.manifest) || !g.packPath) continue;
+      const hashes = Object.values(data[g.manifest.id]?.history?.days ?? {}).map((d) => d.pack?.namesHash).filter(Boolean);
+      if (hashes.length) await prefetchNames(hashes, { baseUrl: new URL(`../${g.packPath}/`, import.meta.url).href });
+    }
+  } catch { /* se verán con las tablas legadas o con «#id» */ }
+}
+
 async function open() {
+  const seq = ++openSeq;
   const catalog = getCatalog();
   const keys = gamesFromCatalog(catalog);
   state.games = catalog.filter((g) => g.manifest && keys.some((k) => k.id === g.manifest.id))
     .map((g) => ({ id: g.manifest.id, name: g.name || g.manifest.name, boss: g.boss, manifest: g.manifest }));
-  ui.list.replaceChildren(el('p', 'hof-empty', 'Cargando…'));
+  if (!state.games.some((g) => g.id === state.tab)) state.tab = state.games[0]?.id ?? null;
+  state.entry = null;
+  state.achNotice = undefined; // el aviso de logros nuevos se calcula una vez por apertura
+  state.loading = true;
+  state.loadError = null;
+  render();
   if (!ui.modal.open) ui.modal.showModal();
+  await loadV2Packs(catalog);
   try {
     const progress = await store();
     const all = await progress.readAll(keys);
-    state.data = Object.fromEntries(state.games.map((g) => [g.id, {
+    const data = Object.fromEntries(state.games.map((g) => [g.id, {
       stats: all[g.id]?.stats ?? null,
       history: all[g.id]?.history ?? { days: {} },
       diskError: all[g.id]?.diskError ?? null,
       blocked: all[g.id]?.blocked ?? null,
     }]));
+    await prefetchV2Names(catalog, data);
+    if (seq !== openSeq) return;
+    state.data = data;
   } catch (err) {
-    ui.list.replaceChildren(el('p', 'hof-empty', `No se pudo leer el historial: ${errorText(err)}`));
-    return;
+    if (seq !== openSeq) return;
+    state.loadError = `No se pudo leer el historial: ${errorText(err)}`;
   }
-  if (!state.games.some((g) => g.id === state.tab)) state.tab = state.games[0]?.id ?? null;
-  state.entry = null;
-  state.achNotice = undefined; // el aviso de logros nuevos se calcula una vez por apertura
-  render();
+  state.loading = false;
+  // Cerrado durante la carga: no se pinta (Logros daría por vistos los avisos nuevos).
+  if (ui.modal.open) render();
 }
 
 /** ¿Está abierta la pantalla? (el menú no debe reaccionar a las teclas mientras tanto) */

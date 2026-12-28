@@ -19,13 +19,13 @@ test('aviso: título y texto exactos', () => {
   assert.ok(foot.includes(`<strong class="beta-notice-title">${TITLE}</strong>`));
   assert.ok(foot.includes(`<span class="beta-notice-copy">${COPY}</span>`));
 });
-test('aviso: tras la frase beta, «¿Has encontrado un fallo?» con el @ enlazado a Instagram en pestaña nueva', () => {
-  assert.ok(foot.includes('¿Has encontrado un fallo? Escríbeme a '));
-  assert.ok(/<a class="beta-notice-link" href="https:\/\/www\.instagram\.com\/elhortelanoo" target="_blank" rel="noopener noreferrer">@elhortelanoo<\/a>\./.test(foot));
+test('aviso: tras la frase beta, «¿Un fallo o una idea?» y el botón «Escríbeme» que abre el buzón', () => {
+  assert.ok(/¿Un fallo o una idea\? <button type="button" class="beta-notice-link" id="feedback-open"[^>]*aria-controls="feedback-modal">Escríbeme<\/button>/.test(foot));
+  assert.ok(html.includes('<dialog class="help-modal ig-onboard-modal feedback-modal" id="feedback-modal"'));
   assert.ok(foot.indexOf('beta-notice-copy') < foot.indexOf('beta-notice-report'));
   assert.ok(foot.indexOf('beta-notice-report') < foot.indexOf('dev-credit'));
 });
-test('css: en táctil el enlace del @ mide 44 px como mínimo', () => {
+test('css: en táctil el botón «Escríbeme» mide 44 px como mínimo', () => {
   const m = css.match(/@media \(pointer: coarse\) \{[^@]*?\.beta-notice-link \{[^}]*\}/);
   assert.ok(m && /min-height: 44px/.test(m[0]));
 });

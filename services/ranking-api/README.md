@@ -1,6 +1,19 @@
 # Ranking API (Cloudflare Workers Free + D1)
 
-API compartida de “quién ha ganado hoy” para Daily Gold. **Sin deploy desde el agente** hasta que pegues credenciales.
+API compartida de “quién ha ganado hoy” para Daily Gold, Steven, Red y Cintia.
+
+## Producción
+
+Desde el 23-12-2026 está en la cuenta de Cloudflare de **elhortelanoo**:
+
+| Pieza | Valor |
+|---|---|
+| URL | `https://hortelanos-daily-ranking.elhortelanoo.workers.dev` |
+| `account_id` | `c887c541cf093b35c067370c4b196fd6` |
+| D1 `hortelanos-daily-ranking` | `2a8e1b4d-c0df-4cbb-85aa-566521cf6e76` |
+| Migraciones | 0001–0010 aplicadas |
+
+La URL antigua (`https://hortelanos-daily-ranking.hortelanos-daily.workers.dev`) es un reenvío a la nueva, en la cuenta de Unai ([`services/ranking-proxy`](../ranking-proxy)). Sirve a los launchers que aún no se han actualizado.
 
 ## Coste
 
@@ -8,7 +21,9 @@ API compartida de “quién ha ganado hoy” para Daily Gold. **Sin deploy desde
 - Si se agota el cupo diario, las peticiones fallan — **no factura**.
 - No actives el plan Paid para este Worker.
 
-## Cuando vuelvas (solo esto)
+## Montarlo desde cero en otra cuenta
+
+En producción ya está hecho: no crees otra base. Para desplegar cambios, sigue el [runbook](../../docs/RANKING-SERVIDOR-FUNCIONES.md#3-runbook-de-despliegue-tarea-0).
 
 1. Cuenta Cloudflare + Node 18+.
 2. En esta carpeta:
@@ -21,7 +36,7 @@ npx wrangler login
 npm run db:create
 ```
 
-3. Copia el `database_id` que imprime el create en [`wrangler.toml`](wrangler.toml).
+3. Copia el `database_id` que imprime el create en [`wrangler.toml`](wrangler.toml), y pon el `account_id` de esa cuenta (`npx wrangler whoami`).
 4. Migra y despliega:
 
 ```sh
@@ -50,7 +65,7 @@ Luego el cliente tendría que enviar header `x-hortelano-submit` (aún no cablea
 | GET | `/avatar/<handle>` | Foto de perfil del jugador; `404` → la UI pinta la inicial |
 | POST | `/avatar` | Subir/cambiar la foto del device (JPEG/PNG/WebP ≤ 16 KB) |
 | POST | `/identity` | Registrar / renombrar `@` del device |
-| POST | `/win` | Upsert victoria (`turns`, `alive_count`, `team` opcionales) |
+| POST | `/win` | Upsert victoria (`turns`, `alive_count`, `team`, `rival_variant` opcionales) |
 | POST | `/identity/transfer/start` | PC antiguo: pide un código de traspaso de un solo uso (10 min) |
 | POST | `/identity/transfer/claim` | PC nuevo: canjea el código y se lleva el `@`, victorias, insignia y foto |
 | GET | `/stats/pokemon?game=[&date=]` | Especies más presentes en equipos ganadores |
@@ -86,11 +101,14 @@ Body `/win`:
   "device_id": "uuid-local",
   "turns": 42,
   "alive_count": 3,
-  "team": [6, 3, 9, 150, 25, 1]
+  "team": [6, 3, 9, 150, 25, 1],
+  "rival_variant": "aura"
 }
 ```
 
-`turns` (1–300), `alive_count` (0–6) y `team` (6 ids internos de especie de la ROM) son **opcionales**. Un valor fuera de rango se guarda como `NULL` (o se ignora, en `team`) y la victoria se acepta igual. Un reenvío de la misma victoria rellena las métricas vacías, pero nunca cambia las ya guardadas.
+`turns` (1–300), `alive_count` (0–6), `team` (6 ids internos de especie de la ROM) y `rival_variant` son **opcionales**. Un valor fuera de rango se guarda como `NULL` (o se ignora, en `team`) y la victoria se acepta igual. Un reenvío de la misma victoria rellena las métricas vacías, pero nunca cambia las ya guardadas.
+
+`rival_variant` es la variante del rival de ese día: en Daily Steven `aura` o `blasco`, y en Daily Cintia `dp`, `pt` o `new`. Daily Gold y Daily Red no tienen variante. Cualquier otro valor se guarda como `NULL`, y en los días de evento de Cintia siempre es `NULL`. **Ninguna respuesta de la API la devuelve**: solo se guarda en `daily_wins.rival_variant`.
 
 ## Seguridad (ya en el Worker)
 
@@ -186,6 +204,8 @@ Para votar hace falta un `@` registrado. Se admite un voto por dispositivo y otr
 
 `0009_review_fixes.sql` (correcciones de la revisión) añade índices sobre `daily_wins` (para que `/stats/today` y `/ranking/all?game=` no recorran la tabla), índices de caducidad y de cupo en `identity_transfers`, dos columnas en `identity_transfers` (cupo de cambios del PC antiguo) y `votes.instagram` con índice único parcial. **Aplícala antes de desplegar el Worker**: sin ella, `transfer/claim` y `POST /vote` dan `503`. El Worker antiguo funciona igual con ella aplicada.
 
+`0010_rival_variant.sql` añade la columna `daily_wins.rival_variant` (admite `NULL`, sin índice). **Aplícala antes de desplegar el Worker**: el Worker nuevo la escribe en cada victoria, así que sin ella `POST /win` da `503`. El Worker antiguo funciona igual con ella aplicada.
+
 Tests: `npm test` (Node 22.5+, usa `node:sqlite`). Prueba con concurrencia real, solo contra local: `npm run db:migrate:local`, `npx wrangler dev --local --port 8799` y `npm run smoke:local -- http://127.0.0.1:8799`.
 
 `0004_avatars.sql` crea `device_avatars`. `0003_profiles.sql` crea `released_handles`, índices de historial y un índice único sobre `device_identities(instagram)`. Antes de aplicarla en remoto, comprueba que no haya duplicados:
@@ -212,3 +232,8 @@ El cliente no manda nada extra, no hay nada que falsificar aparte de la propia v
 3. Aplica la migración y despliega: `npm run db:migrate:remote && npm run deploy`.
 
 Sin `EVENT_WEBHOOK` todo funciona igual, solo que sin aviso. El mensaje incluye `@`, día y hora.
+
+### Traspaso a otra cuenta de Cloudflare
+
+Ver [`docs/TRASPASO-CLOUDFLARE.md`](../../docs/TRASPASO-CLOUDFLARE.md). Comandos: `npm run traspaso:export`, `npm run traspaso:import -- <fichero>` y `npm run traspaso:counts`.
+El secreto opcional `PROXY_SECRET` solo sirve mientras la URL antigua sea un reenvío (`services/ranking-proxy`): con él, el límite por IP usa la IP del jugador que manda el reenvío (`src/client-ip.js`). Sin él, nada cambia.
