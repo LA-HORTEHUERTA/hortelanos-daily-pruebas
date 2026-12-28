@@ -2,6 +2,8 @@
 // prepara ANTES de la pulsación, porque el navegador solo abre el menú si se le llama al momento.
 // El texto usa siempre el nombre base del rival y del daily (nunca la variante del día).
 
+import { MODE_LLORON } from './game-mode.js';
+
 export const SHARE_URL = 'https://elhortelanoo.github.io/hortelanos-daily/';
 export const SHARE_FAILED = 'No se pudo compartir. Puedes guardarla con GUARDAR PNG.';
 
@@ -11,8 +13,9 @@ function properName(name) {
 }
 
 /** Mensaje con el enlace dentro: con archivo adjunto, muchas apps ignoran el campo `url`. */
-export function shareText({ boss, name }) {
-  return `He ganado a ${properName(boss)} en el ${name}. ¿Puedes tú?\n${SHARE_URL}`;
+export function shareText({ boss, name, mode }) {
+  const where = mode === MODE_LLORON ? `modo llorón del ${name}` : name;
+  return `He ganado a ${properName(boss)} en el ${where}. ¿Puedes tú?\n${SHARE_URL}`;
 }
 
 /** Lo que se pasará a navigator.share, o null si este navegador no comparte ese archivo. */

@@ -18,12 +18,20 @@ await test('texto: rival y daily con su nombre base, y el enlace', () => {
   assert.equal(details.text, `He ganado a Red en el Daily Red. ¿Puedes tú?\n${SHARE_URL}`);
   assert.equal(SHARE_URL, 'https://elhortelanoo.github.io/hortelanos-daily/');
 });
+await test('texto: en modo llorón lo dice; en daily no cambia', () => {
+  const win = { boss: 'STEVEN', name: 'Daily Steven' };
+  assert.equal(shareText({ ...win, mode: 'lloron' }), `He ganado a Steven en el modo llorón del Daily Steven. ¿Puedes tú?\n${SHARE_URL}`);
+  assert.equal(shareText({ ...win, mode: 'daily' }), `He ganado a Steven en el Daily Steven. ¿Puedes tú?\n${SHARE_URL}`);
+  assert.equal(shareText(win), shareText({ ...win, mode: 'daily' }));
+  // La tarjeta del combate pasa el modo de la victoria (el Hall of Fame solo tiene victorias de daily).
+  assert.match(readFileSync(new URL('../runner/app.js', import.meta.url), 'utf8'), /shareText\(\{[^}]*mode: entry\.mode \}\)/);
+});
 await test('texto: ninguna pantalla le pasa la variante del día', () => {
   for (const file of ['runner/app.js', 'shell/hall-of-fame-ui.js']) {
     const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     const args = /text: shareText\(\{([^}]*)\}\)/.exec(src)?.[1];
     assert.ok(args, file);
-    assert.ok(!/rival|variant|entry/i.test(args), `${file}: ${args}`);
+    assert.ok(!/rival|variant|entry/i.test(args.replace('mode: entry.mode', '')), `${file}: ${args}`);
   }
 });
 await test('disponible: el PNG va como archivo y el menú se abre en la misma pulsación', async () => {

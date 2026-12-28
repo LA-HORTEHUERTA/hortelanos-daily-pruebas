@@ -415,7 +415,7 @@ async function openShareCard(mode) {
     const canvas = cardCanvas;
     const data = await prepareShare(canvas, {
       filename: model.filename,
-      text: shareText({ boss: manifest.client.bossLabel, name: manifest.name }),
+      text: shareText({ boss: manifest.client.bossLabel, name: manifest.name, mode: entry.mode }),
     });
     if (canvas !== cardCanvas) return; // se ha abierto otra tarjeta mientras tanto
     cardShareData = data;
