@@ -2969,6 +2969,13 @@ body {
   gap: 10px;
 }
 
+.hof-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
 .hof-card-canvas {
   display: block;
   image-rendering: pixelated;

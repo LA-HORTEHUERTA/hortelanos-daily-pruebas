@@ -7,6 +7,7 @@ import { isDesktop, whenDesktopReady, loadPlayerStats, savePlayerStats, errorTex
 import { loadInstagram } from '../shared/player-profile.js';
 import { hallOfFame, readWarnings } from '../runner/hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
+import { prepareShare, pressShare, shareText } from '../runner/card-share.js';
 import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
 import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
@@ -231,7 +232,18 @@ async function showCard(game, entry, preview, status, button) {
         status.textContent = `No se pudo guardar: ${errorText(err)}`;
       }
     });
-    preview.replaceChildren(canvas, save);
+    // El PNG se prepara ya: al pulsar, el menú del móvil tiene que abrirse sin esperas.
+    const data = await prepareShare(canvas, { filename: model.filename, text: shareText({ boss: boss(game), name: game.name }) });
+    const actions = el('div', 'hof-share-actions');
+    if (data) {
+      const share = el('button', 'hof-button hof-button-primary', 'COMPARTIR');
+      share.type = 'button';
+      share.addEventListener('click', () => void pressShare({ data, button: share, saveButton: save, status }));
+      save.classList.remove('hof-button-primary');
+      actions.append(share);
+    }
+    actions.append(save);
+    preview.replaceChildren(canvas, actions);
     status.textContent = '';
   } catch (err) {
     status.textContent = `No se pudo dibujar la tarjeta: ${errorText(err)}`;

@@ -28,6 +28,7 @@ import { historyKeyFor } from './history.js';
 import { loadHistory, attachTeam } from './history-store.js';
 import { hallOfFame } from './hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from './share-card.js';
+import { prepareShare, pressShare, shareText } from './card-share.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { loadInstagram, loadInstagramDeclined } from '../shared/player-profile.js';
@@ -80,6 +81,7 @@ const ui = {
   cardModal: $('card-modal'),
   cardPreview: $('card-modal-preview'),
   cardStatus: $('card-modal-status'),
+  cardShare: $('card-modal-share'),
   cardSave: $('card-modal-save'),
   cardClose: $('card-modal-close'),
 };
@@ -375,6 +377,7 @@ async function showDownloadNote() {
 
 let cardCanvas = null;
 let cardFile = null;
+let cardShareData = null; // PNG y texto listos antes de pulsar COMPARTIR; null si no se puede
 
 function todayCardEntry(mode = practiceSeed ? MODE_DAILY : selectedMode) {
   if (practiceSeed || !manifest) return null;
@@ -397,6 +400,8 @@ async function openShareCard(mode) {
   ui.cardPreview.replaceChildren();
   ui.cardStatus.textContent = 'Dibujando…';
   ui.cardSave.disabled = true;
+  ui.cardShare.hidden = true;
+  cardShareData = null;
   if (!ui.cardModal.open) ui.cardModal.showModal();
   try {
     cardCanvas = await renderShareCard(model, { doc: document, resolveUrl: (path) => new URL(path, import.meta.url).href });
@@ -407,6 +412,14 @@ async function openShareCard(mode) {
     ui.cardPreview.replaceChildren(cardCanvas);
     ui.cardStatus.textContent = '';
     ui.cardSave.disabled = false;
+    const canvas = cardCanvas;
+    const data = await prepareShare(canvas, {
+      filename: model.filename,
+      text: shareText({ boss: manifest.client.bossLabel, name: manifest.name }),
+    });
+    if (canvas !== cardCanvas) return; // se ha abierto otra tarjeta mientras tanto
+    cardShareData = data;
+    ui.cardShare.hidden = !data;
   } catch (err) {
     ui.cardStatus.textContent = `No se pudo dibujar la tarjeta: ${err?.message || err}`;
   }
@@ -1074,6 +1087,7 @@ document.addEventListener('fullscreenchange', showFullscreen);
 
 onClick(ui.shareCard, () => void openShareCard());
 onClick(ui.cardClose, () => ui.cardModal.close());
+onClick(ui.cardShare, () => void pressShare({ data: cardShareData, button: ui.cardShare, saveButton: ui.cardSave, status: ui.cardStatus }));
 onClick(ui.cardSave, async () => {
   if (!cardCanvas || !cardFile) return;
   try {
