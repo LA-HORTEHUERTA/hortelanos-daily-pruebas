@@ -913,6 +913,8 @@ kbd {
 
 .card-modal-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
 }
 
@@ -941,6 +943,16 @@ kbd {
 .card-modal-primary {
   background: #2858b8;
   color: #f8d030;
+}
+
+.card-modal-button[hidden] {
+  display: none;
+}
+
+/* Con COMPARTIR a la vista, es el botón principal y GUARDAR PNG pasa a secundario. */
+#card-modal-share:not([hidden]) + #card-modal-save:not(:hover, :focus-visible) {
+  background: #384870;
+  color: #f8f8f8;
 }
 
 /* Pantallas táctiles --------------------------------------------------------

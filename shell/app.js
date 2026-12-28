@@ -44,6 +44,7 @@ import {
   isInstalled,
 } from './install-notice.js';
 import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
+import { initFeedback, feedbackOpen } from './feedback-ui.js';
 
 window.__hortelanoShellReady = true;
 
@@ -132,6 +133,7 @@ let bootTimer = null;
 let contentUpdates = [];
 let launcherUpdate = null;
 let desktopInfo = null;
+let catalogVersion = null; // versión del launcher según catalog.json (la que hay en la web)
 let skipRequested = false;
 let updateBusy = false;
 
@@ -222,6 +224,7 @@ async function loadCatalogFromFetch() {
   if (!Array.isArray(catalog.games) || !catalog.games.length) {
     throw new Error('El catálogo no tiene juegos.');
   }
+  catalogVersion = catalog.launcher?.version ?? null;
   const enriched = [];
   for (const entry of catalog.games) {
     let manifest = null;
@@ -1320,7 +1323,7 @@ function onKey(event) {
   if (shell.dataset.screen !== 'menu') return;
   if (!games.length) return;
   // El diálogo de importar/deshacer gestiona sus teclas (Esc lo cierra el propio <dialog>).
-  if (progressModalOpen() || hallOfFameOpen()) return;
+  if (progressModalOpen() || hallOfFameOpen() || feedbackOpen()) return;
   // Don't steal U / arrows / Enter while editing Instagram (or any field).
   if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -1474,6 +1477,8 @@ if (skipBoot) {
 }
 
 initHallOfFame({ catalog: () => (catalogReady ? games : []) });
+
+initFeedback({ version: () => desktopInfo?.launcherVersion ?? catalogVersion });
 
 initProgressPanel({
   catalog: () => (catalogReady ? games : []),

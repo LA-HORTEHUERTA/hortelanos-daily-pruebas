@@ -11,7 +11,19 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
   <title>Hortelano's Daily</title>
-  <meta name="description" content="Launcher retro de los play-daily: Daily Gold, Daily Red y más.">
+  <meta name="description" content="Un equipo al azar, un rival legendario y un solo intento al día. Juega gratis desde el móvil o el PC.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hortelano's Daily">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="https://elhortelanoo.github.io/hortelanos-daily/">
+  <meta property="og:title" content="Juega tu combate diario de Pokémon">
+  <meta property="og:description" content="Un equipo al azar, un rival legendario y un solo intento al día. Juega gratis desde el móvil o el PC.">
+  <meta property="og:image" content="https://elhortelanoo.github.io/hortelanos-daily/icons/og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Hortelano's Daily: juega tu combate diario de Pokémon">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="assets/pokeball.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -286,6 +298,28 @@
     </div>
   </dialog>
 
+  <dialog class="help-modal ig-onboard-modal feedback-modal" id="feedback-modal" aria-labelledby="feedback-title">
+    <div class="help-modal-card ig-onboard-card">
+      <header class="help-modal-head">
+        <h2 id="feedback-title">¿Un fallo o una idea?</h2>
+        <button type="button" class="help-modal-close" id="feedback-close" aria-label="Cerrar">×</button>
+      </header>
+      <form class="help-modal-body" id="feedback-form" novalidate>
+        <div class="feedback-kinds" role="radiogroup" aria-label="Qué quieres contar">
+          <label class="feedback-kind"><input type="radio" name="feedback-kind" value="bug" checked> Fallo</label>
+          <label class="feedback-kind"><input type="radio" name="feedback-kind" value="idea"> Sugerencia</label>
+        </div>
+        <label class="feedback-label" for="feedback-text">Cuéntamelo</label>
+        <textarea class="feedback-field" id="feedback-text" rows="4" placeholder="Qué ha pasado o qué te gustaría"></textarea>
+        <label class="feedback-label" for="feedback-preview">Esto es lo que se copia</label>
+        <textarea class="feedback-field feedback-preview" id="feedback-preview" rows="8" readonly></textarea>
+        <p class="ig-onboard-status" id="feedback-status" role="status"></p>
+        <a class="feedback-link" id="feedback-link" target="_blank" rel="noopener noreferrer" hidden>Abrir el chat de Instagram ↗</a>
+        <button type="submit" class="ig-onboard-primary" id="feedback-copy">Copiar y abrir Instagram</button>
+      </form>
+    </div>
+  </dialog>
+
   <main class="shell" data-screen="boot" id="shell">
     <div class="install-notice" id="install-notice" role="status" hidden>
       <p><strong id="install-notice-main"></strong><span id="install-notice-steps"></span></p>
@@ -321,9 +355,17 @@
             </nav>
           </div>
           <div class="brand-row">
-            <img class="brand-logo" src="assets/logo-hortelano.png" width="308" height="320" alt="El Hortelano">
+            <div class="brand-logo-box">
+              <img class="brand-logo" src="assets/logo-hortelano.png" width="308" height="320" alt="El Hortelano">
+              <span class="beta-badge" id="beta-badge">BETA</span>
+            </div>
             <p class="love">Hecho con todo el corazón por Hortelano</p>
             <footer class="site-foot">
+              <p class="beta-notice" id="beta-notice">
+                <strong class="beta-notice-title">HORTELANO'S DAILY · BETA TEST</strong>
+                <span class="beta-notice-copy">El juego está en fase beta de desarrollo: puede haber fallos y cambios.</span>
+                <span class="beta-notice-report">¿Un fallo o una idea? <button type="button" class="beta-notice-link" id="feedback-open" aria-haspopup="dialog" aria-controls="feedback-modal">Escríbeme</button></span>
+              </p>
               <p class="dev-credit">
                 Desarrollado por
                 <a href="https://github.com/unaisdev" target="_blank" rel="noopener noreferrer">unaisdev</a>
