@@ -125,13 +125,13 @@ function block(text, name) {
   return parts[at + 1].trim().split(/\r?\n\s*\r?\n/).slice(1).map((chunk) => {
     const [first, ...lines] = chunk.trim().split(/\r?\n/).map((l) => l.trim());
     const head = first.match(/^(.+?)(?: \((M|F)\))?(?: @ (.+))?$/);
-    const mon = { species: head[1], gender: head[2] ?? null, item: head[3] ?? null, level: 100, shiny: false, moves: [], ivs: spread('31 HP', 31), evs: spread('0 HP', 0) };
+    const mon = { species: head[1], gender: head[2] ?? null, item: head[3] ?? null, level: 100, moves: [], ivs: spread('31 HP', 31), evs: spread('0 HP', 0) };
     for (const line of lines) {
       let m;
       if ((m = line.match(/^Ability: (.+)$/))) mon.ability = m[1];
       else if ((m = line.match(/^(\w+) Nature$/))) mon.nature = m[1];
       else if ((m = line.match(/^Level: (\d+)$/))) mon.level = Number(m[1]);
-      else if ((m = line.match(/^Shiny: (Yes|No)$/))) mon.shiny = m[1] === 'Yes';
+      else if (/^Shiny: (Yes|No)$/.test(line)) continue; // a propósito: no se enseña ni se copia
       else if ((m = line.match(/^IVs: (.+)$/))) mon.ivs = spread(m[1], 31);
       else if ((m = line.match(/^EVs: (.+)$/))) mon.evs = spread(m[1], 0);
       else if ((m = line.match(/^- (.+)$/))) mon.moves.push(m[1]);
@@ -155,7 +155,6 @@ function withNames(mon, names) {
     },
     nature: { en: mon.nature, es: natures[mon.nature] ?? fail(`Naturaleza sin traducción: ${mon.nature}`) },
     level: mon.level,
-    shiny: mon.shiny,
     ivs: mon.ivs,
     evs: mon.evs,
     moves: mon.moves.map((move) => {

@@ -40,7 +40,7 @@ Notas:
 
 Hasta la 3.2: 25 familias y 116 claves.
 
-## Familias nuevas (3.3.0, pendiente de aprobar por Javier)
+## Familias nuevas (3.3.0, aprobadas por Javier el 29/12/2026)
 
 Van en `ACHIEVEMENTS_33` (`runner/achievements.js`), con las mismas reglas; la pantalla usa `ALL_ACHIEVEMENTS`, que las pone antes de `meta`. Ninguna clave de la lista anterior cambia; `meta` cuenta también estas, así que su fecha puede adelantarse (nunca perderse).
 
@@ -53,9 +53,9 @@ Van en `ACHIEVEMENTS_33` (`runner/achievements.js`), con las mismas reglas; la p
 | 30 | `shinyWin` | ¿Has visto eso? | global | — | sí | — | stardust.png | `shinyWin` |
 | 31 | `noLossStreak` | Impecables: JEFE | por daily | bronce 2, plata 3, oro 5 | no | 2026-12-13 | silk_scarf.png | `noLossStreak:dailygold:2` `noLossStreak:dailygold:3` `noLossStreak:dailygold:5` `noLossStreak:dailyred:2` `noLossStreak:dailyred:3` `noLossStreak:dailyred:5` `noLossStreak:dailysteven:2` `noLossStreak:dailysteven:3` `noLossStreak:dailysteven:5` `noLossStreak:dailycintia:2` `noLossStreak:dailycintia:3` `noLossStreak:dailycintia:5` |
 | 32 | `noLossAll` | Nadie se queda atrás | global | — | no | 2026-12-13 | sacred_ash.png | `noLossAll` |
-| 33 | `itemsWon` | Mochila de campeón | global | bronce 10, plata 25, oro 50 | no | — | coin_case.png | `itemsWon:10` `itemsWon:25` `itemsWon:50` |
-| 34 | `movesWon` | Repertorio | global | bronce 50, plata 100, oro 200 | no | — | tm01.png | `movesWon:50` `movesWon:100` `movesWon:200` |
-| 35 | `monthWins` | Mes de cosecha | global | bronce 15, plata 40, oro 100 | no | — | big_mushroom.png | `monthWins:15` `monthWins:40` `monthWins:100` |
+| 33 | `itemsWon` | Mochila de campeón | global | bronce 15, plata 30, oro 40 | no | — | coin_case.png | `itemsWon:15` `itemsWon:30` `itemsWon:40` |
+| 34 | `movesWon` | Repertorio | global | bronce 100, plata 200, oro 300 | no | — | tm01.png | `movesWon:100` `movesWon:200` `movesWon:300` |
+| 35 | `monthWins` | Mes de cosecha | global | bronce 15, plata 40, oro 75 | no | — | big_mushroom.png | `monthWins:15` `monthWins:40` `monthWins:75` |
 | 36 | `variantLoyal` | Viejos conocidos: JEFE · VARIANTE | por variante del rival | — | no | — | sello del rival (respaldo: tea.png) | `variantLoyal:dailysteven:aura` `variantLoyal:dailysteven:blasco` `variantLoyal:dailycintia:dp` `variantLoyal:dailycintia:pt` `variantLoyal:dailycintia:new` |
 | 37 | `everyWeekday` | Siete días, siete victorias: JEFE | por daily | — | no | — | vs_seeker.png | `everyWeekday:dailygold` `everyWeekday:dailyred` `everyWeekday:dailysteven` `everyWeekday:dailycintia` |
 | 38 | `anniversary` | Aniversario | global | bronce 1, plata 2, oro 3 (años, ocultos) | sí | — | lava_cookie.png | `anniversary:1` `anniversary:2` `anniversary:3` |
@@ -66,7 +66,7 @@ Condiciones:
 - `date:nye` / `date:newyear`: victoria el 31/12 o el 1/1 (la clave del día).
 - `shinyWin`: victoria con `team[].shiny === true`, solo en dailies que nunca fueron de Rojo Fuego (Steven, Cintia y los que se añadan).
 - `noLossStreak`: victorias sin bajas en días seguidos. `noLossAll`: al menos una victoria sin bajas en cada daily (barra x/total).
-- `itemsWon` / `movesWon`: distintos en equipos ganadores. Los objetos se emparejan entre las dos ROM de Red y Gold (`runner/item-id.js`); lo que no tiene pareja no cuenta.
+- `itemsWon` / `movesWon`: distintos en equipos ganadores. Los objetos se emparejan entre las dos ROM de Red y Gold (`runner/item-id.js`); lo que no tiene pareja no cuenta. Entre los cuatro dailies salen 43 objetos distintos (`tests/fixtures/battle-items.json`, de `scripts/gen-battle-items.mjs`); un test falla si un nivel pide más.
 - `monthWins`: victorias de todos los dailies en un mismo mes natural.
 - `variantLoyal`: 10 victorias contra la misma variante (barra x/10). Un sello por variante conocida en el historial.
 - `everyWeekday`: haber ganado ese daily en los siete días de la semana, sin que sean seguidos (barra x/7).

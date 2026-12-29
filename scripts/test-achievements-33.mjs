@@ -127,13 +127,27 @@ test('noLossAll: hace falta una victoria sin bajas en cada daily, también el qu
 // Equipos ganadores con `count` objetos distintos desde el id `from`, repartidos en días.
 const withItems = (from, count, start = '2026-12-01') => run(start, count, (i) => tday([mon(1, { item: from + i })]));
 
-test('itemsWon: 10/25/50 objetos distintos; repetidos, sin objeto y sin dato no suman', () => {
-  for (const n of [10, 25, 50]) {
+test('itemsWon: 15/30/40 objetos distintos; repetidos, sin objeto y sin dato no suman', () => {
+  for (const n of [15, 30, 40]) {
     assert.equal(done(mk(catalog, { [hol.id]: withItems(100, n - 1) }), `itemsWon:${n}`), false);
     assert.equal(date(mk(catalog, { [hol.id]: withItems(100, n) }), `itemsWon:${n}`), addDays('2026-12-01', n - 1));
   }
   const noise = { ...withItems(100, 9), '2027-02-01': tday([mon(1, { item: 100 }), mon(2), mon(3, { item: null })]), '2027-02-02': day('won'), '2027-02-03': { ...tday([mon(1, { item: 500 })]), result: 'lost' } };
-  assert.equal(ent(mk(catalog, { [hol.id]: noise }), 'itemsWon:10').progress, 9);
+  assert.equal(ent(mk(catalog, { [hol.id]: noise }), 'itemsWon:15').progress, 9);
+});
+
+test('itemsWon: ningún nivel pide más objetos distintos de los que reparten los dailies', () => {
+  // Generado de las reglas de las rooms por scripts/gen-battle-items.mjs.
+  const { games } = JSON.parse(readFileSync(new URL('../tests/fixtures/battle-items.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(games).sort(), catalog.map((g) => g.id).sort(), 'falta un daily: repite gen-battle-items');
+  // Se cuentan como en el logro: por su número común.
+  const possible = new Set(Object.values(games).flat().map((id) => itemKey('steven-archive', id)));
+  assert.ok(!possible.has(null));
+  const family = ACHIEVEMENTS_33.find((a) => a.family === 'itemsWon');
+  for (const { n } of family.tiers) assert.ok(n <= possible.size, `itemsWon:${n} es imposible: solo salen ${possible.size} objetos`);
+  // Y se consiguen de verdad con esos objetos.
+  const all = mk(catalog, { [hol.id]: run('2026-12-01', possible.size, (i) => tday([mon(1, { item: [...possible][i] })])) });
+  for (const { n } of family.tiers) assert.ok(done(all, `itemsWon:${n}`), `itemsWon:${n}`);
 });
 
 test('itemsWon: el mismo objeto de las dos ROM cuenta una vez; lo que no se empareja, no cuenta', () => {
@@ -145,11 +159,11 @@ test('itemsWon: el mismo objeto de las dos ROM cuenta una vez; lo que no se empa
     [gen3.id]: { '2026-12-01': tday([mon(1, { item: leftoversOld })]) },
     [hol.id]: { '2026-12-02': tday([mon(1, { item: leftoversNew })]) },
   });
-  assert.equal(ent(all, 'itemsWon:10').progress, 1);
+  assert.equal(ent(all, 'itemsWon:15').progress, 1);
   const unused = ITEM_NAMES.indexOf('ROOM_1_KEY');
   assert.equal(itemKey('gen3-party', unused), null);
   assert.equal(itemKey(null, 100), null, 'sin saber la ROM');
-  assert.equal(ent(mk(catalog, { [gen3.id]: { '2026-12-01': tday([mon(1, { item: unused })]) } }), 'itemsWon:10').progress, 0);
+  assert.equal(ent(mk(catalog, { [gen3.id]: { '2026-12-01': tday([mon(1, { item: unused })]) } }), 'itemsWon:15').progress, 0);
 });
 
 test('itemsWon: Red antes y después de su cambio de ROM: el día con `pack` cuenta con la otra numeración', () => {
@@ -160,7 +174,7 @@ test('itemsWon: Red antes y después de su cambio de ROM: el día con `pack` cue
     '2026-12-01': tday([mon(1, { item: old })]),
     '2026-12-29': tday([mon(1, { item: itemKey('gen3-party', old) })], { pack, rom: newPack(gen3.id).symbols.romSha256, content: pack.contentVersion }),
   } });
-  assert.equal(ent(all, 'itemsWon:10').progress, 1);
+  assert.equal(ent(all, 'itemsWon:15').progress, 1);
 });
 
 test('item-id: cada pareja es el mismo objeto (nombres de las dos ROM) y no se pisan', () => {
@@ -190,19 +204,19 @@ test('item-id: cada pareja es el mismo objeto (nombres de las dos ROM) y no se p
   }
 });
 
-test('movesWon: 50/100/200 movimientos distintos entre dailies; los días sin movimientos no suman', () => {
+test('movesWon: 100/200/300 movimientos distintos entre dailies; los días sin movimientos no suman', () => {
   const withMoves = (n) => run('2026-12-01', Math.ceil(n / 4), (i) => tday([mon(1, { moves: [0, 1, 2, 3].map((k) => i * 4 + k + 1).filter((m) => m <= n) })]));
-  for (const n of [50, 100, 200]) {
+  for (const n of [100, 200, 300]) {
     assert.equal(done(mk(catalog, { [g0.id]: withMoves(n - 1) }), `movesWon:${n}`), false);
     assert.equal(date(mk(catalog, { [g0.id]: withMoves(n) }), `movesWon:${n}`), addDays('2026-12-01', Math.ceil(n / 4) - 1));
   }
   const twice = mk(catalog, { [gen3.id]: withMoves(8), [hol.id]: { ...withMoves(8), '2027-01-01': tday([mon(1)]) } });
-  assert.equal(ent(twice, 'movesWon:50').progress, 8);
+  assert.equal(ent(twice, 'movesWon:100').progress, 8);
 });
 
-test('monthWins: 15/40/100 en un mismo mes natural; partidas entre dos meses no; cambio de año', () => {
+test('monthWins: 15/40/75 en un mismo mes natural; partidas entre dos meses no; cambio de año', () => {
   const spread = (start, n) => Object.fromEntries(five.map((g, gi) => [g.id, run(start, Math.floor(n / 5) + (gi < n % 5 ? 1 : 0))]));
-  for (const n of [15, 40, 100]) {
+  for (const n of [15, 40, 75]) {
     assert.equal(done(mk(five, spread('2026-12-01', n - 1)), `monthWins:${n}`), false);
     assert.equal(done(mk(five, spread('2026-12-01', n)), `monthWins:${n}`), true);
   }
@@ -299,7 +313,7 @@ test('claves: el catálogo y un quinto daily generan las suyas; los textos no tr
   for (const f of ['noLossStreak', 'everyWeekday']) assert.ok(cells.includes(f), f);
   const keys = mk(five, {}).map((e) => e.key);
   assert.equal(new Set(keys).size, keys.length);
-  for (const k of ['fullHouseStreak:7', `noLossStreak:${fifth.id}:5`, 'noLossAll', 'itemsWon:50', 'movesWon:200', 'monthWins:100', `everyWeekday:${fifth.id}`]) assert.ok(keys.includes(k), k);
+  for (const k of ['fullHouseStreak:7', `noLossStreak:${fifth.id}:5`, 'noLossAll', 'itemsWon:40', 'movesWon:300', 'monthWins:75', `everyWeekday:${fifth.id}`]) assert.ok(keys.includes(k), k);
   for (const k of ['date:nye', 'date:newyear', 'shinyWin', `untouched:${g0.id}`, 'anniversary:1']) assert.ok(!keys.includes(k), `${k} oculto`);
   for (const c of view.sections.flatMap((s) => s.cells)) assert.doesNotMatch(`${c.name} ${c.desc}`, /undefined|null|NaN/);
   for (const f of NEW) assert.ok(existsSync(new URL(`../runner/${ACHIEVEMENT_ICONS_33[f]}`, import.meta.url)), `icono de ${f}`);
