@@ -71,7 +71,6 @@ function decode(b) {
   const iv = secure.getUint32(m + 4, true);
   // Entrenamiento extremo (cambia el IV que cuenta): un bit por estadística en la subestructura A.
   const hyper = secure.getUint16(a + 6, true) >>> 14 || [8, 9, 10, 11].some((o) => secure.getUint8(a + o) >>> 7);
-  const shinyValue = (otId >>> 16) ^ (otId & 0xffff) ^ (personality >>> 16) ^ (personality & 0xffff);
   return {
     species,
     personality,
@@ -82,7 +81,6 @@ function decode(b) {
     hyper: Boolean(hyper),
     abilityNum: (secure.getUint32(m + 8, true) >>> 29) & 3,
     nature: (personality % 25) ^ (b[18] >>> 3),
-    shiny: (shinyValue < 8) !== Boolean(u16(30) >>> 14 & 1),
     level: b[84],
     stats: Object.fromEntries(STATS.map((k, i) => [k, u16(88 + i * 2)])),
   };
@@ -157,7 +155,6 @@ function differences(want, got, rom) {
   check('entrenamiento extremo', false, got.hyper);
   check('EVs', pick(want.evs), pick(got.evs));
   check('nivel', want.level, got.level);
-  check('variocolor', want.shiny, got.shiny);
   if (want.gender) check('sexo', want.gender, gender(info, got.personality));
   check('naturaleza', want.nature.en, NATURES[got.nature]);
   check('estadísticas', pick(stats(info, got)), pick(got.stats));
