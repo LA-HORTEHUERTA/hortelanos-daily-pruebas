@@ -41,6 +41,7 @@ export default {
   archiveDate: 'Date',
   archiveView: 'View team',
   archiveFight: 'Battle',
+  archiveLock: 'You can change the date once this game ends.',
   exitWarning: 'If you leave now, today\'s battle counts as a loss.',
   exitStay: 'Keep playing',
   exitLeave: 'Leave',

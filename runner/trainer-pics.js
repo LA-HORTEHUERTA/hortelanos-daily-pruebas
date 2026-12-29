@@ -13,8 +13,8 @@ export function trainerPicFor(gameId) {
   return TRAINER_PICS.includes(gameId) ? `sprites/trainers/${gameId}.png` : null;
 }
 
-// Imágenes de los compañeros de STEVEN (solo para el sello de la variante del rival, no para la
-// cabecera): AURA = TRAINER_HOL_MAY y BLASCO = TRAINER_HOL_WALLY en la ROM. Ver SOURCE.json.
+// Imágenes de los compañeros de STEVEN (para el sello del Hall of Fame y, junto a STEVEN, la
+// cabecera de la tarjeta): AURA = TRAINER_HOL_MAY y BLASCO = TRAINER_HOL_WALLY en la ROM. Ver SOURCE.json.
 /** Ruta (relativa a runner/) de la imagen de un entrenador del sello, o null si no la hay. */
 export function trainerStampPic(key) {
   return Object.hasOwn(STAMP_PICS, key) ? STAMP_PICS[key] : null;
