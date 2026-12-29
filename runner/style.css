@@ -663,7 +663,7 @@ kbd {
 .rival-title { margin: 24px 0 8px; font: 700 18px/1.2 var(--font-pixel); }
 .rival-group { margin: 16px 0 8px; font: 600 15px/1.2 var(--font-pixel); color: var(--muted); }
 
-.rival-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
+.rival-copy { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
 .rival-gen { font-size: 13px; color: var(--muted); }
 .rival-copy-status { flex-basis: 100%; margin: 0; font-size: 14px; }
 .rival-copy-status:empty { display: none; }

@@ -179,7 +179,8 @@ export function mountRivalTeams(root, gameId, spriteSet) {
     for (const team of data.teams) {
       const section = element(doc, 'section', 'rival-team');
       const teamTitle = tData(`rival.title.${team.id}`, variantLabel(team.id, team.title));
-      section.append(element(doc, 'h3', 'rival-title', teamTitle));
+      // Con varios, el nombre ya está en su botón.
+      section.append(element(doc, 'h3', several ? 'visually-hidden' : 'rival-title', teamTitle));
       // Con varios grupos nunca salen juntos: cada uno se copia por separado.
       const split = team.groups.length > 1;
       if (!split) section.append(copyRow(doc, team, data.gen, teamTitle));

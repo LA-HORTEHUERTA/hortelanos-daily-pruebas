@@ -128,7 +128,8 @@ let camp = null;
 
 function frameCamp() {
   const narrow = portraitQuery.matches || window.innerWidth <= 640;
-  return { foco: narrow ? 62 : 34, minEscala: narrow ? 1.5 : 0 };
+  // El mismo encuadre en cualquier alto: si no, en móviles bajos la luna queda detrás del título.
+  return { foco: narrow ? 62 : 34, minEscala: narrow ? $('camp').offsetHeight / 313 : 0 };
 }
 
 try {
@@ -1308,8 +1309,8 @@ function showVolume() {
   ui.sound.setAttribute('aria-label', t(silent ? 'runner.soundOn' : 'runner.soundOff'));
   const on = ui.sound.querySelector('.icon-sound-on');
   const off = ui.sound.querySelector('.icon-sound-off');
-  if (on) on.hidden = silent;
-  if (off) off.hidden = !silent;
+  on?.toggleAttribute('hidden', silent);
+  off?.toggleAttribute('hidden', !silent);
 }
 
 function showFullscreen() {
@@ -1321,8 +1322,8 @@ function showFullscreen() {
   ui.fullscreen.setAttribute('aria-label', t(active ? 'runner.fullscreenExit' : 'runner.fullscreen'));
   const enter = ui.fullscreen.querySelector('.icon-fs-enter');
   const exit = ui.fullscreen.querySelector('.icon-fs-exit');
-  if (enter) enter.hidden = active;
-  if (exit) exit.hidden = !active;
+  enter?.toggleAttribute('hidden', active);
+  exit?.toggleAttribute('hidden', !active);
 }
 
 // Entra en pantalla completa: la real si se puede; si no (iPhone, o la rechaza), la simulada.
