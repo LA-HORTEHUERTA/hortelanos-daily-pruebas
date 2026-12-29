@@ -32,6 +32,10 @@ for (const f of ['shared/i18n.js', 'shared/lang-switch.js', 'shared/lang-switch.
   ...['es', 'en'].flatMap((l) => spaces.map((s) => `shared/i18n/${l}/${s}.js`))]) {
   if (!existsSync(join(ROOT, f))) errors.push(`Falta ${f}.`);
 }
+// Fondo de la pantalla de juego: cada archivo que el service worker guarda al instalarse tiene que estar.
+const camp = /const CAMP_FILES = (\[[\s\S]*?\n\]);/.exec(readFileSync(join(ROOT, 'sw.js'), 'utf8'));
+if (!camp) errors.push('sw.js no declara CAMP_FILES.');
+else for (const f of new Function(`return ${camp[1]}`)()) if (!existsSync(join(ROOT, f))) errors.push(`Falta ${f} (fondo de la pantalla de juego).`);
 // Vista previa del enlace: las dos páginas (la raíz redirige a shell/) con sus etiquetas, y la imagen
 // a la que apuntan, en su sitio y con las medidas que dicen.
 const SITE = 'https://elhortelanoo.github.io/hortelanos-daily/';

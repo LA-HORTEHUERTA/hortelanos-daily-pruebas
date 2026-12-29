@@ -25,6 +25,13 @@ const META_BASE = 'https://sw.invalid/';
 const SEEN_MARK = `${META_BASE}seen`;
 const CORE_FILES = ['runner/vendor/mgba_libretro.js', 'runner/vendor/mgba_libretro.wasm'];
 
+// Fondo y números de la pantalla de juego: se guardan al instalar, también los de los dailies que aún no se
+// han abierto. Van en la caché de páginas y se renuevan como todo lo demás («red primero»).
+const CAMP_FILES = [
+  'runner/campamento.js', 'runner/vendor/jersey10-numeros.woff2',
+  ...['escena', 'frente', 'atlas', 'espada', 'rival-cintia', 'rival-red', 'rival-gold', 'rival-steven'].map((n) => `runner/campamento/${n}.png`),
+];
+
 const scopeUrl = () => new URL(self.registration.scope);
 
 /** Qué hacer con una petición: null = no tocarla. */
@@ -180,8 +187,16 @@ async function coreHandler(event) {
   return res;
 }
 
-self.addEventListener('install', () => {
+self.addEventListener('install', (event) => {
   // Sin skipWaiting a propósito: una versión nueva espera a que se cierre la app y nunca corta una partida.
+  // Si algún archivo falla no pasa nada: se guardará al usarlo.
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => Promise.all(CAMP_FILES.map(async (rel) => {
+    try {
+      const url = new URL(rel, scopeUrl()).href;
+      const res = await fetch(url);
+      if (cacheable(res)) await cache.put(url, res);
+    } catch { /* sin red */ }
+  }))));
 });
 
 self.addEventListener('activate', (event) => {

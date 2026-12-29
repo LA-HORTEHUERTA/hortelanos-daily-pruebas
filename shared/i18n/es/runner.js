@@ -1,6 +1,13 @@
 // Textos de la pantalla del juego en español (tal cual estaban).
 export default {
-  backMenu: '← Menú Hortelano',
+  backMenu: '← Menú',
+  backToMenu: 'Volver al menú',
+  chooseMode: 'Elige cómo quieres jugar hoy',
+  loadingTop: 'CARGANDO',
+  loadingBottom: 'PARTIDA',
+  speedLabel: 'Velocidad',
+  modeDailyShort: 'Un intento al día.',
+  modeLloronShort: 'Tu equipo, más fácil.',
   slowNote: '¿Va lento? Quita el ahorro de batería y abre esta página en Chrome o Safari',
   closeNotice: 'Cerrar aviso',
   gameRegion: 'Juego',
@@ -32,7 +39,6 @@ export default {
   keyB: 'B · cancelar',
   keyStart: 'Inicio',
   keySelect: 'Seleccionar',
-  mobileNote: 'En móvil, usa los botones bajo la pantalla.',
   touchControls: 'Controles táctiles',
   dpad: 'Cruceta de dirección',
   rivalTeams: 'Equipos posibles del rival',

@@ -164,6 +164,18 @@ export function mountRivalTeams(root, gameId, spriteSet) {
   const paint = () => {
     if (!root.open || body.childElementCount) return;
     if (several) body.append(element(doc, 'p', 'rival-lead', t('rival.lead')));
+    // Con varios equipos, un botón por equipo y solo uno a la vista.
+    const tabs = several ? element(doc, 'div', 'rival-tabs') : null;
+    if (tabs) {
+      tabs.setAttribute('role', 'group');
+      tabs.setAttribute('aria-label', t('rival.possibleTeams'));
+      body.append(tabs);
+    }
+    const sections = [];
+    const show = (index) => sections.forEach(({ section, tab }, i) => {
+      section.hidden = several && i !== index;
+      tab?.setAttribute('aria-pressed', String(i === index));
+    });
     for (const team of data.teams) {
       const section = element(doc, 'section', 'rival-team');
       const teamTitle = tData(`rival.title.${team.id}`, variantLabel(team.id, team.title));
@@ -179,8 +191,17 @@ export function mountRivalTeams(root, gameId, spriteSet) {
         list.append(...group.pokemon.map((mon) => monCard(doc, mon, spriteSet)));
         section.append(list);
       }
+      const tab = tabs && element(doc, 'button', 'rival-tab', teamTitle);
+      if (tab) {
+        const index = sections.length;
+        tab.type = 'button';
+        tab.addEventListener('click', () => show(index));
+        tabs.append(tab);
+      }
+      sections.push({ section, tab });
       body.append(section);
     }
+    show(0);
   };
   root.addEventListener('toggle', paint);
   // Con la partida abierta el emulador se queda con las teclas: aquí dentro, Tab, Enter y Espacio son de la página.
