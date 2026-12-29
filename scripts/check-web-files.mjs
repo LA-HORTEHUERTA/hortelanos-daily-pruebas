@@ -26,6 +26,12 @@ if (existsSync(join(ROOT, 'catalog/catalog.json'))) {
     if (!existsSync(join(ROOT, f))) errors.push(`Falta ${f} (el service worker lo guarda para jugar sin conexion).`);
   }
 }
+// Idiomas: el módulo, el selector y los dos diccionarios completos (se importan de golpe al arrancar).
+const spaces = ['comun', 'shell', 'runner', 'ranking', 'logros', 'tarjeta', 'rival', 'estadisticas'];
+for (const f of ['shared/i18n.js', 'shared/lang-switch.js', 'shared/lang-switch.css',
+  ...['es', 'en'].flatMap((l) => spaces.map((s) => `shared/i18n/${l}/${s}.js`))]) {
+  if (!existsSync(join(ROOT, f))) errors.push(`Falta ${f}.`);
+}
 // Vista previa del enlace: las dos páginas (la raíz redirige a shell/) con sus etiquetas, y la imagen
 // a la que apuntan, en su sitio y con las medidas que dicen.
 const SITE = 'https://elhortelanoo.github.io/hortelanos-daily/';

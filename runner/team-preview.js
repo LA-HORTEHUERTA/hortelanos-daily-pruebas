@@ -113,9 +113,9 @@ export function formatSpeciesName(idOrKey) {
 // Returns [{ id, name, legendary }, ...] for the six Pokemon of `seed`.
 export function previewTeamForSeed(seed, gameId) {
   const minTotal = MIN_TEAM_BASE_STAT_TOTAL[gameId];
-  if (minTotal === undefined) throw new Error(`Juego sin vista previa de equipo: ${gameId}`);
+  if (minTotal === undefined) throw new Error(`Juego sin vista previa de equipo: ${gameId}`); // i18n-ok: error interno
   if (!Number.isInteger(seed) || seed < 1 || seed > 0xFFFFFFFF) {
-    throw new Error('Semilla de equipo no válida');
+    throw new Error('Semilla de equipo no válida'); // i18n-ok: error interno
   }
   return pickTeamSpecies(seed, minTotal).map((id) => ({
     id,

@@ -1,12 +1,17 @@
 {
+  "manifestVersion": 2,
   "id": "dailyred",
   "name": "Daily Red",
-  "contentVersion": "0.2.3",
-  "protocolId": "dailyred-conf-v2+status-v1",
+  "contentVersion": "0.3.0",
+  "modes": [
+    "daily",
+    "lloron"
+  ],
+  "protocolId": "dailymax-conf-v1+status-v1",
   "rom": {
-    "path": "rom/dailyred.gba.gz",
-    "configMagic": "DAILYRED-CONF-V2",
-    "statusMagic": "DAILYRED-STATUS1",
+    "path": "rom/dailymaximo.gba.gz",
+    "configMagic": "DAILYMAX-CONF-V1",
+    "statusMagic": "DAILYMAX-STATUS1",
     "configLayout": "seed_u32,wins_u16,battles_u16,daily_u8",
     "statusLayout": "magic16,seed_u32,phase_u8,result_u8"
   },
@@ -18,12 +23,39 @@
     "mutedKey": "hortelano:dailyred:muted"
   },
   "archive": {
-    "symbols": "archive/symbols.json"
+    "format": "steven-expansion-v1",
+    "symbols": "archive/symbols.json",
+    "names": "archive/names-es.json",
+    "spriteSet": "expansion-8fb02c6",
+    "speciesMax": 1572
+  },
+  "engine": {
+    "family": "hol-expansion",
+    "gen": 3,
+    "base": "8fb02c6f",
+    "rooms": "6f1444170a68"
+  },
+  "battle": {
+    "turnCountOffset": 21,
+    "opponentParties": [
+      1
+    ]
+  },
+  "ui": {
+    "accent": "#d85a4a"
+  },
+  "rules": {
+    "minBst": {
+      "daily": 2700,
+      "lloron": 2800
+    },
+    "gen": 3,
+    "legendaryOdds": 8
   },
   "compat": {
-    "minLauncherVersion": "0.1.0",
+    "minLauncherVersion": "3.2.1",
     "runnerAdapters": [
-      "dailyred-conf-v2+status-v1"
+      "dailymax-conf-v1+status-v1"
     ]
   }
 }

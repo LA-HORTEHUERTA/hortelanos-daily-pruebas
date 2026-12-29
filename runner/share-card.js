@@ -10,6 +10,8 @@ import { drawText, textWidth, GLYPH_H } from './pixel-font.js';
 import { hofRoomFor, ROOM_SCALE } from './hof-backgrounds.js';
 import { trainerPicFor } from './trainer-pics.js';
 import { SEAL_SIZE, loadSealImages, sealPixels } from './rival-stamp.js';
+import { bossName } from './rival-variant.js';
+import { t } from '../shared/i18n.js';
 
 export const CARD_W = 270;
 export const CARD_H = 480;
@@ -135,7 +137,7 @@ export function headerLines(model, hasTrainer) {
     cx: box.cx,
     w: box.w,
     title: fitText(model.title, box.w, [2, 1]),
-    versus: fitText(model.boss ? `VICTORIA CONTRA ${model.boss}` : 'VICTORIA', box.w, [1]),
+    versus: fitText(model.boss ? t('tarjeta.versus', { boss: model.boss }) : t('tarjeta.victory'), box.w, [1]),
     date: fitText(model.date, box.w, [1]),
   };
 }
@@ -190,7 +192,7 @@ export function darkenColor([r, g, b], amount = ROOM_DARKEN, base = [0x20, 0x30,
   return [mix(r, base[0]), mix(g, base[1]), mix(b, base[2])];
 }
 
-const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const MONTHS = t('tarjeta.months').split(' ');
 
 /** «12 DIC 2026» desde «2026-12-12». */
 export function cardDate(date) {
@@ -204,32 +206,64 @@ export function cardFileName(gameId, date, mode = 'daily') {
 }
 
 /**
- * Lo que va en la tarjeta. `entry`: una entrada de hallOfFame(); `game`: { id, name, boss };
- * `instagram`: el @ de este PC o null. Devuelve null si no es una victoria con equipo.
+ * «12 TURNOS · 6/6 EN PIE», o null si falta alguno de los dos datos. Los que siguen en pie solo se
+ * cuentan con los PS de todo el equipo leídos.
  */
-export function cardModel(entry, { game, instagram = null }) {
+export function battleLine({ final, team }) {
+  const turns = final?.turns;
+  const hp = final?.hp;
+  const total = team?.length ?? 0;
+  if (!Number.isInteger(turns) || turns <= 0) return null;
+  if (!total || !Array.isArray(hp) || hp.length !== total || !hp.every((m) => Number.isInteger(m?.hp))) return null;
+  return t('tarjeta.turns', { turns, standing: hp.filter((m) => m.hp > 0).length, total });
+}
+
+/**
+ * Dónde va el pie (@, racha y turnos): `y` de la primera línea y el panel de detrás. Sin turnos es
+ * el de siempre; con ellos, si las tres líneas no caben sobre la marca, sube un poco.
+ */
+export function footerLayout(model) {
+  const { winY, winH } = cardLayout();
+  const content = (model.instagram ? GLYPH_H * 2 + 2 : 0) + (model.streak ? GLYPH_H : 0) + (model.battle ? GLYPH_H : 0);
+  let y = winY + winH + 10;
+  let pad = 4;
+  const limit = CARD_H - 15; // encima de «HORTELANO'S DAILY»
+  if (model.battle && y + content + pad > limit) {
+    pad = 2;
+    y = limit - pad - content;
+  }
+  return { y, plateTop: y - pad, plateH: content + 2 * pad, empty: content === 0 };
+}
+
+/**
+ * Lo que va en la tarjeta. `entry`: una entrada de hallOfFame(); `game`: { id, name, boss };
+ * `instagram`: el @ de este PC o null; `final`: turnos y PS de ese día (winFinal) o null. Devuelve null si no es una victoria con equipo.
+ */
+export function cardModel(entry, { game, instagram = null, final = null }) {
   if (!entry?.team?.length) return null;
   const lloron = entry.mode === 'lloron';
+  const battle = battleLine({ final, team: entry.team });
   // Modo llorón: el cartel lo dice. La tarjeta de daily no cambia.
   const banner = lloron
-    ? 'MODO LLORÓN'
-    : (Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? `DÍA ${entry.dayNumber}` : 'VICTORIA');
+    ? t('tarjeta.crybaby')
+    : (Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? t('tarjeta.day', { n: entry.dayNumber }) : t('tarjeta.victory'));
   return {
     gameId: game.id,
     title: (game.name || game.id).toUpperCase(),
-    boss: (game.boss || '').toUpperCase(),
+    boss: (bossName(game.boss) || '').toUpperCase(),
     banner,
     date: cardDate(entry.date),
     // El @ del jugador; si es el mismo que la firma de la serie, no se repite.
     instagram: instagram && !sameHandle(instagram, SERIES_HANDLE) ? `@${instagram}` : null,
     series: SERIES_HANDLE,
     streak: Number.isInteger(entry.streak) && entry.streak > 0
-      ? `RACHA DE DÍAS: ${entry.streak}`
+      ? t('tarjeta.streak', { n: entry.streak })
       : null,
     firstWin: Boolean(entry.firstWin),
+    ...(battle ? { battle } : {}),
     team: entry.team.slice(0, 6).map((m) => ({
       name: m.species,
-      level: Number.isInteger(m.level) ? `NV. ${m.level}` : '',
+      level: Number.isInteger(m.level) ? t('tarjeta.level', { n: m.level }) : '',
       sprite: m.sprite,
       spinda: m.spinda,
       reader: m.reader,
@@ -457,12 +491,11 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
     rect(ctx, winX + 8 + cellW, y + 10, 1, winH - 20, PAL.textShadow);
     for (let r = 1; r < 3; r += 1) rect(ctx, winX + 10, y + 8 + r * cellH, winW - 20, 1, PAL.textShadow);
   }
-  y += winH + 10;
-
-  // Pie: @, racha y la marca. Con sello (abajo a la derecha), el @ y la racha van a su izquierda.
+  // Pie: @, racha, turnos y la marca. Con sello (abajo a la derecha), van a su izquierda.
   const fx = model.stamp ? FOOT_X : W / 2;
-  const footH = (model.instagram ? GLYPH_H * 2 + 2 : 0) + (model.streak ? GLYPH_H : 0) + 8;
-  if (plates && footH > 8) plate(ctx, fx - FOOT_W / 2 - 6, y - 4, FOOT_W + 12, footH);
+  const foot = footerLayout(model);
+  y = foot.y;
+  if (plates && !foot.empty) plate(ctx, fx - FOOT_W / 2 - 6, foot.plateTop, FOOT_W + 12, foot.plateH);
   if (model.instagram) {
     // A la izquierda del sello caben FOOT_W px: un @ largo baja a tamaño 1 y, si aún no cabe,
     // se corta (Instagram admite hasta 30 caracteres).
@@ -470,7 +503,11 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
     text(handle, fx, y + (scale === 1 ? GLYPH_H / 2 : 0), { scale, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
     y += GLYPH_H * 2 + 2;
   }
-  if (model.streak) text(model.streak, fx, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
+  if (model.streak) {
+    text(model.streak, fx, y, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
+    y += GLYPH_H;
+  }
+  if (model.battle) text(model.battle, fx, y, { color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
   text("HORTELANO'S DAILY", fx, CARD_H - 14, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
 
   // Sello del logo, estampado encima de todo, y la firma de la serie debajo.
@@ -494,7 +531,7 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
 export function downloadCard(canvas, filename, doc = globalThis.document) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (!blob) { reject(new Error('No se pudo crear la imagen')); return; }
+      if (!blob) { reject(new Error(t('tarjeta.imageError'))); return; }
       const url = URL.createObjectURL(blob);
       const a = doc.createElement('a');
       a.href = url;

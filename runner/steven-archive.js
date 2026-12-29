@@ -1,11 +1,12 @@
-// Stable export from Daily Steven's pokeemerald-expansion ROM.
+// Stable export from the pokeemerald-expansion ROMs (Daily Steven and every room on the same engine).
 import { stevenArchiveIconId, stevenArchiveFrontPath } from './steven-archive-sprites.js';
+import { t } from '../shared/i18n.js';
 
 export const STEVEN_ARCHIVE_FORMAT = 'steven-expansion-v1';
 const MON_BYTES = 216;
 const PARTY_SIZE = 6;
 const NAME_BYTES = 24;
-const NATURES = [
+export const NATURES = [
   'Fuerte', 'Huraña', 'Audaz', 'Firme', 'Pícara', 'Osada', 'Dócil', 'Plácida', 'Agitada', 'Floja',
   'Miedosa', 'Activa', 'Seria', 'Alegre', 'Ingenua', 'Modesta', 'Afable', 'Mansa', 'Tímida', 'Alocada',
   'Serena', 'Amable', 'Grosera', 'Cauta', 'Rara',
@@ -14,11 +15,11 @@ const STAT_LABELS = ['PS', 'Ataque', 'Defensa', 'Velocidad', 'At. Esp.', 'Def. E
 
 export async function verifyStevenArchive(rom, symbols) {
   if (symbols.format !== STEVEN_ARCHIVE_FORMAT || !/^[a-f0-9]{64}$/.test(symbols.romSha256)) {
-    throw new Error('Formato de archivo de Daily Steven incompatible.');
+    throw new Error(t('runner.stevenArchive.badFormat'));
   }
   const digest = await crypto.subtle.digest('SHA-256', rom);
   const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  if (hash !== symbols.romSha256) throw new Error('Los símbolos de Daily Steven no corresponden a esta ROM.');
+  if (hash !== symbols.romSha256) throw new Error(t('runner.stevenArchive.badRom'));
 }
 
 export function readStevenParty(mem, symbols, seed) {

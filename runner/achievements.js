@@ -6,23 +6,31 @@
 //   sale de la lista del catálogo, no está escrito: vale para cuatro dailies o para seis.
 // - Cada logro lleva un `key` estable (`firstTry:<daily>`, `complete`, `secret:<id>`), por si un día
 //   el servidor los enlaza con insignias. Con niveles, una clave por nivel (`familia:param:n`).
-// «Sin bajas» y «Por los pelos» leen `final.hp` y solo cuentan desde FINAL_SINCE (13/12/2026), cuando
-// existe `final`; antes no hay dato y no se inventa.
+// «Sin bajas», «Por los pelos», «Ni un rasguño», «Impecables» y «Nadie se queda atrás» leen
+// `final.hp` y solo cuentan desde FINAL_SINCE (13/12/2026), cuando existe `final`; antes no hay dato
+// y no se inventa.
+// Objetos, especies y movimientos se cuentan con un número común a las dos ROM de Red y Gold
+// (item-id.js, species-id.js).
 // Las variantes del rival cuentan solo las visibles (nunca la reservada con `hideOnCard`).
 //
 // Estructura (tabla declarativa):
 //   buildContext(games, histories, { today })  precalcula una vez lo que comparten los logros.
 //   ACHIEVEMENTS                               definiciones { family, scope, tiers?, hidden?, since?,
 //                                              subjects?, key, evaluate, progress?, extra? }.
-//   evaluateAll(ctx)                           lista plana y estable, sin los ocultos no conseguidos.
+//   ACHIEVEMENTS_33, ALL_ACHIEVEMENTS          las de la 3.3.0 y la tabla entera (la de la pantalla).
+//   evaluateAll(ctx, tabla?)                   lista plana y estable, sin los ocultos no conseguidos.
 //   achievementsFor(games, histories)          la forma que consume la pantalla (hall-of-fame-ui.js).
 // Nada de ids de daily en el código: todo sale de `games`.
 
-import { variantInfo, visibleVariantIds } from './rival-variant.js';
+import { bossName, variantInfo, variantLabel, visibleVariantIds } from './rival-variant.js';
+import { t as tr, tData } from '../shared/i18n.js';
 import { rivalStampView } from './rival-stamp.js';
 import { dexFor, streaksFor } from './daily-dex.js';
 import { dailyOnly } from './history.js';
 import { teamView } from './history-view.js';
+import { legacyReaderFor, teamReaderForDay } from './history-team.js';
+import { speciesKey } from './species-id.js';
+import { itemKey } from './item-id.js';
 // Umbrales de los logros que dependen del tamaño del pool de equipos (especies distintas, victorias
 // con la misma especie), calibrados con el tamaño de los pools de hoy (unas 400-500 especies por daily).
 // FIJADOS: el umbral forma parte de la clave (`dex:<daily>:<n>`), así que no se cambian.
@@ -102,7 +110,7 @@ const fullHouseDates = (ctx) => (ctx.games.length > 0
 /**
  * Por especie, las fechas de las victorias en que estaba en el equipo (una por día, aunque el
  * equipo la repita). Misma lectura que dexFor: teamView con el manifest; un día sin equipo leído no
- * aporta nada. Devuelve { byId: Map id → fechas, dexDates, loyalDates }:
+ * aporta nada. El id es el común a las dos ROM de Red y Gold (species-id.js). Devuelve { byId: Map id → fechas, dexDates, loyalDates }:
  * - dexDates: fecha en que cada especie nueva se gana por primera vez (ordenada; sirve con dateAtCount);
  * - loyalDates: el elemento k-1 es el primer día en que alguna especie llega a k victorias.
  */
@@ -111,7 +119,7 @@ function speciesWins(days, wonDates, manifest) {
   for (const date of wonDates) {
     const team = teamView(days[date], manifest);
     if (!team) continue;
-    for (const id of new Set(team.map((m) => m.id))) {
+    for (const id of new Set(team.map((m) => speciesKey(m.reader, m.id)))) {
       if (!byId.has(id)) byId.set(id, []);
       byId.get(id).push(date);
     }
@@ -185,7 +193,7 @@ export function buildContext(games, histories, { today = localToday() } = {}) {
     return {
       id: g.id,
       name: g.name || g.id,
-      boss: g.boss || '',
+      boss: bossName(g.boss || ''),
       manifest,
       history,
       days,
@@ -239,6 +247,9 @@ function discoverSecrets(ctx) {
   }
   return [...found.values()];
 }
+
+/** Título o descripción de un logro oculto de variante: sin entrada, lo que diga el manifiesto. */
+const secretText = (s, field) => tData(`logros.variant.${s.variant.achievement.id}.${field}`, s.variant.achievement[field]);
 
 /** Fecha del logro «a la primera» de un daily (la primera victoria con dayNumber 1), o null. */
 const firstTryDate = (g) => g.dates.find((d) => g.days[d].result === 'won' && g.days[d].dayNumber === 1) ?? null;
@@ -318,6 +329,89 @@ function winHourDate(ctx, from, to) {
 const firstWinDateWhere = (ctx, test) => allWinDates(ctx).find(test) ?? null;
 /** Día de la semana (0 = domingo) de 'YYYY-MM-DD', con la misma aritmética UTC a mediodía que weekOf. */
 const weekdayOf = (date) => new Date(`${date}T12:00:00Z`).getUTCDay();
+/** Primera victoria (desde FINAL_SINCE) que terminó con todo el equipo a PS completos. */
+function untouchedDate(g) {
+  return g.wonDates.find((d) => {
+    const hp = d >= FINAL_SINCE ? fullFinalHp(g.days[d]) : null;
+    return hp !== null && hp.every((m) => m.hp === m.max);
+  }) ?? null;
+}
+
+/**
+ * Objetos o movimientos distintos en equipos ganadores: la fecha en que cada uno aparece por
+ * primera vez, ordenadas (la longitud es el total; sirve con dateAtCount). `keysOf(mon, reader)`
+ * da los números comunes de un Pokémon; un día sin equipo no aporta nada.
+ */
+function distinctDates(ctx, name, keysOf) {
+  return cached(ctx, name, () => {
+    const first = new Map();
+    for (const g of ctx.games) {
+      for (const d of g.wonDates) {
+        const day = g.days[d];
+        if (!day.team) continue;
+        const reader = teamReaderForDay(day, g.manifest);
+        for (const mon of day.team) {
+          for (const key of keysOf(mon, reader)) {
+            if (key !== null && !(first.get(key) <= d)) first.set(key, d);
+          }
+        }
+      }
+    }
+    return [...first.values()].sort();
+  });
+}
+
+// Objeto sin dato (null) o sin objeto (false): no suma. Movimientos: mismo número en las dos ROM.
+const itemDates = (ctx) => distinctDates(ctx, 'items', (mon, reader) => [itemKey(reader, mon.item)]);
+const moveDates = (ctx) => distinctDates(ctx, 'moves', (mon) => mon.moves ?? []);
+
+/** Victorias (de todos los dailies) agrupadas por mes natural: una lista de fechas por mes. */
+function winMonths(ctx) {
+  return cached(ctx, 'months', () => {
+    const months = new Map();
+    for (const d of allWinDates(ctx)) {
+      const m = d.slice(0, 7);
+      if (!months.has(m)) months.set(m, []);
+      months.get(m).push(d);
+    }
+    return [...months.values()];
+  });
+}
+
+/** Día de la semana → ya ganado; la fecha es la de la victoria que completa los siete. */
+function everyWeekdayDate(g) {
+  const seen = new Set();
+  return g.wonDates.find((d) => seen.add(weekdayOf(d)).size === 7) ?? null;
+}
+
+/**
+ * ¿Puede este daily traer `team[].shiny`? Solo los que nunca fueron de Rojo Fuego (expansión desde
+ * siempre, también los que se añadan): los que empezaron en pokefirered no cuentan, ni en su ROM nueva.
+ */
+const countsShiny = (g) => legacyReaderFor(g.id) !== 'gen3-party';
+const shinyDate = (ctx) => ctx.games.filter(countsShiny)
+  .map((g) => g.wonDates.find((d) => g.days[d].team?.some((m) => m.shiny === true)))
+  .filter(Boolean).sort()[0] ?? null;
+
+/** La misma fecha `n` años después; el 29 de febrero pasa al 28 si ese año no es bisiesto. */
+function yearsLater(date, n) {
+  const year = Number(date.slice(0, 4)) + n;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const rest = date.slice(4);
+  return `${year}${rest === '-02-29' && !leap ? '-02-28' : rest}`;
+}
+
+/** Un sujeto por variante VISIBLE conocida de cada daily, con las fechas de las victorias contra ella. */
+function variantRivals(ctx) {
+  return cached(ctx, 'rivals', () => ctx.games.flatMap((g) => visibleVariants(ctx, g).ids.map((id) => {
+    // La ROM más reciente en la que esa variante es visible: da su etiqueta y su sello.
+    const rom = g.days[[...g.dates].reverse().find((d) => visibleVariantIds(g.days[d].rom, g.id).includes(id))].rom;
+    const label = variantLabel(id, variantInfo(rom, id, null, g.id)?.label ?? id);
+    return { game: g, id, rom, label, wins: g.wonDates.filter((d) => g.days[d].rival?.v === id) };
+  })));
+}
+const VARIANT_LOYAL_WINS = 10;
+
 /** Fechas (ordenadas) de los logros conseguidos, sin contar ninguna entrada `meta:*`. */
 const metaDates = (prior) => prior.filter((e) => e.done && !e.key.startsWith('meta:')).map((e) => e.date).sort();
 
@@ -342,16 +436,16 @@ export const ACHIEVEMENTS = [
     family: 'firstTry',
     scope: 'game',
     key: (g) => `firstTry:${g.id}`,
-    name: (g) => `A la primera: ${g.boss || g.name}`,
-    desc: (g) => `Gana a ${g.boss || g.name} la primera vez que juegas su daily.`,
+    name: (g) => tr('logros.firstTry.name', { boss: g.boss || g.name }),
+    desc: (g) => tr('logros.firstTry.desc', { boss: g.boss || g.name }),
     evaluate: (ctx, g) => firstTryDate(g),
   },
   {
     family: 'complete',
     scope: 'global',
     key: () => 'complete',
-    name: () => 'Todos los jefes',
-    desc: () => 'Gana al menos una vez a cada daily del catálogo.',
+    name: () => tr('logros.complete.name'),
+    desc: () => tr('logros.completeTodo'),
     evaluate: (ctx) => {
       const wins = ctx.games.map((g) => g.firstWin).filter(Boolean);
       return ctx.games.length > 0 && wins.length === ctx.games.length ? wins.sort().at(-1) : null;
@@ -364,12 +458,12 @@ export const ACHIEVEMENTS = [
     hidden: true,
     subjects: discoverSecrets,
     key: (s) => `secret:${s.variant.achievement.id}`,
-    name: (s) => s.variant.achievement.title,
-    desc: (s) => s.variant.achievement.desc,
+    name: (s) => secretText(s, 'title'),
+    desc: (s) => secretText(s, 'desc'),
     evaluate: (ctx, s) => s.date,
     extra: (ctx, s) => ({
-      title: s.variant.achievement.title,
-      desc: s.variant.achievement.desc,
+      title: secretText(s, 'title'),
+      desc: secretText(s, 'desc'),
       gameId: s.game.id,
       stamp: rivalStampView(s.day, s.game.manifest),
     }),
@@ -379,8 +473,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     tiers: [{ n: 10, tier: 'bronze' }, { n: 50, tier: 'silver' }, { n: 150, tier: 'gold' }, { n: 365, tier: 'master', hidden: true }],
     key: (_, t) => `wins:${t.n}`,
-    name: () => 'Cosecha',
-    desc: (_, t) => `Suma ${t.n} victorias entre todos los dailies.`,
+    name: () => tr('logros.wins.name'),
+    desc: (_, t) => tr('logros.wins.desc', { n: t.n }),
     evaluate: (ctx, _, t) => dateAtCount(allWinDates(ctx), t.n),
     progress: (ctx) => ctx.games.reduce((sum, g) => sum + g.wonDates.length, 0),
   },
@@ -389,8 +483,8 @@ export const ACHIEVEMENTS = [
     scope: 'game',
     tiers: [{ n: 10, tier: 'bronze' }, { n: 50, tier: 'silver' }, { n: 100, tier: 'gold' }],
     key: (g, t) => `winsIn:${g.id}:${t.n}`,
-    name: (g) => `Veterano de ${g.boss || g.name}`,
-    desc: (g, t) => `Gana ${t.n} veces a ${g.boss || g.name}.`,
+    name: (g) => tr('logros.winsIn.name', { boss: g.boss || g.name }),
+    desc: (g, t) => tr('logros.winsIn.desc', { boss: g.boss || g.name, n: t.n }),
     evaluate: (ctx, g, t) => dateAtCount(g.wonDates, t.n),
     progress: (ctx, g) => g.wonDates.length,
   },
@@ -398,8 +492,8 @@ export const ACHIEVEMENTS = [
     family: 'firstWin',
     scope: 'global',
     key: () => 'firstWin',
-    name: () => 'Primera cosecha',
-    desc: () => 'Gana tu primer daily, el que sea.',
+    name: () => tr('logros.firstWin.name'),
+    desc: () => tr('logros.firstWin.desc'),
     evaluate: (ctx) => allWinDates(ctx)[0] ?? null,
   },
   {
@@ -407,8 +501,8 @@ export const ACHIEVEMENTS = [
     scope: 'game',
     tiers: [{ n: 3, tier: 'bronze' }, { n: 7, tier: 'silver' }, { n: 14, tier: 'gold' }, { n: 30, tier: 'master', hidden: true }],
     key: (g, t) => `winStreak:${g.id}:${t.n}`,
-    name: (g) => `En racha: ${g.boss || g.name}`,
-    desc: (g, t) => `Gana ${t.n} días seguidos a ${g.boss || g.name}.`,
+    name: (g) => tr('logros.winStreak.name', { boss: g.boss || g.name }),
+    desc: (g, t) => tr('logros.winStreak.desc', { boss: g.boss || g.name, n: t.n }),
     // Misma regla que streaksFor: solo cuentan victorias en días consecutivos; un día sin ganar o un hueco la cortan.
     evaluate: (ctx, g, t) => dateAtCount(streakReachDates(g.wonDates), t.n),
     progress: (ctx, g) => g.streaks.bestWin,
@@ -418,8 +512,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     tiers: [{ n: 7, tier: 'bronze' }, { n: 30, tier: 'silver' }, { n: 100, tier: 'gold' }, { n: 365, tier: 'master', hidden: true }],
     key: (_, t) => `playDays:${t.n}`,
-    name: () => 'Constancia',
-    desc: (_, t) => `Juega algún daily en ${t.n} días distintos.`,
+    name: () => tr('logros.playDays.name'),
+    desc: (_, t) => tr('logros.playDays.desc', { n: t.n }),
     evaluate: (ctx, _, t) => dateAtCount(ctx.playedDates, t.n),
     progress: (ctx) => ctx.playedDates.length,
   },
@@ -428,8 +522,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     tiers: [{ n: 7, tier: 'bronze' }, { n: 30, tier: 'silver' }, { n: 100, tier: 'gold' }, { n: 365, tier: 'master', hidden: true }],
     key: (_, t) => `playStreak:${t.n}`,
-    name: () => 'Ni un día sin huerto',
-    desc: (_, t) => `Juega algún daily ${t.n} días seguidos.`,
+    name: () => tr('logros.playStreak.name'),
+    desc: (_, t) => tr('logros.playStreak.desc', { n: t.n }),
     evaluate: (ctx, _, t) => dateAtCount(streakReachDates(ctx.playedDates), t.n),
     progress: (ctx) => streakReachDates(ctx.playedDates).length,
   },
@@ -438,8 +532,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     tiers: [{ n: 7, tier: 'bronze' }, { n: 30, tier: 'silver' }, { n: 100, tier: 'gold' }],
     key: (_, t) => `anyWinStreak:${t.n}`,
-    name: () => 'Racha de cosecha',
-    desc: (_, t) => `Gana algún daily ${t.n} días seguidos.`,
+    name: () => tr('logros.anyWinStreak.name'),
+    desc: (_, t) => tr('logros.anyWinStreak.desc', { n: t.n }),
     evaluate: (ctx, _, t) => dateAtCount(streakReachDates([...ctx.wonByDate.keys()]), t.n),
     progress: (ctx) => streakReachDates([...ctx.wonByDate.keys()]).length,
   },
@@ -448,8 +542,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     tiers: [{ n: 1, tier: 'bronze' }, { n: 5, tier: 'silver' }, { n: 25, tier: 'gold' }, { n: 100, tier: 'master', hidden: true }],
     key: (_, t) => `fullHouse:${t.n}`,
-    name: () => 'Pleno al huerto',
-    desc: (_, t) => (t.n === 1 ? 'Gana todos los dailies el mismo día.' : `Gana todos los dailies el mismo día, ${t.n} veces.`),
+    name: () => tr('logros.fullHouse.name'),
+    desc: (_, t) => tr('logros.fullHouse.desc', { n: t.n }),
     evaluate: (ctx, _, t) => dateAtCount(fullHouseDates(ctx), t.n),
     progress: (ctx) => fullHouseDates(ctx).length,
   },
@@ -458,10 +552,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     tiers: [{ n: 1, tier: 'bronze' }, { n: 4, tier: 'silver' }, { n: 12, tier: 'gold' }],
     key: (_, t) => `weekTour:${t.n}`,
-    name: () => 'Gira semanal',
-    desc: (_, t) => (t.n === 1
-      ? 'Gana a todos los jefes en una misma semana, de lunes a domingo.'
-      : `Gana a todos los jefes en una misma semana, de lunes a domingo, en ${t.n} semanas distintas.`),
+    name: () => tr('logros.weekTour.name'),
+    desc: (_, t) => tr('logros.weekTour.desc', { n: t.n }),
     evaluate: (ctx, _, t) => dateAtCount(tourWeekDates(ctx), t.n),
     progress: (ctx) => tourWeekDates(ctx).length,
   },
@@ -469,8 +561,8 @@ export const ACHIEVEMENTS = [
     family: 'perfectWeek',
     scope: 'game',
     key: (g) => `perfectWeek:${g.id}`,
-    name: (g) => `Semana redonda: ${g.boss || g.name}`,
-    desc: (g) => `Gana a ${g.boss || g.name} los siete días de una semana, de lunes a domingo.`,
+    name: (g) => tr('logros.perfectWeek.name', { boss: g.boss || g.name }),
+    desc: (g) => tr('logros.perfectWeek.desc', { boss: g.boss || g.name }),
     evaluate: (ctx, g) => perfectWeekDate(ctx, g),
   },
   {
@@ -478,8 +570,8 @@ export const ACHIEVEMENTS = [
     scope: 'game',
     tiers: DEX_TIERS,
     key: (g, t) => `dex:${g.id}:${t.n}`,
-    name: (g) => `Pokédex de ${g.boss || g.name}`,
-    desc: (g, t) => `Gana a ${g.boss || g.name} con ${t.n} especies distintas.`,
+    name: (g) => tr('logros.dex.name', { boss: g.boss || g.name }),
+    desc: (g, t) => tr('logros.dex.desc', { boss: g.boss || g.name, n: t.n }),
     evaluate: (ctx, g, t) => dateAtCount(g.species.dexDates, t.n),
     progress: (ctx, g) => g.species.dexDates.length,
   },
@@ -488,8 +580,8 @@ export const ACHIEVEMENTS = [
     scope: 'game',
     tiers: LOYAL_TIERS,
     key: (g, t) => `loyal:${g.id}:${t.n}`,
-    name: (g) => `Compañero fiel: ${g.boss || g.name}`,
-    desc: (g, t) => `Gana ${t.n} veces a ${g.boss || g.name} con la misma especie en el equipo.`,
+    name: (g) => tr('logros.loyal.name', { boss: g.boss || g.name }),
+    desc: (g, t) => tr('logros.loyal.desc', { boss: g.boss || g.name, n: t.n }),
     evaluate: (ctx, g, t) => dateAtCount(g.species.loyalDates, t.n),
     progress: (ctx, g) => g.species.loyalDates.length,
   },
@@ -498,8 +590,8 @@ export const ACHIEVEMENTS = [
     scope: 'game',
     applies: (ctx, g) => visibleVariants(ctx, g).ids.length > 0,
     key: (g) => `variants:${g.id}`,
-    name: (g) => `Todos los caminos: ${g.boss || g.name}`,
-    desc: (g) => `Gana a ${g.boss || g.name} contra cada variante de su ficha.`,
+    name: (g) => tr('logros.variants.name', { boss: g.boss || g.name }),
+    desc: (g) => tr('logros.variants.desc', { boss: g.boss || g.name }),
     evaluate: (ctx, g) => variantsDate(ctx, g),
     progress: (ctx, g) => visibleVariants(ctx, g).won.size,
     total: (ctx, g) => visibleVariants(ctx, g).ids.length,
@@ -509,8 +601,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     applies: (ctx) => variantGames(ctx).length > 0,
     key: () => 'allVariants',
-    name: () => 'Coleccionista de sellos',
-    desc: () => 'Gana a cada rival contra cada variante de su ficha, en todos los dailies que las tienen.',
+    name: () => tr('logros.allVariants.name'),
+    desc: () => tr('logros.allVariants.desc'),
     evaluate: (ctx) => {
       const dates = variantGames(ctx).map((g) => variantsDate(ctx, g));
       return dates.length > 0 && dates.every(Boolean) ? dates.sort().at(-1) : null;
@@ -522,8 +614,8 @@ export const ACHIEVEMENTS = [
     family: 'allFirstTry',
     scope: 'global',
     key: () => 'allFirstTry',
-    name: () => 'A la primera, en todos',
-    desc: () => 'Gana a todos los jefes la primera vez que juegas su daily.',
+    name: () => tr('logros.allFirstTry.name'),
+    desc: () => tr('logros.allFirstTry.desc'),
     evaluate: (ctx) => {
       const dates = ctx.games.map(firstTryDate);
       return dates.length > 0 && dates.every(Boolean) ? dates.sort().at(-1) : null;
@@ -537,10 +629,8 @@ export const ACHIEVEMENTS = [
     since: FINAL_SINCE,
     tiers: [{ n: 1, tier: 'bronze' }, { n: 5, tier: 'silver' }, { n: 20, tier: 'gold' }],
     key: (g, t) => `noLoss:${g.id}:${t.n}`,
-    name: (g) => `Sin bajas: ${g.boss || g.name}`,
-    desc: (g, t) => (t.n === 1
-      ? `Gana a ${g.boss || g.name} sin que se debilite ningún Pokémon de tu equipo.`
-      : `Gana ${t.n} veces a ${g.boss || g.name} sin que se debilite ningún Pokémon de tu equipo.`),
+    name: (g) => tr('logros.noLoss.name', { boss: g.boss || g.name }),
+    desc: (g, t) => tr('logros.noLoss.desc', { boss: g.boss || g.name, n: t.n }),
     evaluate: (ctx, g, t) => dateAtCount(noLossDates(ctx, g), t.n),
     progress: (ctx, g) => noLossDates(ctx, g).length,
   },
@@ -549,24 +639,24 @@ export const ACHIEVEMENTS = [
     scope: 'game',
     since: FINAL_SINCE,
     key: (g) => `lastStand:${g.id}`,
-    name: (g) => `Por los pelos: ${g.boss || g.name}`,
-    desc: (g) => `Gana a ${g.boss || g.name} con un solo Pokémon en pie y con un cuarto de sus PS o menos.`,
+    name: (g) => tr('logros.lastStand.name', { boss: g.boss || g.name }),
+    desc: (g) => tr('logros.lastStand.desc', { boss: g.boss || g.name }),
     evaluate: (ctx, g) => lastStandDate(g),
   },
   {
     family: 'early',
     scope: 'global',
     key: () => 'early',
-    name: () => 'Madrugador',
-    desc: () => 'Gana un combate que hayas empezado entre las 05:00 y las 08:59 de la mañana. El huerto no se riega solo.',
+    name: () => tr('logros.early.name'),
+    desc: () => tr('logros.early.desc'),
     evaluate: (ctx) => winHourDate(ctx, 5, 8),
   },
   {
     family: 'nightOwl',
     scope: 'global',
     key: () => 'nightOwl',
-    name: () => 'Noctámbulo',
-    desc: () => 'Gana un combate que hayas empezado entre las 00:00 y las 04:59. Dormir es de cobardes, o eso dicen tus ojeras.',
+    name: () => tr('logros.nightOwl.name'),
+    desc: () => tr('logros.nightOwl.desc'),
     evaluate: (ctx) => winHourDate(ctx, 0, 4),
   },
   {
@@ -574,8 +664,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     hidden: true,
     key: () => 'date:xmas',
-    name: () => 'Turrón y Poké Balls',
-    desc: () => 'Gana un daily el día de Navidad. Entre el turrón y el cuñado, tú te quedas con el combate.',
+    name: () => tr('logros.dateXmas.name'),
+    desc: () => tr('logros.dateXmas.desc'),
     evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(5) === '12-25'),
   },
   {
@@ -583,8 +673,8 @@ export const ACHIEVEMENTS = [
     scope: 'global',
     hidden: true,
     key: () => 'date:tuesday13',
-    name: () => 'Martes y 13',
-    desc: () => 'Gana un daily un martes y 13. Dicen que da mala suerte, pero a ti te ha salido redondo.',
+    name: () => tr('logros.dateTuesday13.name'),
+    desc: () => tr('logros.dateTuesday13.desc'),
     evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(8, 10) === '13' && weekdayOf(d) === 2),
   },
   {
@@ -593,19 +683,171 @@ export const ACHIEVEMENTS = [
     afterAll: true,
     tiers: [{ n: 10, tier: 'bronze' }, { n: 25, tier: 'silver' }, { n: 50, tier: 'gold' }, { n: 100, tier: 'master', hidden: true }],
     key: (_, t) => `meta:${t.n}`,
-    name: () => 'Vitrina',
-    desc: (_, t) => `Consigue ${t.n} logros. Ya no te caben en la estantería.`,
+    name: () => tr('logros.meta.name'),
+    desc: (_, t) => tr('logros.meta.desc', { n: t.n }),
     evaluate: (ctx, _, t, prior) => dateAtCount(metaDates(prior), t.n),
     progress: (ctx, _, t, prior) => metaDates(prior).length,
   },
 ];
 
+/** Familias de la 3.3.0: mismo formato que las de arriba. */
+export const ACHIEVEMENTS_33 = [
+  {
+    family: 'fullHouseStreak',
+    scope: 'global',
+    tiers: [{ n: 2, tier: 'bronze' }, { n: 3, tier: 'silver' }, { n: 7, tier: 'gold' }],
+    key: (_, t) => `fullHouseStreak:${t.n}`,
+    name: () => tr('logros.fullHouseStreak.name'),
+    desc: (_, t) => tr('logros.fullHouseStreak.desc', { n: t.n }),
+    evaluate: (ctx, _, t) => dateAtCount(streakReachDates(fullHouseDates(ctx)), t.n),
+    progress: (ctx) => streakReachDates(fullHouseDates(ctx)).length,
+  },
+  {
+    family: 'untouched',
+    scope: 'game',
+    since: FINAL_SINCE,
+    hidden: true,
+    key: (g) => `untouched:${g.id}`,
+    name: (g) => tr('logros.untouched.name', { boss: g.boss || g.name }),
+    desc: (g) => tr('logros.untouched.desc', { boss: g.boss || g.name }),
+    evaluate: (ctx, g) => untouchedDate(g),
+  },
+  {
+    family: 'dateNye',
+    scope: 'global',
+    hidden: true,
+    key: () => 'date:nye',
+    name: () => tr('logros.dateNye.name'),
+    desc: () => tr('logros.dateNye.desc'),
+    evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(5) === '12-31'),
+  },
+  {
+    family: 'dateNewYear',
+    scope: 'global',
+    hidden: true,
+    key: () => 'date:newyear',
+    name: () => tr('logros.dateNewYear.name'),
+    desc: () => tr('logros.dateNewYear.desc'),
+    evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(5) === '01-01'),
+  },
+  {
+    family: 'shinyWin',
+    scope: 'global',
+    hidden: true,
+    key: () => 'shinyWin',
+    name: () => tr('logros.shinyWin.name'),
+    desc: () => tr('logros.shinyWin.desc'),
+    evaluate: (ctx) => shinyDate(ctx),
+  },
+  {
+    family: 'noLossStreak',
+    scope: 'game',
+    since: FINAL_SINCE,
+    tiers: [{ n: 2, tier: 'bronze' }, { n: 3, tier: 'silver' }, { n: 5, tier: 'gold' }],
+    key: (g, t) => `noLossStreak:${g.id}:${t.n}`,
+    name: (g) => tr('logros.noLossStreak.name', { boss: g.boss || g.name }),
+    desc: (g, t) => tr('logros.noLossStreak.desc', { boss: g.boss || g.name, n: t.n }),
+    evaluate: (ctx, g, t) => dateAtCount(streakReachDates(noLossDates(ctx, g)), t.n),
+    progress: (ctx, g) => streakReachDates(noLossDates(ctx, g)).length,
+  },
+  {
+    family: 'noLossAll',
+    scope: 'global',
+    since: FINAL_SINCE,
+    key: () => 'noLossAll',
+    name: () => tr('logros.noLossAll.name'),
+    desc: () => tr('logros.noLossAll.desc'),
+    evaluate: (ctx) => {
+      const dates = ctx.games.map((g) => noLossDates(ctx, g)[0]);
+      return dates.length > 0 && dates.every(Boolean) ? dates.sort().at(-1) : null;
+    },
+    progress: (ctx) => ctx.games.filter((g) => noLossDates(ctx, g).length > 0).length,
+    total: (ctx) => ctx.games.length,
+  },
+  {
+    family: 'itemsWon',
+    scope: 'global',
+    tiers: [{ n: 15, tier: 'bronze' }, { n: 30, tier: 'silver' }, { n: 40, tier: 'gold' }],
+    key: (_, t) => `itemsWon:${t.n}`,
+    name: () => tr('logros.itemsWon.name'),
+    desc: (_, t) => tr('logros.itemsWon.desc', { n: t.n }),
+    evaluate: (ctx, _, t) => dateAtCount(itemDates(ctx), t.n),
+    progress: (ctx) => itemDates(ctx).length,
+  },
+  {
+    family: 'movesWon',
+    scope: 'global',
+    tiers: [{ n: 100, tier: 'bronze' }, { n: 200, tier: 'silver' }, { n: 300, tier: 'gold' }],
+    key: (_, t) => `movesWon:${t.n}`,
+    name: () => tr('logros.movesWon.name'),
+    desc: (_, t) => tr('logros.movesWon.desc', { n: t.n }),
+    evaluate: (ctx, _, t) => dateAtCount(moveDates(ctx), t.n),
+    progress: (ctx) => moveDates(ctx).length,
+  },
+  {
+    family: 'monthWins',
+    scope: 'global',
+    tiers: [{ n: 15, tier: 'bronze' }, { n: 40, tier: 'silver' }, { n: 75, tier: 'gold' }],
+    key: (_, t) => `monthWins:${t.n}`,
+    name: () => tr('logros.monthWins.name'),
+    desc: (_, t) => tr('logros.monthWins.desc', { n: t.n }),
+    // El primer mes que llega: los meses salen en orden.
+    evaluate: (ctx, _, t) => winMonths(ctx).map((m) => dateAtCount(m, t.n)).find(Boolean) ?? null,
+    progress: (ctx) => Math.max(0, ...winMonths(ctx).map((m) => m.length)),
+  },
+  {
+    family: 'variantLoyal',
+    scope: 'variant',
+    subjects: variantRivals,
+    key: (s) => `variantLoyal:${s.game.id}:${s.id}`,
+    name: (s) => tr('logros.variantLoyal.name', { boss: s.game.boss || s.game.name, label: s.label }),
+    desc: (s) => tr('logros.variantLoyal.desc', { boss: s.game.boss || s.game.name, label: s.label, n: VARIANT_LOYAL_WINS }),
+    evaluate: (ctx, s) => dateAtCount(s.wins, VARIANT_LOYAL_WINS),
+    progress: (ctx, s) => Math.min(s.wins.length, VARIANT_LOYAL_WINS),
+    total: () => VARIANT_LOYAL_WINS,
+  },
+  {
+    family: 'everyWeekday',
+    scope: 'game',
+    key: (g) => `everyWeekday:${g.id}`,
+    name: (g) => tr('logros.everyWeekday.name', { boss: g.boss || g.name }),
+    desc: (g) => tr('logros.everyWeekday.desc', { boss: g.boss || g.name }),
+    evaluate: (ctx, g) => everyWeekdayDate(g),
+    progress: (ctx, g) => new Set(g.wonDates.map(weekdayOf)).size,
+    total: () => 7,
+  },
+  {
+    family: 'anniversary',
+    scope: 'global',
+    hidden: true,
+    tiers: [{ n: 1, tier: 'bronze', hidden: true }, { n: 2, tier: 'silver', hidden: true }, { n: 3, tier: 'gold', hidden: true }],
+    key: (_, t) => `anniversary:${t.n}`,
+    name: () => tr('logros.anniversary.name'),
+    desc: (_, t) => tr('logros.anniversary.desc', { n: t.n }),
+    evaluate: (ctx, _, t) => {
+      if (ctx.playedDates.length === 0) return null;
+      const date = yearsLater(ctx.playedDates[0], t.n);
+      return ctx.playedDates.includes(date) ? date : null;
+    },
+  },
+];
+
 /**
- * Evalúa toda la tabla. Una entrada por logro (y por nivel, si tiene):
+ * La tabla entera, la que usa la pantalla: las de siempre, las de la 3.3.0 y, al final, las que
+ * cuentan a las demás («Vitrina»). ACHIEVEMENTS sigue siendo la que comprueba el banco del historial.
+ */
+export const ALL_ACHIEVEMENTS = [
+  ...ACHIEVEMENTS.filter((d) => !d.afterAll),
+  ...ACHIEVEMENTS_33,
+  ...ACHIEVEMENTS.filter((d) => d.afterAll),
+];
+
+/**
+ * Evalúa una tabla (sin decir cuál, la de siempre). Una entrada por logro (y por nivel, si tiene):
  * { key, family, scope, gameId?, tier?, n?, hidden, done, date, since?, progress?, total?, ...extra }.
  * Los ocultos no conseguidos no se devuelven (ni se cuentan).
  */
-export function evaluateAll(ctx) {
+export function evaluateAll(ctx, table = ACHIEVEMENTS) {
   const evalDef = (def, prior) => {
     const out = [];
     const subjects = def.scope === 'game' ? ctx.games
@@ -631,9 +873,9 @@ export function evaluateAll(ctx) {
     return out;
   };
   // Primero las definiciones normales; las `afterAll` ven sus entradas. La salida sigue el orden de la tabla.
-  const slots = ACHIEVEMENTS.map((def) => (def.afterAll ? null : evalDef(def, [])));
+  const slots = table.map((def) => (def.afterAll ? null : evalDef(def, [])));
   const prior = slots.flat().filter(Boolean);
-  return ACHIEVEMENTS.flatMap((def, i) => slots[i] ?? evalDef(def, prior));
+  return table.flatMap((def, i) => slots[i] ?? evalDef(def, prior));
 }
 
 /**

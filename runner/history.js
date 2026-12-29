@@ -9,7 +9,7 @@
 //           dayNumber?, streak?, final? }
 //     final (solo victorias) = { turns: int|null, hp: [{ hp, max }|null]|null }: turnos del
 //     combate y PS de cada Pokémon del equipo (mismo orden que `team`) al ganar, leídos de la RAM
-//     al registrar el resultado (runner/battle-end.js). Aún no se usan en la interfaz.
+//     al registrar el resultado (runner/battle-end.js). Salen en la tarjeta.
 //     dayNumber y streak (paso 10): número de combate del jugador en ese daily (victorias +
 //     derrotas de las stats) y racha de días tras registrar ese día. Se guardan al registrar
 //     el resultado; solo están si se supieron (los días anteriores no los tienen).
@@ -39,6 +39,7 @@
 //     salir a medias o abandonar la partida también deje equipo.
 // v1 (nombres guardados junto a los ids) se migra a v2 al leer. Ver docs/PLAN-HISTORIAL.md.
 
+import { t } from '../shared/i18n.js';
 import { MODE_DAILY, MODE_LLORON, normalizeMode } from './game-mode.js';
 import { normalizePackRef } from './pack-v2.js';
 
@@ -70,7 +71,7 @@ export function historyKeyFor(manifest) {
   }
   if (!key && manifest?.id) key = `hortelano:${manifest.id}:history`;
   if (typeof key !== 'string' || !KEY_RE.test(key)) {
-    throw new HistoryError('bad-key', `Clave de historial no válida para «${manifest?.id ?? '?'}».`);
+    throw new HistoryError('bad-key', t('runner.historyBadKey', { id: manifest?.id ?? '?' }));
   }
   return key;
 }
@@ -142,7 +143,7 @@ function withPending(history, mode, pending) {
 }
 
 export function emptyHistory(game) {
-  if (typeof game !== 'string' || !game) throw new HistoryError('bad-game', 'Falta el id del juego.');
+  if (typeof game !== 'string' || !game) throw new HistoryError('bad-game', t('runner.historyNoGame'));
   return { v: HISTORY_VERSION, game, days: {}, pending: null };
 }
 
@@ -367,10 +368,10 @@ export function normalizeHistory(raw, game) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.v === undefined) return out;
   if (!Number.isInteger(raw.v) || raw.v < 1) return out;
   if (raw.v > HISTORY_VERSION) {
-    throw new HistoryError('newer-version', `Historial de una versión más nueva (v${raw.v}).`);
+    throw new HistoryError('newer-version', t('runner.historyNewer', { v: raw.v }));
   }
   if (raw.game !== undefined && raw.game !== game) {
-    throw new HistoryError('wrong-game', `Este historial es de «${raw.game}», no de «${game}».`);
+    throw new HistoryError('wrong-game', t('runner.historyWrongGame', { other: raw.game, game }));
   }
   const fromV1 = raw.v === 1;
   const upgrade = (entry) => (fromV1 && entry && typeof entry === 'object' ? { ...entry, team: teamFromV1(entry.team) } : entry);
@@ -399,11 +400,11 @@ export function normalizeHistory(raw, game) {
  * nada (un solo intento por día y modo): devuelve { history, added: false } con el mismo objeto.
  */
 export function addDay(history, date, entry) {
-  if (!isValidDate(date)) throw new HistoryError('bad-date', `Fecha no válida: ${date}`);
+  if (!isValidDate(date)) throw new HistoryError('bad-date', t('runner.historyBadDate', { date }));
   const key = dayKey(date, entry?.mode);
   if (history.days[key]) return { history, added: false };
   const day = normalizeDay(entry);
-  if (!day) throw new HistoryError('bad-day', `Día no válido para ${date}.`);
+  if (!day) throw new HistoryError('bad-day', t('runner.historyBadDay', { date }));
   return { history: { ...history, days: { ...history.days, [key]: day } }, added: true };
 }
 
@@ -415,7 +416,9 @@ export function completeTeam(history, date, team, teamSource, rom = null, mode =
   const key = dayKey(date, mode);
   const day = history.days[key];
   const clean = normalizeTeam(team);
-  if (!day || day.team || !clean || !TEAM_SOURCES.has(teamSource)) return { history, changed: false };
+  if (!day || day.team || !clean || !TEAM_SOURCES.has(teamSource) || otherRom(day, { rom: normalizeRom(rom), pack })) {
+    return { history, changed: false };
+  }
   const next = { ...day, team: clean, teamSource, rom: normalizeRom(rom) ?? day.rom, ...(day.pack ? {} : packEntry(pack)) };
   return { history: { ...history, days: { ...history.days, [key]: next } }, changed: true };
 }
@@ -450,6 +453,17 @@ function sameAttempt(a, b) {
   return a.at !== null && a.at === b.at && a.result === b.result && sameContent(a, b);
 }
 
+/**
+ * ¿Consta que son de ROM distintas (otro SHA u otra versión del pack)? Entonces el equipo de una no
+ * vale para la otra: en Daily Red y Daily Gold el mismo id es otro Pokémon. Lo que no se sabe no
+ * contradice a nadie.
+ */
+function otherRom(a, b) {
+  if (a.rom && b.rom && a.rom !== b.rom) return true;
+  const [va, vb] = [a, b].map((x) => x.pack?.contentVersion ?? x.content ?? null);
+  return va !== null && vb !== null && va !== vb;
+}
+
 function teamKey(team) {
   return Array.isArray(team) ? JSON.stringify(team.map((m) => [m?.species ?? null, m?.personality ?? null, m?.level ?? null])) : null;
 }
@@ -464,7 +478,8 @@ function newestPending(a, b) {
   if (b.date > a.date) return b;
   if (b.date === a.date && !a.team && b.team) return a.rival && !b.rival ? { ...b, rival: a.rival } : b;
   if (b.date === a.date && !a.rival && b.rival) {
-    const pack = a.pack ?? b.pack;
+    // Si `a` ya tiene equipo, su ROM es la de ese equipo: no se le cambia por la referencia de `b`.
+    const pack = a.pack ?? (a.team ? null : b.pack);
     return { ...a, rival: b.rival, rom: a.rom ?? b.rom, ...(pack ? { pack } : {}) };
   }
   return a;
@@ -473,13 +488,13 @@ function newestPending(a, b) {
 /**
  * Unión por fecha de dos historiales del mismo juego.
  * Conflicto: se queda el primer intento (`at` más antiguo); si el otro tiene el mismo
- * resultado, la misma versión de contenido y un equipo que al primero le falta, se completa.
+ * resultado, un equipo que al primero le falta y no consta que sea de otra ROM, se completa.
  * Pendiente: `pending: "ours"` (por defecto, importar de otro PC) conserva el de `a`;
  * `pending: "newest"` (disco ↔ localStorage del mismo PC) se queda con el más reciente.
  */
 export function mergeHistory(a, b, { pending = 'ours' } = {}) {
   if (a.game !== b.game) {
-    throw new HistoryError('wrong-game', `No se pueden unir «${a.game}» y «${b.game}».`);
+    throw new HistoryError('wrong-game', t('runner.historyNoMerge', { a: a.game, b: b.game }));
   }
   const days = { ...a.days };
   for (const [date, theirs] of Object.entries(b.days)) {
@@ -490,7 +505,7 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
     }
     const winner = firstAttempt(ours, theirs);
     const loser = winner === ours ? theirs : ours;
-    if (!winner.team && loser.team && winner.result === loser.result && sameContent(winner, loser)) {
+    if (!winner.team && loser.team && winner.result === loser.result && !otherRom(winner, loser)) {
       // El equipo es de la versión del pack del otro intento: si el ganador no la sabía, se copia.
       days[date] = {
         ...winner,
@@ -541,7 +556,7 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
 export function setPending(history, date, {
   at = null, content = null, rom = null, team = null, teamSource = null, mode = MODE_DAILY, pack = null,
 } = {}) {
-  if (!isValidDate(date)) throw new HistoryError('bad-date', `Fecha no válida: ${date}`);
+  if (!isValidDate(date)) throw new HistoryError('bad-date', t('runner.historyBadDate', { date }));
   const m = normalizeMode(mode);
   const latest = latestDay(history, m);
   if (latest && date <= latest) return { history, changed: false };
@@ -549,7 +564,7 @@ export function setPending(history, date, {
   if (current && current.date > date) return { history, changed: false };
   if (current && current.date === date) return completePendingTeam(history, date, team, teamSource, rom, m, pack);
   const next = normalizePending({ date, at, content, rom, team, teamSource, mode: m, pack });
-  if (!next) throw new HistoryError('bad-pending', `Pendiente no válido para ${date}.`);
+  if (!next) throw new HistoryError('bad-pending', t('runner.historyBadPending', { date }));
   return { history: withPending(history, m, next), changed: true };
 }
 
@@ -579,7 +594,8 @@ export function completePendingTeam(history, date, team, teamSource, rom = null,
   const m = normalizeMode(mode);
   const current = pendingOf(history, m);
   const clean = normalizeTeam(team);
-  if (!current || current.date !== date || current.team || !clean || !TEAM_SOURCES.has(teamSource)) {
+  if (!current || current.date !== date || current.team || !clean || !TEAM_SOURCES.has(teamSource)
+    || otherRom(current, { rom: normalizeRom(rom), pack })) {
     return { history, changed: false };
   }
   const next = { ...current, team: clean, teamSource, rom: normalizeRom(rom) ?? current.rom, ...(current.pack ? {} : packEntry(pack)) };
@@ -606,7 +622,9 @@ export function recordDay(history, date, entry) {
       ? { team: pending.team, teamSource: pending.teamSource, rom: pending.rom }
       : { rom: entry?.rom ?? pending?.rom ?? null }),
     rival: pending?.rival ?? entry?.rival ?? null,
-    pack: pending?.pack ?? entry?.pack ?? null,
+    // Con pendiente manda el suyo, también si no tiene (se empezó con un pack v1): si el juego se
+    // actualizó entre medias, `entry.pack` es el del pack nuevo y no el del equipo guardado.
+    pack: (pending ? pending.pack : entry?.pack) ?? null,
   };
   const { history: next, added } = addDay(history, date, merged);
   const cleaned = withoutStalePending(next);

@@ -11,14 +11,17 @@ import { SPRITE_SET_BY_READER } from './legacy/sprite-roms.js';
 
 // Conjuntos de sprites que conoce el lanzador, por id (`archive.spriteSet` del pack v2). Los
 // sprites viven dentro del lanzador; un pack solo elige uno. Un id desconocido no tiene sprites.
+// `reader`: la familia de ROM cuyos ids de especie usa el conjunto.
 export const SPRITE_SETS = {
   'pokefirered-037335f': {
+    reader: 'gen3-party',
     dir: 'pokefirered-037335f',
     max: 411,
     // 252–276: huecos de Rojo Fuego sin especie.
     missing: (id) => id >= 252 && id <= 276,
   },
   'expansion-8fb02c6': {
+    reader: 'steven-archive',
     dir: 'expansion-8fb02c6',
     max: 493,
     missing: () => false,
@@ -33,6 +36,11 @@ export function spriteSetFor(reader, spriteSet = null) {
   if (spriteSet) return Object.hasOwn(SPRITE_SETS, spriteSet) ? SPRITE_SETS[spriteSet] : null;
   const id = SPRITE_SET_BY_READER[reader];
   return id ? SPRITE_SETS[id] : null;
+}
+
+/** Lector (familia de ROM) de un conjunto de sprites, o null si el lanzador no lo conoce. */
+export function readerOfSpriteSet(spriteSet) {
+  return typeof spriteSet === 'string' && Object.hasOwn(SPRITE_SETS, spriteSet) ? SPRITE_SETS[spriteSet].reader : null;
 }
 
 // Unown: la letra depende de la personalidad, que el historial no guarda.

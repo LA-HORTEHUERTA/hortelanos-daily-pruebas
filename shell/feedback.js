@@ -1,17 +1,20 @@
 // Buzón de fallos y sugerencias: solo el texto (la ventana está en shell/feedback-ui.js).
 // Nunca lleva el identificador del dispositivo ni el @ del jugador: solo lo que se ve en la ventana.
+// El mensaje copiado (cabecera y datos técnicos) va siempre en español: lo lee Hortelano.
+
+import { t } from '../shared/i18n.js';
 
 export const FEEDBACK_KINDS = { bug: 'FALLO', idea: 'SUGERENCIA' };
 /** Un mensaje de Instagram admite 1000 caracteres: con la cabecera y los datos tiene que caber. */
 export const FEEDBACK_MAX = 750;
-export const COPIED_TEXT = 'Mensaje copiado. Pégalo en el chat';
-export const EMPTY_TEXT = 'Escribe algo antes de copiarlo.';
-export const MANUAL_TEXT = 'No se pudo copiar. Copia tú el texto marcado y abre el chat:';
+export const COPIED_TEXT = t('shell.fbCopiado');
+export const EMPTY_TEXT = t('shell.fbVacio');
+export const MANUAL_TEXT = t('shell.fbManual');
 
 const BROWSERS = [
-  ['Navegador de Instagram', /Instagram/],
-  ['Navegador de Facebook', /FBAN|FBAV|FB_IAB/],
-  ['Navegador de TikTok', /TikTok|musical_ly/i],
+  ['Navegador de Instagram', /Instagram/], // i18n-ok: va en el mensaje
+  ['Navegador de Facebook', /FBAN|FBAV|FB_IAB/], // i18n-ok: va en el mensaje
+  ['Navegador de TikTok', /TikTok|musical_ly/i], // i18n-ok: va en el mensaje
   ['Edge', /Edg(?:e|A|iOS)?\/(\d+)/],
   ['Opera', /(?:OPR|OPiOS)\/(\d+)/],
   ['Samsung Internet', /SamsungBrowser\/(\d+)/],
@@ -31,7 +34,7 @@ const SYSTEMS = [
 
 /** «Chrome 120 · Android»: nombre y versión, sin el modelo del móvil ni el resto del user agent. */
 export function browserLabel(ua = '', { maxTouchPoints = 0 } = {}) {
-  let browser = 'desconocido';
+  let browser = 'desconocido'; // i18n-ok: va en el mensaje
   for (const [name, re] of BROWSERS) {
     const m = re.exec(ua);
     if (m) { browser = m[1] ? `${name} ${m[1]}` : name; break; }
@@ -57,10 +60,10 @@ export function feedbackMessage({ kind, text, version, desktop, browser, date })
     head,
     body,
     '',
-    `Versión: ${version || 'desconocida'}`,
-    `Desde: ${desktop ? 'escritorio' : 'web'}`,
-    `Navegador: ${browser}`,
-    `Fecha: ${feedbackDate(date)}`,
+    `Versión: ${version || 'desconocida'}`, // i18n-ok: va en el mensaje
+    `Desde: ${desktop ? 'escritorio' : 'web'}`, // i18n-ok: va en el mensaje
+    `Navegador: ${browser}`, // i18n-ok: va en el mensaje
+    `Fecha: ${feedbackDate(date)}`, // i18n-ok: va en el mensaje
   ].join('\n');
 }
 

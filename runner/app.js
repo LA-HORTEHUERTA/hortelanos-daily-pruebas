@@ -4,6 +4,7 @@ import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
 import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
+import { POLL_MS, SPEED_CONFIG, createSpeedControl, createSpeedWatchdog, loadSpeed, saveSpeed } from './game-speed.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
 import { OFFLINE_NOTE, showOfflineNote } from './offline-note.js';
@@ -12,7 +13,7 @@ import { getProtocolAdapter } from './protocols/index.js';
 import { DEFAULT_MODE, MODE_DAILY, MODE_LLORON, modeMatches, resolveModes } from './game-mode.js';
 import { STATUS, attemptStatus, canPlay, canPublishToRanking, offersArchive } from './mode-state.js';
 import { modePickerView } from './mode-picker.js';
-import { checkGameCompat, getLauncherVersion } from './compat.js';
+import { checkGameCompat, getCatalogGame, getLauncherVersion } from './compat.js';
 import {
   configureDaily, today, addDays, dailySeed, msUntilTomorrow, loadStats, hydrateStatsFromDisk,
   resultFor, currentStreaks, markBattleStarted, recordResult, settleAbandonedGame,
@@ -24,13 +25,21 @@ import { isExpansionPack, isPackV2 } from './pack-v2.js';
 import { loadPackV2 } from './pack-loader.js';
 import { prefetchNames, useNamesDisk } from './names-cache.js';
 import { createCardTrigger } from './card-trigger.js';
-import { historyKeyFor } from './history.js';
+import { dayOf, historyKeyFor } from './history.js';
 import { loadHistory, attachTeam } from './history-store.js';
-import { hallOfFame } from './hall-of-fame.js';
+import { hallOfFame, winFinal } from './hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from './share-card.js';
-import { prepareShare, pressShare, shareText } from './card-share.js';
+import { prepareShare, pressShare, shareText, canCopyImage, pressCopy } from './card-share.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
+import { archiveCacheKey, dropOldArchiveCaches, isFromPreviousRom, previousRomText } from './archive-origin.js';
+import { teamView } from './history-view.js';
+import { summaryInLang } from './names-es.js';
+import { applyI18n, t, tData } from '../shared/i18n.js';
+import { mountLangSwitch } from '../shared/lang-switch.js';
+import { mountRivalTeams } from './rival-teams.js';
+import { spindaPixels } from './sprite-variant.js';
+import { LEGACY_EXPANSION_GAMES } from './legacy/games.js';
 import { loadInstagram, loadInstagramDeclined } from '../shared/player-profile.js';
 import {
   promptInstagramIfNeeded,
@@ -44,6 +53,8 @@ const isExpansionGame = () => isExpansionPack(manifest);
 
 const $ = (id) => document.getElementById(id);
 const app = document.querySelector('.app');
+applyI18n();
+const langSwitch = mountLangSwitch(document.getElementById('lang-switch'));
 const screen = $('screen');
 const ui = {
   play: $('play'),
@@ -52,6 +63,8 @@ const ui = {
   modePicker: $('mode-picker'),
   retry: $('retry'),
   sound: $('sound'),
+  speed: $('speed'),
+  speedNote: $('speed-note'),
   soundControl: document.querySelector('.sound-control'),
   volumePanel: $('volume-panel'),
   volume: $('volume'),
@@ -82,6 +95,7 @@ const ui = {
   cardPreview: $('card-modal-preview'),
   cardStatus: $('card-modal-status'),
   cardShare: $('card-modal-share'),
+  cardCopy: $('card-modal-copy'),
   cardSave: $('card-modal-save'),
   cardClose: $('card-modal-close'),
 };
@@ -125,6 +139,7 @@ let otherModeStarted = false; // en modos distintos de daily: el combate ya se a
 let otherModeRecorded = false;
 let historyRecorder = null;
 let archiveAvailable = false; // el pack tiene archivo de días pasados (initArchive)
+let archiveSince = null; // primer día con la ROM actual (catálogo), si el juego cambió de motor
 let simulating = false; // victoria simulada (dev/simulate.js): no publicar en el ranking
 let volume = 25;
 let lastVolume = DEFAULT_VOLUME; // último volumen con sonido (para reactivarlo tras silenciar)
@@ -162,6 +177,8 @@ function volumeKey() {
 function setState(state) {
   app.dataset.state = state;
   const playing = state === 'playing';
+  // Cambiar de idioma recarga: con una partida en marcha (o cargando) sería abandonarla.
+  langSwitch.setDisabled(playing || state === 'loading');
   document.documentElement.classList.toggle('is-playing', playing); // bloquea el scroll en táctil (CSS)
   ui.sound.disabled = !playing;
   if (ui.volume) ui.volume.disabled = !playing;
@@ -179,13 +196,16 @@ function applyVolume() {
   }
 }
 
+// Nombre del rival en pantalla (el del manifiesto, o su nombre en inglés).
+const bossName = () => tData(`runner.boss.${manifest.id}`, manifest.client.bossLabel);
+
 function megabytes(n) {
   return (n / 1048576).toFixed(1);
 }
 
 function checkBrowser() {
   if (typeof WebAssembly !== 'object' || typeof DecompressionStream !== 'function') {
-    throw new Error('Este navegador no puede ejecutar el juego. Usa Chrome, Edge, Firefox o Safari reciente.');
+    throw new Error(t('runner.badBrowser'));
   }
 }
 
@@ -197,6 +217,7 @@ let slowFrame = 0;
 function slowWatchTick(now) {
   slowFrame = requestAnimationFrame(slowWatchTick);
   if (document.hidden) return;
+  if (speedControl.fast) { slowMonitor.reset(); return; } // a x2 los fotogramas de la página no sirven de medida
   if (slowMonitor.tick(now)) {
     stopSlowWatch();
     if (session.get(SLOW_NOTE_KEY)) return;
@@ -220,8 +241,66 @@ onClick($('slow-note-close'), () => { $('slow-note').hidden = true; });
 document.addEventListener('visibilitychange', () => slowMonitor.reset());
 document.addEventListener('fullscreenchange', () => slowMonitor.reset());
 
+// Botón x2: la elección se guarda y se aplica a cada partida. Si el dispositivo no llega, se
+// vuelve a x1 solo en esa partida, sin tocar lo guardado.
+let speedChoice = loadSpeed();
+let speedTimer = null;
+const speedControl = createSpeedControl();
+const speedWatchdog = createSpeedWatchdog();
+
+function speedWatchTick() {
+  // En pausa, con el diálogo de salir o con la pestaña oculta no se mide.
+  if (!emu || document.hidden || $('exit-dialog').open || emu.getStatus?.() === 'paused') {
+    speedWatchdog.reset();
+    return;
+  }
+  let frames;
+  try { frames = emu.getEmscriptenModule().Browser?.mainLoop?.currentFrameNumber; } catch { return; }
+  if (!speedWatchdog.sample(frames, performance.now())) return;
+  applySpeed(false);
+  ui.speedNote.hidden = false;
+}
+
+// Pinta el botón: la velocidad de la partida en marcha o, sin partida, la elegida.
+function showSpeed() {
+  const fast = emu ? speedControl.fast : speedChoice === 'x2';
+  ui.speed.textContent = fast ? 'x2' : 'x1';
+  ui.speed.setAttribute('aria-pressed', String(fast));
+}
+
+function startPoll() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(watchGame, speedControl.fast ? POLL_MS.x2 : POLL_MS.x1);
+}
+
+function applySpeed(fast) {
+  speedControl.set(fast);
+  clearInterval(speedTimer);
+  speedTimer = null;
+  speedWatchdog.reset();
+  slowMonitor.reset();
+  if (speedControl.fast) speedTimer = setInterval(speedWatchTick, 250);
+  if (emu && pollTimer) startPoll(); // con la partida ya cerrándose no se reanuda el sondeo
+  showSpeed();
+}
+
+onClick(ui.speed, () => {
+  speedChoice = ui.speed.getAttribute('aria-pressed') === 'true' ? 'x1' : 'x2';
+  saveSpeed(speedChoice);
+  ui.speedNote.hidden = true;
+  if (emu) applySpeed(speedChoice === 'x2');
+  else showSpeed();
+});
+onClick($('speed-note-close'), () => { ui.speedNote.hidden = true; });
+document.addEventListener('visibilitychange', () => speedWatchdog.reset());
+showSpeed();
+
 function stopEmulator() {
   stopSlowWatch();
+  clearInterval(speedTimer);
+  speedTimer = null;
+  speedControl.detach();
+  ui.speedNote.hidden = true; // habla de la partida que se cierra
   clearInterval(pollTimer);
   pollTimer = null;
   readGame = null;
@@ -229,6 +308,7 @@ function stopEmulator() {
     try { emu.exit(); } catch (err) { console.warn('Emulator exit failed', err); }
     emu = null;
   }
+  showSpeed();
   for (const ctx of audioContexts.splice(0)) ctx.close().catch(() => {});
   volumeGains.length = 0;
 }
@@ -309,7 +389,7 @@ function renderTitle() {
   ui.winStreak.textContent = winStreak;
   ui.dayStreak.textContent = dayStreak;
 
-  const boss = manifest.client.bossLabel;
+  const boss = bossName();
   const mode = practiceSeed ? MODE_DAILY : selectedMode; // la práctica es siempre daily
   const status = practiceSeed ? STATUS.FREE : statusFor(mode, titleDate);
   // Daily: las stats de siempre. Otros modos: su intento del historial.
@@ -319,10 +399,12 @@ function renderTitle() {
   ui.played.hidden = !ui.play.hidden;
   ui.practiceNote.hidden = !practiceSeed;
   if (!ui.played.hidden) {
-    const label = mode === MODE_DAILY ? '' : ' en modo llorón';
-    if (!result) ui.playedResult.textContent = `Tu intento${label} está en curso.`;
-    else if (mode === MODE_DAILY) ui.playedResult.textContent = result === 'won' ? `¡Hoy has derrotado a ${boss}!` : `${boss} ha ganado hoy.`;
-    else ui.playedResult.textContent = result === 'won' ? `¡Hoy has derrotado a ${boss}${label}!` : `${boss} ha ganado hoy${label}.`;
+    const daily = mode === MODE_DAILY;
+    let text;
+    if (!result) text = t(daily ? 'runner.attemptPending' : 'runner.attemptPendingLloron');
+    else if (result === 'won') text = t(daily ? 'runner.wonToday' : 'runner.wonTodayLloron', { boss });
+    else text = t(daily ? 'runner.lostToday' : 'runner.lostTodayLloron', { boss });
+    ui.playedResult.textContent = text;
   }
   // Tarjeta para compartir: solo si hoy es una victoria con equipo guardado.
   ui.shareCard.hidden = !(result === 'won' && todayCardEntry());
@@ -369,7 +451,7 @@ async function showDownloadNote() {
   if (ui.play.hidden || !needsDownloadNote({ touch: touchQuery.matches, downloaded })) return;
   const bytes = await measureDownload(gameFileUrls(packBase, manifest.rom.path));
   if (token !== downloadNoteToken || !bytes || ui.play.hidden) return;
-  ui.downloadNote.textContent = `Primera descarga: ${formatMegabytes(bytes)}`;
+  ui.downloadNote.textContent = t('runner.firstDownload', { size: formatMegabytes(bytes) });
   ui.downloadNote.hidden = false;
 }
 
@@ -390,20 +472,25 @@ function todayCardEntry(mode = practiceSeed ? MODE_DAILY : selectedMode) {
 }
 
 async function openShareCard(mode) {
-  const entry = todayCardEntry(mode);
-  if (!entry) return;
-  const model = cardModel(entry, {
-    game: { id: manifest.id, name: manifest.name, boss: manifest.client.bossLabel },
-    instagram: loadInstagram(),
-  });
-  if (!model) return;
+  if (!todayCardEntry(mode)) return;
   ui.cardPreview.replaceChildren();
-  ui.cardStatus.textContent = 'Dibujando…';
+  ui.cardStatus.textContent = t('runner.drawing');
   ui.cardSave.disabled = true;
   ui.cardShare.hidden = true;
+  ui.cardCopy.hidden = true;
   cardShareData = null;
+  cardCanvas = null;
   if (!ui.cardModal.open) ui.cardModal.showModal();
   try {
+    // Turnos y PS se leen aparte: si aún están en ello, se espera un momento.
+    await historyRecorder?.finalSettled(titleDate, mode ?? selectedMode);
+    const entry = todayCardEntry(mode);
+    const model = entry && cardModel(entry, {
+      game: { id: manifest.id, name: manifest.name, boss: manifest.client.bossLabel },
+      instagram: loadInstagram(),
+      final: winFinal(loadHistory(), entry.date, entry.mode),
+    });
+    if (!model) { ui.cardModal.close(); return; }
     cardCanvas = await renderShareCard(model, { doc: document, resolveUrl: (path) => new URL(path, import.meta.url).href });
     cardFile = model.filename;
     cardCanvas.className = 'card-modal-canvas';
@@ -412,6 +499,7 @@ async function openShareCard(mode) {
     ui.cardPreview.replaceChildren(cardCanvas);
     ui.cardStatus.textContent = '';
     ui.cardSave.disabled = false;
+    ui.cardCopy.hidden = !canCopyImage();
     const canvas = cardCanvas;
     const data = await prepareShare(canvas, {
       filename: model.filename,
@@ -421,7 +509,7 @@ async function openShareCard(mode) {
     cardShareData = data;
     ui.cardShare.hidden = !data;
   } catch (err) {
-    ui.cardStatus.textContent = `No se pudo dibujar la tarjeta: ${err?.message || err}`;
+    ui.cardStatus.textContent = t('runner.cardFailed', { error: err?.message || err });
   }
 }
 
@@ -439,7 +527,9 @@ let winSubmitPending = null;
 async function publishWinIfNeeded(date, won) {
   // El ranking solo recibe victorias del daily: lloron nunca (ni /win ni nada del ranking-api).
   if (!canPublishToRanking({ won, mode: runMode, practice: Boolean(practiceSeed), simulating }) || !gameId) return;
-  if (isExpansionGame()) {
+  // Por juego, no por motor: Red y Gold publican como siempre aunque ahora usen la expansión.
+  const sameDayOnly = LEGACY_EXPANSION_GAMES.has(gameId);
+  if (sameDayOnly) {
     if (date !== today() || (loadInstagramDeclined() && !loadInstagram())) return;
   }
   if (!(await rankingEnabled(gameId))) return;
@@ -447,7 +537,7 @@ async function publishWinIfNeeded(date, won) {
   winSubmitPending = date;
   try {
     const handle = await promptInstagramIfNeeded();
-    if (!handle || (isExpansionGame() && date !== today())) return;
+    if (!handle || (sameDayOnly && date !== today())) return;
     // Turnos, vivos y equipo (opcionales): si algo falla, la victoria se envía igualmente sin ellos.
     let extra = {};
     try {
@@ -482,7 +572,7 @@ function updateCountdown() {
     }
     return;
   }
-  if (!ui.played.hidden) ui.playedNext.textContent = `Próximo combate en ${formatTime(msUntilTomorrow())}`;
+  if (!ui.played.hidden) ui.playedNext.textContent = t('runner.nextBattle', { time: formatTime(msUntilTomorrow()) });
 }
 setInterval(() => {
   if (countdownReady({ state: app.dataset.state, stats, manifest })) updateCountdown();
@@ -495,8 +585,9 @@ async function startRun() {
   try {
     checkBrowser();
     stopEmulator();
+    ui.speedNote.hidden = true;
     setState('loading');
-    ui.loadingText.textContent = 'Descargando el juego';
+    ui.loadingText.textContent = t('runner.loadingDownload');
     ui.loadingDetail.textContent = '';
     const files = await loadGameFiles(packBase, manifest.rom.path, (loaded, total) => {
       ui.meter.style.width = total ? `${Math.min(100, (loaded / total) * 100)}%` : '50%';
@@ -525,7 +616,7 @@ async function startRun() {
         mode: runMode,
       });
 
-    ui.loadingText.textContent = 'Iniciando el emulador';
+    ui.loadingText.textContent = t('runner.loadingEmulator');
     ui.loadingDetail.textContent = '';
     ui.meter.style.width = '100%';
 
@@ -552,6 +643,7 @@ async function startRun() {
         input_player1_down: 'down',
         input_player1_left: 'left',
         input_player1_right: 'right',
+        ...SPEED_CONFIG,
       },
     });
 
@@ -560,7 +652,9 @@ async function startRun() {
     modeWarned = false;
     otherModeStarted = false;
     otherModeRecorded = false;
-    pollTimer = setInterval(watchGame, 500);
+    speedControl.attach(emu);
+    startPoll();
+    applySpeed(speedChoice === 'x2');
     setState('playing');
     applyVolume();
     showVolume();
@@ -568,7 +662,7 @@ async function startRun() {
   } catch (err) {
     console.error(err);
     stopEmulator();
-    const hint = err instanceof TypeError ? ' Comprueba tu conexión e inténtalo de nuevo.' : '';
+    const hint = err instanceof TypeError ? t('runner.checkConnection') : '';
     ui.errorText.textContent = `${err?.message || err}${hint}`;
     setState('error');
   } finally {
@@ -631,7 +725,7 @@ function watchGame() {
   if (!modeMatches(runMode, status.mode)) {
     if (!modeWarned) {
       modeWarned = true;
-      console.warn(`La ROM ha usado otro modo (${status.mode}) que el pedido (${runMode}); el resultado no se registra.`);
+      console.warn(`La ROM ha usado otro modo (${status.mode}) que el pedido (${runMode}); el resultado no se registra.`); // i18n-ok: consola
     }
     if (status.phase === PHASE.FINISHED) endDailyGame(1000);
     return;
@@ -740,6 +834,8 @@ function syncArchiveDateBounds() {
   if (!ui.archiveDate.value || ui.archiveDate.value > latest) ui.archiveDate.value = latest;
 }
 
+const STAT_KEYS = ['runner.statHp', 'runner.statAtk', 'runner.statDef', 'runner.statSpe', 'runner.statSpa', 'runner.statSpd'];
+
 function archiveTip(mon) {
   const tip = document.createElement('div');
   tip.className = 'archive-tip';
@@ -752,12 +848,13 @@ function archiveTip(mon) {
 
   const meta = document.createElement('p');
   meta.className = 'archive-tip-meta';
-  meta.textContent = `Nv. ${mon.level} · ${mon.nature} · ${mon.ability} · ${mon.heldItem}`;
+  meta.textContent = `${t('runner.level', { n: mon.level })} · ${mon.nature} · ${mon.ability} · ${mon.heldItem}`;
   tip.appendChild(meta);
 
   const tipStats = document.createElement('dl');
   tipStats.className = 'archive-tip-stats';
-  mon.statLabels.forEach((label, i) => {
+  // Por posición y no `mon.statLabels`: las fichas guardadas en la caché vienen en español.
+  STAT_KEYS.map((key) => t(key)).forEach((label, i) => {
     const dt = document.createElement('dt');
     dt.textContent = label;
     const dd = document.createElement('dd');
@@ -786,8 +883,8 @@ function archiveSpriteFallback() {
   const placeholder = document.createElement('span');
   placeholder.className = 'archive-mon-sprite archive-mon-sprite-placeholder';
   placeholder.setAttribute('role', 'img');
-  placeholder.setAttribute('aria-label', 'Icono no disponible');
-  placeholder.title = 'Icono no disponible';
+  placeholder.setAttribute('aria-label', t('runner.noIcon'));
+  placeholder.title = t('runner.noIcon');
   placeholder.textContent = '—';
   return placeholder;
 }
@@ -798,7 +895,8 @@ function renderArchiveTeam(party) {
     ? []
     : previewTeamForSeed(archiveSeed, gameId).filter((m) => m.legendary).map((m) => m.id));
   ui.archiveTeam.hidden = false;
-  ui.archiveTeam.replaceChildren(...party.map((mon) => {
+  ui.archiveTeam.replaceChildren(...party.map((read) => {
+    const mon = isSteven ? summaryInLang(read) : read;
     const li = document.createElement('li');
     li.className = 'archive-mon';
     li.tabIndex = 0;
@@ -832,9 +930,64 @@ function renderArchiveTeam(party) {
     if (legendaryIds.has(mon.species)) {
       const tag = document.createElement('span');
       tag.className = 'archive-mon-tag';
-      tag.textContent = 'Legendario';
+      tag.textContent = t('runner.legendary');
       li.appendChild(tag);
     }
+    return li;
+  }));
+}
+
+// Equipo guardado de un día que se jugó con la ROM anterior: lo que hay en el historial (nivel, objeto
+// y movimientos), con los nombres y sprites de aquella ROM. Sin estadísticas: no se guardan.
+function renderSavedTeam(team) {
+  ui.archiveTeam.hidden = false;
+  ui.archiveTeam.replaceChildren(...team.map((mon) => {
+    const li = document.createElement('li');
+    li.className = 'archive-mon';
+    li.tabIndex = 0;
+    if (mon.shiny) li.classList.add('is-shiny');
+    const px = mon.spinda ? spindaPixels(mon.reader, mon.spinda.personality, mon.spinda.shiny) : null;
+    let pic = archiveSpriteFallback();
+    if (px) {
+      pic = document.createElement('canvas');
+      pic.width = 64;
+      pic.height = 64;
+      pic.getContext('2d').putImageData(new ImageData(px, 64, 64), 0, 0);
+      pic.setAttribute('role', 'img');
+      pic.setAttribute('aria-label', mon.species);
+    } else if (mon.sprite) {
+      pic = document.createElement('img');
+      pic.width = 64;
+      pic.height = 64;
+      pic.alt = mon.species;
+      pic.src = new URL(mon.sprite, import.meta.url).href;
+    }
+    pic.classList.add('archive-mon-sprite');
+    const name = document.createElement('span');
+    name.className = 'archive-mon-name';
+    name.textContent = mon.species;
+
+    const tip = document.createElement('div');
+    tip.className = 'archive-tip';
+    tip.setAttribute('role', 'tooltip');
+    const title = document.createElement('p');
+    title.className = 'archive-tip-title';
+    title.textContent = `${mon.species}${mon.shiny ? ' ✦' : ''}`;
+    const meta = document.createElement('p');
+    meta.className = 'archive-tip-meta';
+    meta.textContent = [
+      Number.isInteger(mon.level) ? t('runner.level', { n: mon.level }) : null,
+      mon.item === false ? t('runner.noItem') : mon.item,
+    ].filter(Boolean).join(' · ');
+    const moves = document.createElement('ol');
+    moves.className = 'archive-tip-moves';
+    for (const move of mon.moves ?? []) {
+      const item = document.createElement('li');
+      item.textContent = move;
+      moves.appendChild(item);
+    }
+    tip.append(title, meta, moves);
+    li.append(pic, name, tip);
     return li;
   }));
 }
@@ -850,15 +1003,26 @@ async function showArchivePreview() {
     ui.archiveFight.disabled = true;
     ui.archiveTeam.hidden = true;
     ui.archiveStatus.hidden = false;
-    ui.archiveStatus.textContent = 'Elige una fecha hasta ayer. El equipo de hoy solo está en el emulador.';
+    ui.archiveStatus.textContent = t('runner.pickDate');
+    return;
+  }
+
+  ui.archiveFight.disabled = true;
+  ui.archiveStatus.hidden = false;
+  const played = readHistory();
+  if (isFromPreviousRom(date, { history: played, manifest, since: archiveSince })) {
+    // La ROM instalada daría otros Pokémon: ni se genera el equipo ni se ofrece el combate.
+    archiveSeed = null;
+    const team = teamView(dayOf(played, date), manifest);
+    if (team) renderSavedTeam(team);
+    else ui.archiveTeam.hidden = true;
+    ui.archiveStatus.textContent = previousRomText(date, manifest.name, Boolean(team));
+    ui.archivePreview.disabled = false;
     return;
   }
 
   archiveSeed = dailySeed(date);
-  ui.archiveFight.disabled = true;
-  ui.archiveStatus.hidden = false;
-
-  const statusText = `Equipo del ${date} · práctica (no cuenta para el diario). Pasa el ratón por un Pokémon para ver el summary.`;
+  const statusText = t('runner.archiveStatus', { date });
   const cached = peekArchiveParty(archiveSeed);
   if (cached) {
     renderArchiveTeam(cached);
@@ -868,7 +1032,7 @@ async function showArchivePreview() {
   }
 
   ui.archiveTeam.hidden = true;
-  ui.archiveStatus.textContent = 'Generando el equipo en la ROM…';
+  ui.archiveStatus.textContent = t('runner.generating');
   ui.archivePreview.disabled = true;
   try {
     const party = await loadArchiveParty(archiveSeed);
@@ -880,7 +1044,7 @@ async function showArchivePreview() {
     if (requestId !== archiveRequest) return;
     console.error(err);
     if (isExpansionGame()) {
-      ui.archiveStatus.textContent = `No se pudo recuperar el equipo. ${err?.message || err}`;
+      ui.archiveStatus.textContent = t('runner.teamFailed', { error: err?.message || err });
       return;
     }
     const speciesOnly = previewTeamForSeed(archiveSeed, gameId).map((m) => ({
@@ -891,7 +1055,6 @@ async function showArchivePreview() {
       ability: '—',
       heldItem: '—',
       stats: [0, 0, 0, 0, 0, 0],
-      statLabels: ['PS', 'Ataque', 'Defensa', 'Velocidad', 'At. Esp.', 'Def. Esp.'],
       moves: [],
       ivs: [],
       evs: [],
@@ -899,7 +1062,7 @@ async function showArchivePreview() {
     }));
     renderArchiveTeam(speciesOnly);
     ui.archiveFight.disabled = false;
-    ui.archiveStatus.textContent = `No se pudo leer el summary completo (${err?.message || err}). Mostrando especies.`;
+    ui.archiveStatus.textContent = t('runner.summaryFailed', { error: err?.message || err });
   } finally {
     if (requestId === archiveRequest) ui.archivePreview.disabled = false;
   }
@@ -926,7 +1089,7 @@ async function findArchiveSymbols() {
   for (const url of candidates) {
     try {
       const res = await fetch(url);
-      if (res.ok) return url;
+      if (res.ok) return { url, symbols: await res.json() };
     } catch { /* try the next one */ }
   }
   return null;
@@ -937,16 +1100,19 @@ async function initArchive() {
   const isSteven = isExpansionGame();
   if (isSteven && manifest?.archive?.format !== STEVEN_ARCHIVE_FORMAT) return;
   try {
-    const symbolsUrl = await findArchiveSymbols();
-    if (!symbolsUrl) throw new Error('sin archive');
+    const found = await findArchiveSymbols();
+    if (!found) throw new Error('sin archive'); // i18n-ok: interno, no se enseña
+    archiveSince = (await getCatalogGame(gameId))?.archiveSince ?? null;
+    const cacheKey = archiveCacheKey(manifest, found.symbols);
+    dropOldArchiveCaches(gameId, cacheKey);
     configureArchiveParty({
       format: manifest.archive?.format,
-      symbolsUrl: symbolsUrl.href,
+      symbolsUrl: found.url.href,
       loadFiles: () => loadGameFiles(packBase, manifest.rom.path),
       injectConfig: (rom, opts) => protocol.injectConfig(rom, opts),
       createGameLink: (emulator, seed) => protocol.createGameLink(emulator, seed),
       romFileName: `${manifest.id}.gba`,
-      cacheKey: `hortelano:${gameId}:archive-party-v2`,
+      cacheKey,
     });
     archiveAvailable = true;
     ui.archive.hidden = !offersArchive(selectedMode);
@@ -1022,7 +1188,7 @@ function showVolume() {
   if (ui.volume) ui.volume.value = String(volume);
   if (ui.volumeValue) ui.volumeValue.textContent = String(volume);
   ui.sound.setAttribute('aria-pressed', String(silent));
-  if (touchQuery.matches) ui.sound.setAttribute('aria-label', silent ? 'Activar sonido' : 'Silenciar');
+  if (touchQuery.matches) ui.sound.setAttribute('aria-label', t(silent ? 'runner.soundOn' : 'runner.soundOff'));
   const on = ui.sound.querySelector('.icon-sound-on');
   const off = ui.sound.querySelector('.icon-sound-off');
   if (on) on.hidden = silent;
@@ -1034,8 +1200,8 @@ function showFullscreen() {
   $('console').classList.toggle('is-fs', active);
   document.documentElement.classList.toggle('fs-lock', pseudoFullscreen);
   const label = $('fs-label');
-  if (label) label.textContent = active ? 'Salir' : 'Pantalla completa';
-  ui.fullscreen.setAttribute('aria-label', active ? 'Salir de pantalla completa' : 'Pantalla completa');
+  if (label) label.textContent = t(active ? 'runner.fullscreenExitShort' : 'runner.fullscreen');
+  ui.fullscreen.setAttribute('aria-label', t(active ? 'runner.fullscreenExit' : 'runner.fullscreen'));
   const enter = ui.fullscreen.querySelector('.icon-fs-enter');
   const exit = ui.fullscreen.querySelector('.icon-fs-exit');
   if (enter) enter.hidden = active;
@@ -1088,17 +1254,21 @@ document.addEventListener('fullscreenchange', showFullscreen);
 onClick(ui.shareCard, () => void openShareCard());
 onClick(ui.cardClose, () => ui.cardModal.close());
 onClick(ui.cardShare, () => void pressShare({ data: cardShareData, button: ui.cardShare, saveButton: ui.cardSave, status: ui.cardStatus }));
+// Sin onClick (que difiere el manejador): Safari quiere la copia dentro de la propia pulsación.
+ui.cardCopy?.addEventListener('click', () => void pressCopy({ canvas: cardCanvas, button: ui.cardCopy, saveButton: ui.cardSave, status: ui.cardStatus }));
 onClick(ui.cardSave, async () => {
   if (!cardCanvas || !cardFile) return;
   try {
     await downloadCard(cardCanvas, cardFile);
-    ui.cardStatus.textContent = `Guardada: ${cardFile}.`;
+    ui.cardStatus.textContent = t('runner.cardSaved', { file: cardFile });
   } catch (err) {
-    ui.cardStatus.textContent = `No se pudo guardar: ${err?.message || err}`;
+    ui.cardStatus.textContent = t('runner.saveFailed', { error: err?.message || err });
   }
 });
 
 window.addEventListener('keydown', (event) => {
+  // Espacio sobre un botón (x2, sonido, pantalla completa) lo pulsa, como Intro.
+  if (event.key === ' ' && event.target.closest?.('button')) return;
   if (app.dataset.state === 'playing' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
     event.preventDefault();
   }
@@ -1185,7 +1355,7 @@ dpad.addEventListener('lostpointercapture', () => setDirection(null));
 async function boot() {
   packBase = new URL(`../games/${gameId}/`, import.meta.url).href;
   const res = await fetch(new URL('game.manifest.json', packBase));
-  if (!res.ok) throw new Error(`No se encontró el pack «${gameId}».`);
+  if (!res.ok) throw new Error(t('runner.noPack', { id: gameId }));
   manifest = await res.json();
 
   const compat = checkGameCompat(manifest, await getLauncherVersion());
@@ -1227,12 +1397,7 @@ async function boot() {
     manifest,
     getEmulator: () => emu,
     seedFor: (date) => dailySeed(date),
-    loadSymbols: async () => {
-      const url = await findArchiveSymbols();
-      if (!url) return null;
-      const res = await fetch(url);
-      return res.ok ? res.json() : null;
-    },
+    loadSymbols: async () => (await findArchiveSymbols())?.symbols ?? null,
     diskMirror: await createStatsDiskMirror(historyKeyFor(manifest)),
     getPackRef: () => packEntry?.ref ?? null,
     onTeamSaved: ({ date }) => { if (date === titleDate) cardTrigger.teamSaved(date); },
@@ -1266,7 +1431,8 @@ async function boot() {
   ui.gameTitle.textContent = manifest.name;
   document.title = `${manifest.name} · Hortelano's Daily`;
   ui.bossSprite.src = new URL(manifest.client.titleAsset, packBase).href;
-  ui.bossSprite.alt = manifest.client.bossLabel;
+  ui.bossSprite.alt = bossName();
+  mountRivalTeams($('rival-teams'), gameId, manifest.archive?.spriteSet);
 
   renderTitle();
   setState('title');

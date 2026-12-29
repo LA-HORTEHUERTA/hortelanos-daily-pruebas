@@ -1,5 +1,7 @@
 /** Thin bridge to Tauri IPC when running inside the desktop shell. */
 
+import { t } from '../shared/i18n.js';
+
 function getInvoke() {
   const g = typeof window !== 'undefined' ? window : undefined;
   if (!g) return null;
@@ -26,7 +28,7 @@ export async function whenDesktopReady(timeoutMs = 800) {
 }
 
 export function errorText(err) {
-  if (err == null) return 'error desconocido';
+  if (err == null) return t('shell.errorDesconocido');
   if (typeof err === 'string') return err;
   if (typeof err === 'object') {
     if (typeof err.message === 'string' && err.message) return err.message;
@@ -40,6 +42,23 @@ export function errorText(err) {
   return String(err);
 }
 
+// Lo que escribe Rust (src-tauri) y puede ver el jugador; lo demás (errores técnicos) se deja tal cual.
+const RUST_TEXTS = [
+  [/^Sin ROM local(.*)$/, (m) => t('shell.sinRom') + m[1]],
+  [/^Actualiza Hortelano's Daily para recibir esta versión$/, () => t('shell.actualizaLanzador')], // i18n-ok: se compara
+  [/^el zip no contiene game\.manifest\.json en la raíz del pack$/, () => t('shell.zipSinManifest')],
+  [/^descarga fallida HTTP (.+) desde (\S+)$/, (m) => t('shell.descargaFallida', { status: m[1], url: m[2] })],
+];
+
+/** Un motivo o error del escritorio, en el idioma de la interfaz. */
+export function playerText(message) {
+  for (const [re, text] of RUST_TEXTS) {
+    const m = re.exec(message ?? '');
+    if (m) return text(m);
+  }
+  return message;
+}
+
 function withTimeout(promise, ms, label) {
   let timer;
   const timeout = new Promise((_, reject) => {
@@ -50,7 +69,7 @@ function withTimeout(promise, ms, label) {
 
 export async function invoke(cmd, args = {}, timeoutMs = 2500) {
   const inv = getInvoke();
-  if (!inv) throw new Error('No está corriendo en Hortelano desktop');
+  if (!inv) throw new Error(t('shell.noDesktop'));
   try {
     return await withTimeout(inv(cmd, args), timeoutMs, cmd);
   } catch (err) {

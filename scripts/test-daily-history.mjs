@@ -581,11 +581,10 @@ for (const manifest of manifests) {
 {
   const { modesFor } = await import('../runner/game-mode.js');
 
-  await test('modesFor: Red y Gold solo daily; Steven y Cintia daily o daily+lloron (segun el pack instalado)', () => {
+  await test('modesFor: cada juego, daily o daily+lloron segun lo que declare su pack', () => {
     for (const manifest of manifests) {
-      const puedeLloron = manifest.id === 'dailysteven' || manifest.id === 'dailycintia';
       const modes = modesFor(manifest);
-      assert.ok(modes.join() === 'daily' || (puedeLloron && modes.join() === 'daily,lloron'), manifest.id + ': ' + modes);
+      assert.ok(modes.join() === 'daily' || (manifest.modes && modes.join() === 'daily,lloron'), manifest.id + ': ' + modes);
       if (!manifest.modes) assert.deepEqual(modes, ['daily'], manifest.id);
     }
     assert.deepEqual(modesFor({}), ['daily']);

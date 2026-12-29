@@ -6,6 +6,7 @@
 // game-link modules here (they are not part of this repo).
 import { Nostalgist } from './vendor/nostalgist.js';
 import { loadGameFiles } from './game-files.js';
+import { t } from '../shared/i18n.js';
 import { decodeParty } from './party-decode.js';
 import { STEVEN_ARCHIVE_FORMAT, readStevenParty, verifyStevenArchive } from './steven-archive.js';
 
@@ -59,7 +60,7 @@ function saveCache(seed, party) {
 async function loadSymbols() {
   symbolsPromise ??= fetch(options.symbolsUrl)
     .then((res) => {
-      if (!res.ok) throw new Error('Faltan los símbolos de la ROM. Ejecuta scripts/gen-archive-assets.mjs.');
+      if (!res.ok) throw new Error(t('runner.noSymbols'));
       return res.json();
     });
   return symbolsPromise;
@@ -82,7 +83,7 @@ export function unwrapSaveState(buf) {
   }
   const magic = new DataView(state.buffer, state.byteOffset, 4).getUint32(0, true);
   if ((magic & 0xFFFF0000) !== 0x01000000) {
-    throw new Error('Formato de save state inesperado');
+    throw new Error(t('runner.badSaveState'));
   }
   return {
     read(addr, len) {
@@ -94,7 +95,7 @@ export function unwrapSaveState(buf) {
         const start = STATE_IWRAM + addr - 0x03000000;
         return state.subarray(start, start + len);
       }
-      throw new Error(`Dirección ${addr.toString(16)} fuera de RAM`);
+      throw new Error(t('runner.outOfRam', { addr: addr.toString(16) }));
     },
   };
 }
@@ -108,7 +109,7 @@ async function waitForStatus(read, timeoutMs = 30000) {
     } catch { /* not ready */ }
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error('El equipo tardó demasiado en generarse');
+  throw new Error(t('runner.teamTimeout'));
 }
 
 async function readPartyFromEmu(emu, symbols, seed) {
@@ -133,7 +134,7 @@ async function waitForParty(emu, symbols, seed, timeoutMs = 30000) {
     } catch { /* save state not ready yet */ }
     await new Promise((r) => setTimeout(r, 150));
   }
-  throw new Error('El equipo tardó demasiado en generarse');
+  throw new Error(t('runner.teamTimeout'));
 }
 
 async function bootAndRead(seed) {

@@ -5,6 +5,7 @@
 // Run: node scripts/test-modes-ui.mjs
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { oldPack } from './lib-mixed-roms.mjs';
 
 const { hallOfFame } = await import('../runner/hall-of-fame.js');
 const { HISTORY_VERSION, normalizeHistory, dayKey } = await import('../runner/history.js');
@@ -29,6 +30,9 @@ const games = readdirSync(new URL('../games/', import.meta.url), { withFileTypes
   .filter((d) => d.isDirectory())
   .map((d) => JSON.parse(readFileSync(new URL(`../games/${d.name}/game.manifest.json`, import.meta.url), 'utf8')))
   .map((m) => (teamReaderFor(m) ? m : { ...m, archive: { format: 'steven-expansion-v1', symbols: 'archive/symbols.json' } }));
+
+// Un pack que no declara modos: el v1 de Red, que siguen teniendo instalado quienes no han actualizado.
+const SIN_MODOS = oldPack('dailyred').manifest;
 
 const mon = (id) => ({ id, level: 100, item: false, moves: [1, 2, 3, 4], personality: 0x88888888, otId: 0x12345678, shiny: null });
 const team = (ids = [6, 9, 3, 25, 130, 149]) => ids.map(mon);
@@ -90,9 +94,8 @@ for (const manifest of games) {
   const { setPending, recordDay, emptyHistory, abandonPending } = await import('../runner/history.js');
 
   await test('con modesFor = [daily] la interfaz no cambia: ningún selector, ni con ?modes= fuera de desarrollo', () => {
-    // Solo los juegos que no declaran modos (Red y Gold; Steven y Cintia los declaran desde sus packs con lloron).
-    const soloDaily = games.filter((g) => !g.modes);
-    assert.ok(soloDaily.length > 0, 'tiene que haber algún juego sin modos');
+    // Solo los juegos que no declaran modos (los packs v1 de Red y Gold; los demás los declaran desde que llevan lloron).
+    const soloDaily = [SIN_MODOS, ...games.filter((g) => !g.modes)];
     for (const manifest of soloDaily) {
       assert.deepEqual(modesFor(manifest), ['daily'], manifest.id);
       assert.deepEqual(resolveModes(manifest, { search: '', hostname: 'localhost' }), ['daily']);
@@ -106,7 +109,7 @@ for (const manifest of games) {
   });
 
   await test('?modes=lloron solo en desarrollo (localhost / 127.0.0.1) trata el juego como ["daily","lloron"]', () => {
-    const m = { ...games.find((g) => !g.modes) };
+    const m = { ...SIN_MODOS };
     for (const hostname of ['localhost', '127.0.0.1']) {
       assert.deepEqual(resolveModes(m, { search: '?game=x&modes=lloron', hostname }), ['daily', 'lloron']);
       assert.deepEqual(resolveModes(m, { search: '?modes=daily,lloron', hostname }), ['daily', 'lloron']);

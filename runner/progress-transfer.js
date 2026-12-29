@@ -32,6 +32,7 @@ import {
 } from './history.js';
 import { pickRicherStats } from './daily.js';
 import { normalizeInstagram } from '../shared/player-profile.js';
+import { t } from '../shared/i18n.js';
 
 export const PROGRESS_FORMAT = 'hortelanos-daily-progress';
 export const PROGRESS_VERSION = 1;
@@ -109,28 +110,28 @@ export function parseProgressFile(input) {
   let raw = input;
   if (typeof input === 'string') {
     if (input.length > MAX_PROGRESS_BYTES) {
-      throw new ProgressError('too-large', 'El archivo es demasiado grande para ser un progreso.');
+      throw new ProgressError('too-large', t('shell.demasiadoGrande'));
     }
     try {
       raw = JSON.parse(input);
     } catch {
-      throw new ProgressError('not-json', 'El archivo no es un JSON válido.');
+      throw new ProgressError('not-json', t('shell.noJson'));
     }
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.format !== PROGRESS_FORMAT) {
-    throw new ProgressError('not-progress', 'Este archivo no es un progreso exportado de Hortelano\'s Daily.');
+    throw new ProgressError('not-progress', t('shell.noProgreso'));
   }
   if (!Number.isInteger(raw.v) || raw.v < 1) {
-    throw new ProgressError('bad-version', 'El archivo no dice de qué versión es.');
+    throw new ProgressError('bad-version', t('shell.sinVersion'));
   }
   if (raw.v > PROGRESS_VERSION) {
     throw new ProgressError(
       'newer-version',
-      'El archivo es de una versión más nueva del launcher. Actualiza el launcher para importarlo.',
+      t('shell.versionNueva'),
     );
   }
   if (!raw.games || typeof raw.games !== 'object' || Array.isArray(raw.games)) {
-    throw new ProgressError('no-games', 'El archivo no trae ningún juego.');
+    throw new ProgressError('no-games', t('shell.sinJuegos'));
   }
   const exportedAt = typeof raw.exportedAt === 'string' && !Number.isNaN(Date.parse(raw.exportedAt))
     ? raw.exportedAt : null;
@@ -287,10 +288,10 @@ export function planGameImport({ gameId, local, incoming, today }) {
   const skip = (reason) => ({ ...plan, ok: false, reason, history: null, changed: false });
 
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
-    return skip('Los datos de este juego en el archivo no son válidos.');
+    return skip(t('shell.datosNoValidos'));
   }
   if (local.blocked) {
-    return skip(`El historial de este PC no se puede tocar: ${local.blocked.message}`);
+    return skip(t('shell.historialBloqueado', { message: local.blocked.message }));
   }
 
   // Historial: se normaliza antes de fusionar (rechaza otro juego o versión más nueva).
@@ -302,16 +303,16 @@ export function planGameImport({ gameId, local, incoming, today }) {
     } catch (err) {
       if (!(err instanceof HistoryError)) throw err;
       return skip(err.code === 'wrong-game'
-        ? `El historial del archivo es de otro juego (${err.message}).`
-        : `El historial del archivo es de una versión más nueva del launcher (${err.message}).`);
+        ? t('shell.otroJuego', { message: err.message })
+        : t('shell.historialNuevo', { message: err.message }));
     }
     const raw = incoming.history;
     const rawDays = rawDayCount(raw);
     if (rawDays && !(Number.isInteger(raw.v) && raw.v >= 1)) {
-      plan.warnings.push('El historial del archivo no dice su versión y se ignora.');
+      plan.warnings.push(t('shell.sinVersionHistorial'));
     } else {
       const dropped = rawDays - Object.keys(incomingHistory.days).length;
-      if (dropped > 0) plan.warnings.push(`${dropped} día(s) del archivo no se pudieron leer y se ignoran.`);
+      if (dropped > 0) plan.warnings.push(t('shell.diasIlegibles', { n: dropped }));
     }
   }
 
@@ -319,7 +320,7 @@ export function planGameImport({ gameId, local, incoming, today }) {
     const { history, report } = mergeImportedHistory(localHistory, incomingHistory, today);
     plan.history = { before: localHistory, after: history, ...report };
     if (report.ignoredFuture.length) {
-      plan.warnings.push(`${report.ignoredFuture.length} día(s) del archivo tienen una fecha posterior a hoy en este PC y se ignoran (¿reloj distinto?).`);
+      plan.warnings.push(t('shell.diasFuturos', { n: report.ignoredFuture.length }));
     }
   } else {
     plan.history = { before: localHistory, after: localHistory, added: [], conflicts: [], abandoned: [], ignoredFuture: [] };
@@ -329,7 +330,7 @@ export function planGameImport({ gameId, local, incoming, today }) {
   if (incoming.stats != null) {
     const fileStats = normalizeStats(incoming.stats);
     if (!fileStats) {
-      plan.warnings.push('Las estadísticas del archivo no son válidas y se ignoran.');
+      plan.warnings.push(t('shell.statsNoValidas'));
     } else {
       plan.stats.file = fileStats;
       let after = normalizeStats(pickRicherStats(local.stats, fileStats));
@@ -340,7 +341,7 @@ export function planGameImport({ gameId, local, incoming, today }) {
       const mine = normalizeStats(local.stats);
       if (mine && mine.lastPlayed && (!after.lastPlayed || mine.lastPlayed > after.lastPlayed)) {
         after = { ...after, lastPlayed: mine.lastPlayed, lastResult: mine.lastResult };
-        plan.warnings.push(`Las estadísticas son las del archivo, pero se conserva que en este PC se jugó por última vez el ${mine.lastPlayed}.`);
+        plan.warnings.push(t('shell.statsConservaUltimo', { date: mine.lastPlayed }));
       }
       if (mine && mine.pending && (!after.pending || mine.pending > after.pending) && !(after.lastPlayed && after.lastPlayed >= mine.pending)) {
         after = { ...after, pending: mine.pending };
@@ -354,7 +355,7 @@ export function planGameImport({ gameId, local, incoming, today }) {
   const todayDay = plan.history.after.days[today];
   const statsToday = plan.stats.after?.lastPlayed === today;
   if (todayDay && !statsToday && !plan.history.before.days[today]) {
-    plan.warnings.push('Hoy ya se jugó en el otro PC, pero los contadores de este PC no lo saben: el historial guarda el primer intento y el launcher te dejaría jugar hoy aquí.');
+    plan.warnings.push(t('shell.hoyYaJugado'));
   }
 
   const historyChanged = !sameDay(plan.history.after, plan.history.before);
@@ -376,7 +377,7 @@ export function planImport({ file, local, catalog, today, localInstagram = null 
   const warnings = [];
   for (const [id, incoming] of Object.entries(file.games)) {
     if (!known.has(id)) {
-      warnings.push(`«${id}» no es un juego de este launcher y se ignora.`);
+      warnings.push(t('shell.juegoDesconocido', { id }));
       continue;
     }
     games.push(planGameImport({ gameId: id, local: local[id] ?? { stats: null, history: null, blocked: null }, incoming, today }));
@@ -388,10 +389,10 @@ export function planImport({ file, local, catalog, today, localInstagram = null 
   let instagramNotice = null;
   if (file.instagram && file.instagram !== mine) {
     instagramNotice = (mine
-      ? `@${file.instagram} no se ha activado en este PC: aquí sigue @${mine}.`
-      : `@${file.instagram} no se ha activado en este PC.`)
-      + ' El ranking guarda cada @ unido al PC donde se dio de alta, y desde este PC el servidor rechazaría sus victorias.'
-      + ` Las victorias de @${file.instagram} no se pierden: siguen en el ranking y su historial se importa igual.`;
+      ? t('shell.arrobaOtro', { handle: file.instagram, mine })
+      : t('shell.arrobaNo', { handle: file.instagram }))
+      + t('shell.arrobaPorque')
+      + t('shell.arrobaNoPierde', { handle: file.instagram });
   }
   return {
     exportedAt: file.exportedAt,

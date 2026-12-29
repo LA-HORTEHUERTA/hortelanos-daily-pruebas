@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n.js';
 import * as v2 from './dailyred-conf-v2+status-v1.js';
 import * as dailymaxV1 from './dailymax-conf-v1+status-v1.js';
 
@@ -13,10 +14,8 @@ export function listProtocolIds() {
 export function getProtocolAdapter(protocolId) {
   const adapter = REGISTRY[protocolId];
   if (!adapter) {
-    const known = listProtocolIds().join(', ') || '(ninguno)';
-    throw new Error(
-      `Protocolo desconocido «${protocolId}». Este launcher habla: ${known}. Actualiza Hortelano's Daily.`,
-    );
+    const known = listProtocolIds().join(', ') || t('runner.protocolNone');
+    throw new Error(t('runner.protocolUnknown', { protocol: protocolId, known }));
   }
   return adapter;
 }

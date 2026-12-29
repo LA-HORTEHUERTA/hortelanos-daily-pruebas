@@ -1,5 +1,6 @@
 import { autoFitText } from './fit-text.js';
 import { createBadges } from './badges.js';
+import { lang, locale, t } from './i18n.js';
 import {
   clearInstagram,
   fetchAllTimeRanking,
@@ -35,7 +36,7 @@ export function setStatusText(el, text, error = '') {
   link.href = SUPPORT_DM_URL;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.textContent = `Escribir a @${SUPPORT_HANDLE} ↗`;
+  link.textContent = t('ranking.supportLink', { handle: SUPPORT_HANDLE });
   link.addEventListener('click', (event) => {
     event.preventDefault();
     void openExternalLink(SUPPORT_DM_URL);
@@ -48,7 +49,8 @@ function formatWonAt(iso) {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    // En español, la del navegador, como siempre.
+    return d.toLocaleTimeString(lang() === 'es' ? undefined : locale(), { hour: '2-digit', minute: '2-digit' });
   } catch {
     return '';
   }
@@ -73,7 +75,7 @@ function appendRankingItems(ol, entries, highlight, ctx = {}) {
     const who = document.createElement('button');
     who.type = 'button';
     who.className = 'ranking-handle';
-    who.title = 'Ver perfil';
+    who.title = t('ranking.viewProfile');
     const name = document.createElement('span');
     name.className = 'ranking-handle-name';
     autoFitText(name);
@@ -93,7 +95,7 @@ function appendRankingItems(ol, entries, highlight, ctx = {}) {
       const streak = Number(entry.current_streak) || 0;
       // Compact on purpose: the side panel is narrow and the @ must not get truncated.
       side.textContent = `${wins} 🏆${streak > 1 ? ` 🔥${streak}` : ''}`;
-      side.title = `${wins} ${wins === 1 ? 'victoria' : 'victorias'}${streak > 1 ? ` · racha de ${streak} días` : ''}`;
+      side.title = t('ranking.winsStreak', { n: wins, streak });
     } else {
       side.textContent = formatWonAt(entry.won_at);
     }
@@ -114,8 +116,8 @@ function ensureRankingModal() {
   dialog.innerHTML = `
     <div class="ranking-modal-card">
       <header class="ranking-modal-head">
-        <h2 id="ranking-modal-title">Ranking de hoy</h2>
-        <button type="button" class="ranking-modal-close" aria-label="Cerrar">×</button>
+        <h2 id="ranking-modal-title"></h2>
+        <button type="button" class="ranking-modal-close" >×</button>
       </header>
       <p class="ranking-modal-status" id="ranking-modal-status"></p>
       <div class="ranking-modal-board" id="ranking-modal-board"></div>
@@ -124,6 +126,7 @@ function ensureRankingModal() {
   document.body.appendChild(dialog);
 
   const closeBtn = dialog.querySelector('.ranking-modal-close');
+  closeBtn?.setAttribute('aria-label', t('ranking.close'));
   closeBtn?.addEventListener('click', () => closeRankingModal());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) closeRankingModal();
@@ -140,7 +143,7 @@ export function closeRankingModal() {
 
 export function openRankingModal(
   entries,
-  { highlight = '', title = 'Ranking de hoy', mode = 'today', profileGameId = '' } = {},
+  { highlight = '', title = t('ranking.today'), mode = 'today', profileGameId = '' } = {},
 ) {
   const dialog = ensureRankingModal();
   const titleEl = dialog.querySelector('#ranking-modal-title');
@@ -148,9 +151,9 @@ export function openRankingModal(
   const boardEl = dialog.querySelector('#ranking-modal-board');
   if (titleEl) titleEl.textContent = title;
   if (statusEl) {
-    if (!entries.length) statusEl.textContent = 'Aún nadie en el ranking';
-    else if (mode === 'all') statusEl.textContent = `${entries.length} jugadores`;
-    else statusEl.textContent = `${entries.length} victorias`;
+    if (!entries.length) statusEl.textContent = t('ranking.nobodyYet');
+    else if (mode === 'all') statusEl.textContent = t('ranking.players', { n: entries.length });
+    else statusEl.textContent = t('ranking.wins', { n: entries.length });
   }
   if (boardEl) {
     boardEl.replaceChildren();
@@ -168,8 +171,8 @@ export function openRankingModal(
 }
 
 function buildRankingEmpty({
-  title = 'Nadie ha ganado todavía',
-  copy = 'Sé el primero en aparecer aquí cuando ganes el combate de hoy.',
+  title = t('ranking.emptyTitle'),
+  copy = t('ranking.emptyCopy'),
 } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'ranking-empty';
@@ -196,10 +199,10 @@ function buildRankingEmpty({
  * Renders a compact preview (max 5). Extra entries behind "Ver más" modal.
  */
 export function renderRankingList(container, entries, {
-  emptyTitle = 'Nadie ha ganado todavía',
-  emptyCopy = 'Sé el primero en aparecer aquí cuando ganes el combate de hoy.',
+  emptyTitle = t('ranking.emptyTitle'),
+  emptyCopy = t('ranking.emptyCopy'),
   highlight = '',
-  modalTitle = 'Ranking de hoy',
+  modalTitle = t('ranking.today'),
   mode = 'today',
   profileGameId = '',
 } = {}) {
@@ -221,7 +224,7 @@ export function renderRankingList(container, entries, {
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'ranking-more';
-    more.textContent = `Ver más (${entries.length - PREVIEW_LIMIT})`;
+    more.textContent = t('ranking.more', { n: entries.length - PREVIEW_LIMIT });
     more.addEventListener('click', () => {
       openRankingModal(entries, { highlight, title: modalTitle, mode, profileGameId });
     });
@@ -238,7 +241,7 @@ export async function loadRankingInto(boardEl, statusEl, gameId, playDate, optio
     return { ok: false, disabled: true, entries: [] };
   }
   if (wrap) wrap.hidden = false;
-  if (statusEl) statusEl.textContent = 'Cargando…';
+  if (statusEl) statusEl.textContent = t('ranking.loading');
   const result = await fetchRanking(gameId, playDate);
   if (options.isCurrent?.() === false) return;
   if (result.disabled) {
@@ -246,18 +249,16 @@ export async function loadRankingInto(boardEl, statusEl, gameId, playDate, optio
     return result;
   }
   if (statusEl) {
-    if (!result.ok) statusEl.textContent = 'Sin conexión al ranking';
-    else if (result.entries.length) statusEl.textContent = `${result.entries.length} han ganado hoy`;
-    else statusEl.textContent = 'Vacío';
+    if (!result.ok) statusEl.textContent = t('ranking.offline');
+    else if (result.entries.length) statusEl.textContent = t('ranking.wonToday', { n: result.entries.length });
+    else statusEl.textContent = t('ranking.empty');
   }
   renderRankingList(boardEl, result.ok ? result.entries : [], {
     highlight: loadInstagram(),
-    modalTitle: options.modalTitle || 'Ranking de hoy',
+    modalTitle: options.modalTitle || t('ranking.today'),
     profileGameId: gameId,
-    emptyTitle: result.ok ? 'Nadie ha ganado todavía' : 'No se pudo cargar',
-    emptyCopy: result.ok
-      ? 'Sé el primero en aparecer aquí cuando ganes el combate de hoy.'
-      : 'Revisa la conexión y vuelve a abrir el menú.',
+    emptyTitle: t(result.ok ? 'ranking.emptyTitle' : 'ranking.loadFailed'),
+    emptyCopy: t(result.ok ? 'ranking.emptyCopy' : 'ranking.checkConnection'),
   });
   return result;
 }
@@ -272,7 +273,7 @@ export async function loadAllTimeRankingInto(boardEl, statusEl, gameId, options 
     return { ok: false, disabled: true, entries: [] };
   }
   if (wrap) wrap.hidden = false;
-  if (statusEl) statusEl.textContent = 'Cargando…';
+  if (statusEl) statusEl.textContent = t('ranking.loading');
   const result = await fetchAllTimeRanking(gameId); // per ROM: each game has its own board
   if (options.isCurrent?.() === false) return;
   if (result.disabled) {
@@ -280,19 +281,17 @@ export async function loadAllTimeRankingInto(boardEl, statusEl, gameId, options 
     return result;
   }
   if (statusEl) {
-    if (!result.ok) statusEl.textContent = 'Sin conexión al ranking';
-    else if (result.entries.length) statusEl.textContent = `${result.entries.length} jugadores`;
-    else statusEl.textContent = 'Vacío';
+    if (!result.ok) statusEl.textContent = t('ranking.offline');
+    else if (result.entries.length) statusEl.textContent = t('ranking.players', { n: result.entries.length });
+    else statusEl.textContent = t('ranking.empty');
   }
   renderRankingList(boardEl, result.ok ? result.entries : [], {
     highlight: loadInstagram(),
-    modalTitle: options.modalTitle || 'Más victorias',
+    modalTitle: options.modalTitle || t('ranking.mostWins'),
     mode: 'all',
     profileGameId: gameId,
-    emptyTitle: result.ok ? 'Aún no hay victorias' : 'No se pudo cargar',
-    emptyCopy: result.ok
-      ? 'Cuando alguien gane, aparecerá aquí con su historial.'
-      : 'Revisa la conexión y vuelve a abrir el menú.',
+    emptyTitle: t(result.ok ? 'ranking.noWinsTitle' : 'ranking.loadFailed'),
+    emptyCopy: t(result.ok ? 'ranking.noWinsCopy' : 'ranking.checkConnection'),
   });
   return result;
 }
@@ -301,7 +300,7 @@ export async function promptInstagramIfNeeded() {
   let handle = loadInstagram();
   if (handle) return handle;
   const raw = typeof window !== 'undefined'
-    ? window.prompt('Tu @ de Instagram para el ranking diario:', '@')
+    ? window.prompt(t('ranking.prompt'), '@')
     : null;
   handle = saveInstagram(raw || '');
   if (!handle) return null;
@@ -311,7 +310,7 @@ export async function promptInstagramIfNeeded() {
     if (typeof window !== 'undefined') {
       // alert() can't hold a link, so print the address for blocked @s.
       const extra = identityErrorNeedsContact(identity.error)
-        ? `\n\nEscribe a @${SUPPORT_HANDLE}: ${SUPPORT_DM_URL}`
+        ? `\n\n${t('ranking.contactAlert', { handle: SUPPORT_HANDLE, url: SUPPORT_DM_URL })}`
         : '';
       window.alert(identityErrorMessage(identity.error) + extra);
     }
@@ -326,11 +325,11 @@ export async function submitWinAndRefresh({ gameId, playDate, seed, boardEl, sta
   let handle = loadInstagram();
   if (!handle) handle = await promptInstagramIfNeeded();
   if (!handle) {
-    if (statusEl) statusEl.textContent = 'Añade tu @ de Instagram para aparecer en el ranking.';
+    if (statusEl) statusEl.textContent = t('ranking.addHandle');
     return { ok: false, error: 'instagram_required' };
   }
 
-  if (statusEl) statusEl.textContent = 'Enviando victoria…';
+  if (statusEl) statusEl.textContent = t('ranking.sending');
   const result = await submitWin({ gameId, playDate, seed, instagram: handle });
   if (!result.ok) {
     if (statusEl) {
@@ -338,13 +337,13 @@ export async function submitWinAndRefresh({ gameId, playDate, seed, boardEl, sta
         instagram_taken: identityErrorMessage('instagram_taken'),
         handle_released: identityErrorMessage('handle_released'),
         rename_limit: identityErrorMessage('rename_limit'),
-        seed_mismatch: 'Seed no válida para hoy.',
-        rate_limited: 'Demasiados intentos; espera un minuto.',
-        day_full: 'Ranking del día lleno.',
-        network: 'Sin red; se reintentará luego.',
-        timeout: 'El ranking no respondió a tiempo.',
+        seed_mismatch: t('ranking.seedMismatch'),
+        rate_limited: t('ranking.rateLimited'),
+        day_full: t('ranking.dayFull'),
+        network: t('ranking.noNetwork'),
+        timeout: t('ranking.slow'),
       };
-      setStatusText(statusEl, map[result.error] || 'No se pudo publicar el ranking.', result.error);
+      setStatusText(statusEl, map[result.error] || t('ranking.publishFailed'), result.error);
     }
     return result;
   }
@@ -354,8 +353,8 @@ export async function submitWinAndRefresh({ gameId, playDate, seed, boardEl, sta
   }
   if (statusEl) {
     statusEl.textContent = result.rank
-      ? `¡Publicado! Posición #${result.rank}`
-      : 'Victoria publicada en el ranking.';
+      ? t('ranking.published', { rank: result.rank })
+      : t('ranking.publishedPlain');
   }
   return result;
 }

@@ -158,7 +158,7 @@ await test('games/: cada pack real se lee según su versión (v1 o v2)', () => {
     const manifest = real(id);
     const isV2 = manifest.manifestVersion !== undefined;
     assert.equal(P.isPackV2(manifest), isV2, id);
-    assert.equal(P.isExpansionPack(manifest), ['dailysteven', 'dailycintia'].includes(id), `${id}: familia`);
+    assert.equal(P.isExpansionPack(manifest), isV2 ? manifest.engine.family === 'hol-expansion' : ['dailysteven', 'dailycintia'].includes(id), `${id}: familia`);
     assert.equal(P.packEngineFamily(manifest), isV2 ? manifest.engine.family : null, id);
     assert.equal(P.packTurnOffset(manifest), isV2 ? manifest.battle.turnCountOffset : null, id);
     assert.deepEqual(P.packOpponentParties(manifest), (isV2 && manifest.battle.opponentParties) || null, id);

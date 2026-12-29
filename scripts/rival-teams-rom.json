@@ -1,0 +1,18 @@
+{
+ "dailyred": {
+  "contentVersion": "0.3.0",
+  "romSha256": "e1184cbaa3aec8fd78fa7b173561a7497446ffe3587677303b4e5c3d05a374d5"
+ },
+ "dailygold": {
+  "contentVersion": "0.2.0",
+  "romSha256": "938a476ea59662209e842c691c24722c2ff12f44ecf1254aade508972840624d"
+ },
+ "dailysteven": {
+  "contentVersion": "0.1.14",
+  "romSha256": "67ccd3a9d8999e21c074a52d648751b9ef887205caa8885d115a0d2440fef36d"
+ },
+ "dailycintia": {
+  "contentVersion": "0.1.7",
+  "romSha256": "6817d23970042f3c804d1a2eeaa1b70cd53673ef3c4e5144dc94d6a94f021062"
+ }
+}
