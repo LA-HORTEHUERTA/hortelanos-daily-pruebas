@@ -14,6 +14,7 @@ import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
 import { dexFor, streaksFor, withPendingDay } from '../runner/daily-dex.js';
 import { achievementsFor, ALL_ACHIEVEMENTS } from '../runner/achievements.js';
 import { daysOf } from '../runner/history.js';
+import { personalStats, statsBlocks } from '../runner/personal-stats.js';
 import { stampsView, newAchievements, noticeText, sinceLabel, stampTitle, stampDetail, TIER_NAMES, HIDDEN_LABEL, NEXT_HIDDEN_TEXT } from '../runner/achievement-view.js';
 import { rivalStampView } from '../runner/rival-stamp.js';
 import { today, currentStreaks } from '../runner/daily.js';
@@ -296,9 +297,10 @@ async function renderBackground(game) {
   body.style.backgroundSize = room ? `${room.width * ROOM_SCALE * 2}px ${room.height * ROOM_SCALE * 2}px` : '';
 }
 
-const VIEW_TITLES = { hof: 'HALL OF FAME', dex: 'POKÉDEX', ach: 'LOGROS' };
+const VIEW_TITLES = { hof: 'HALL OF FAME', dex: 'POKÉDEX', ach: 'LOGROS', stats: 'ESTADÍSTICAS' };
 
 function renderViews() {
+  ui.modal.dataset.view = state.view;
   for (const b of ui.views.querySelectorAll('.hof-view')) {
     b.setAttribute('aria-selected', String(b.dataset.view === state.view));
   }
@@ -363,6 +365,42 @@ function renderDex(game) {
     grid.append(card);
   }
   ui.list.append(grid);
+}
+
+// Estadísticas personales: cifras y listas, calculadas al abrir (runner/personal-stats.js).
+function renderStats(game) {
+  const model = personalStats(state.games.map((g) => ({ ...g, ...state.data[g.id] })), { today: today() });
+  ui.note.textContent = ''; // la nota va al final de la lista: en el móvil deja sitio a las cifras
+  ui.detail.hidden = true;
+  ui.list.hidden = false;
+  ui.list.replaceChildren();
+  for (const block of statsBlocks(model, { gameId: game?.id, date: (d) => prettyDate(d, shortFmt) })) {
+    const section = el('section', 'hof-pstats-block');
+    if (block.title) section.append(el('h3', 'hof-pstats-title', block.title));
+    if (block.empty) {
+      section.append(el('p', 'hof-pstats-empty', block.empty));
+    } else {
+      const tiles = el('div', 'hof-pstats');
+      for (const t of block.tiles) tiles.append(statBox(t.value, t.label));
+      section.append(tiles);
+      if (block.mons.length) {
+        section.append(el('h4', 'hof-pstats-sub', 'POKÉMON CON MÁS VICTORIAS'));
+        const list = el('ol', 'hof-pstats-mons');
+        for (const mon of block.mons) {
+          const item = el('li', 'hof-pstats-mon');
+          const sprite = spriteNode({ species: mon.name, sprite: mon.sprite });
+          if (sprite.tagName === 'IMG') sprite.alt = ''; // el nombre va escrito al lado
+          item.append(sprite, el('span', 'hof-pstats-name', mon.name), el('span', 'hof-pstats-count', mon.count));
+          list.append(item);
+        }
+        section.append(list);
+      }
+    }
+    ui.list.append(section);
+  }
+  if (!model.total.wins) return;
+  const since = model.since ? `desde el ${prettyDate(model.since, shortFmt).toLowerCase()}, cuando el launcher empezó a guardar el historial` : 'desde que el launcher guarda el historial';
+  ui.list.append(el('p', 'hof-pstats-empty', `Las victorias salen de tus contadores. Las mejores rachas, los turnos y los Pokémon cuentan ${since}.`));
 }
 
 /** Aviso de logros nuevos: se calcula una vez por apertura de la ventana y se repinta igual. */
@@ -572,8 +610,8 @@ function renderAchievements() {
 
 function renderWarnings(game) {
   if (!ui.warning) return;
-  // En Logros cuentan todos los dailies; en las otras vistas, el de la pestaña.
-  const shown = state.view === 'ach' || !game ? state.games : [game];
+  // En Logros y Estadísticas cuentan todos los dailies; en las otras vistas, el de la pestaña.
+  const shown = state.view === 'ach' || state.view === 'stats' || !game ? state.games : [game];
   // En la web (no en la app de escritorio) el aviso de ROM desconocida dice «Recarga la página».
   const list = readWarnings(shown.map((g) => ({ name: g.name, ...state.data[g.id] })), { web: !isDesktop() });
   ui.warning.textContent = list.join(' ');
@@ -606,6 +644,7 @@ function render() {
   renderBackground(state.view === 'ach' ? null : game);
   if (state.view === 'ach') { renderAchievements(); return; }
   if (state.view === 'dex' && game) { renderDex(game); return; }
+  if (state.view === 'stats' && game) { renderStats(game); return; }
   if (!game) { ui.list.replaceChildren(el('p', 'hof-empty', 'No hay dailies en el catálogo.')); return; }
   const data = state.data[game.id];
   const hof = hallOfFame(data.history, game.manifest, data.stats);
