@@ -21,12 +21,10 @@ El historial guardado no se reescribe en ningún caso.
 
 ## Orden para publicar
 
-`catalog.json` sigue apuntando a los packs antiguos: se activa cuando las dos releases existan en `hortelanos-rooms`.
-
-1. Publicar `dailyred-v0.3.0` y `dailygold-v0.2.0` en `hortelanos-rooms` (ni borrador ni pre-release).
-2. `node scripts/gen-catalog-v2.mjs --activate dailyred,dailygold --since <día en que se fusiona en web>`. Cambia repo, protocolo y fecha a la vez.
-3. `node scripts/publish-pack.mjs dailyred` y `node scripts/publish-pack.mjs dailygold`: descargan las releases, las comprueban y sustituyen `games/`.
-4. CI en verde, fusionar y, después, etiquetar: el escritorio lleva el catálogo dentro, así que tienen que estar activados **antes** de compilar.
+1. Hecho: `dailyred-v0.3.0` y `dailygold-v0.2.0` publicadas en `hortelanos-rooms`.
+2. Hecho: `node scripts/gen-catalog-v2.mjs --activate dailyred,dailygold --since <día en que se fusiona en web, hora de España>`. Cambia repo, protocolo y fecha a la vez.
+3. Hecho: `node scripts/publish-pack.mjs dailyred` y `node scripts/publish-pack.mjs dailygold`: descargan las releases, las comprueban y sustituyen `games/`.
+4. Fusionar con la CI en verde y, después, etiquetar: el escritorio lleva el catálogo dentro, así que tienen que estar activados **antes** de compilar.
 
 ## Escritorio
 
@@ -36,3 +34,16 @@ El historial guardado no se reescribe en ningún caso.
 ## Pruebas
 
 `npm run test:web` (incluye `test:mixed-history`) y `npm run test:rust`.
+
+## Pendiente: numeración de especies en el ranking
+
+Decidido el 29/12/2026: se publica sin tocar el Worker y se arregla después.
+
+- **Qué pasa.** Desde la 3.2.1, los equipos de Red y Gold que recibe `POST /win` llevan los números de la expansión; los de antes (y los de quien siga en la 3.2.0) llevan los de Rojo Fuego. `SPECIES_MAX` es 411 para los dos juegos, así que se aceptan todos, y `/stats/pokemon` suma por número entre días: el 277 junta a Treecko y a Swellow. Además, un mismo día puede haber equipos de las dos ROM y solo cuenta el más enviado.
+- **A qué no afecta.** Victorias, puestos y rachas. El lanzador no consulta `/stats/pokemon`.
+- **No se pierde nada.** El equipo antiguo de cada fecha se puede recalcular con su semilla (`runner/team-preview.js`), así que los datos ya guardados se pueden clasificar después.
+- **Propuesta.**
+  1. El lanzador envía con el equipo la versión del pack (`content_version`), y `day_teams` la guarda en una columna nueva que forma parte de su clave.
+  2. `/stats/pokemon` convierte los equipos antiguos al número nacional con la tabla de `runner/species-id.js` antes de sumar.
+  3. Las filas sin versión se clasifican comparándolas con el equipo antiguo de esa fecha.
+  4. `SPECIES_MAX` de Red y Gold pasa a 386 para los equipos nuevos.

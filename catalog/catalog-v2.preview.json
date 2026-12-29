@@ -15,7 +15,7 @@
       "name": "Daily Gold",
       "boss": "GOLD",
       "blurb": "Un combate al d\u00eda contra GOLD.",
-      "contentVersion": "0.1.18",
+      "contentVersion": "0.2.0",
       "protocolId": "dailymax-conf-v1+status-v1",
       "packPath": "games/dailygold",
       "menu": {
@@ -28,14 +28,15 @@
         "repo": "elhortelanoo/hortelanos-rooms",
         "asset": "dailygold-content.zip",
         "tagPrefix": "dailygold-v"
-      }
+      },
+      "archiveSince": "2026-12-29"
     },
     {
       "id": "dailyred",
       "name": "Daily Red",
       "boss": "RED",
       "blurb": "Un combate al d\u00eda contra RED en la cima del monte.",
-      "contentVersion": "0.2.3",
+      "contentVersion": "0.3.0",
       "protocolId": "dailymax-conf-v1+status-v1",
       "packPath": "games/dailyred",
       "menu": {
@@ -48,7 +49,8 @@
         "repo": "elhortelanoo/hortelanos-rooms",
         "asset": "dailyred-content.zip",
         "tagPrefix": "dailyred-v"
-      }
+      },
+      "archiveSince": "2026-12-29"
     },
     {
       "id": "dailysteven",
