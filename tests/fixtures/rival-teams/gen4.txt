@@ -1,0 +1,56 @@
+Spiritomb (F) @ Spooky Plate
+Ability: Pressure
+EVs: 244 HP / 48 Atk / 204 SpA / 12 Spe
+Quiet Nature
+IVs: 30 Def / 30 SpA / 30 SpD / 30 Spe
+- Shadow Ball
+- Hidden Power [Fighting]
+- Shadow Sneak
+- Sucker Punch
+
+Roserade (F) @ Focus Sash
+Ability: Poison Point
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 30 Atk / 30 SpA / 30 Spe
+- Toxic Spikes
+- Sleep Powder
+- Leaf Storm
+- Hidden Power [Fire]
+
+Gastrodon (F) @ Leftovers
+Ability: Sticky Hold
+EVs: 252 HP / 16 Def / 240 SpD
+Careful Nature
+- Curse
+- Waterfall
+- Earthquake
+- Recover
+
+Lucario (M) @ Life Orb
+Ability: Inner Focus
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Swords Dance
+- Close Combat
+- Extreme Speed
+- Ice Punch
+
+Milotic (F) @ Choice Specs
+Ability: Marvel Scale
+EVs: 4 HP / 252 SpA / 252 Spe
+Timid Nature
+IVs: 30 Atk / 30 SpA
+- Hydro Pump
+- Surf
+- Ice Beam
+- Hidden Power [Grass]
+
+Garchomp (F) @ Lum Berry
+Ability: Sand Veil
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Swords Dance
+- Dragon Claw
+- Earthquake
+- Fire Fang
