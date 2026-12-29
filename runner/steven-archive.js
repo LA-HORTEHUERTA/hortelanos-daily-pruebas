@@ -5,7 +5,7 @@ export const STEVEN_ARCHIVE_FORMAT = 'steven-expansion-v1';
 const MON_BYTES = 216;
 const PARTY_SIZE = 6;
 const NAME_BYTES = 24;
-const NATURES = [
+export const NATURES = [
   'Fuerte', 'Huraña', 'Audaz', 'Firme', 'Pícara', 'Osada', 'Dócil', 'Plácida', 'Agitada', 'Floja',
   'Miedosa', 'Activa', 'Seria', 'Alegre', 'Ingenua', 'Modesta', 'Afable', 'Mansa', 'Tímida', 'Alocada',
   'Serena', 'Amable', 'Grosera', 'Cauta', 'Rara',

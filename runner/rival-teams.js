@@ -5,6 +5,7 @@
 import { RIVAL_TEAMS } from './rival-teams-data.js';
 import { frontSpritePath } from './front-sprites.js';
 import { copyText } from '../shell/feedback.js';
+import { lang } from '../shared/i18n.js';
 
 export const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']; // orden de Showdown
 const STAT_EN = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
@@ -79,7 +80,7 @@ function monCard(doc, mon, spriteSet) {
     head.append(img);
   }
   const title = element(doc, 'div');
-  const name = element(doc, 'p', 'rival-name', mon.species.es);
+  const name = element(doc, 'p', 'rival-name', mon.species[lang()]);
   if (mon.gender) {
     const gender = element(doc, 'span', 'rival-gender', mon.gender === 'M' ? ' ♂' : ' ♀');
     gender.setAttribute('aria-label', mon.gender === 'M' ? ' macho' : ' hembra');
@@ -90,9 +91,9 @@ function monCard(doc, mon, spriteSet) {
 
   const facts = element(doc, 'dl', 'rival-facts');
   for (const [term, value] of [
-    ['Objeto', mon.item?.es ?? 'Ninguno'],
-    ['Habilidad', mon.ability.es],
-    ['Naturaleza', mon.nature.es],
+    ['Objeto', mon.item?.[lang()] ?? 'Ninguno'],
+    ['Habilidad', mon.ability[lang()]],
+    ['Naturaleza', mon.nature[lang()]],
     ['EVs', evsText(mon.evs)],
     ['IVs', ivsText(mon.ivs)],
   ]) {
@@ -103,7 +104,7 @@ function monCard(doc, mon, spriteSet) {
 
   const moves = element(doc, 'ul', 'rival-moves');
   moves.append(...mon.moves.map((m) => element(doc, 'li', '',
-    m.en === HIDDEN_POWER ? `${m.es} · ${hiddenPowerType(mon.ivs).es}` : m.es)));
+    m.en === HIDDEN_POWER ? `${m[lang()]} · ${hiddenPowerType(mon.ivs)[lang()]}` : m[lang()])));
 
   card.append(head, facts, moves);
   return card;

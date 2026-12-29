@@ -34,6 +34,9 @@ import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './arc
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { archiveCacheKey, dropOldArchiveCaches, isFromPreviousRom, previousRomText } from './archive-origin.js';
 import { teamView } from './history-view.js';
+import { summaryInLang } from './names-es.js';
+import { applyI18n } from '../shared/i18n.js';
+import { mountLangSwitch } from '../shared/lang-switch.js';
 import { mountRivalTeams } from './rival-teams.js';
 import { spindaPixels } from './sprite-variant.js';
 import { LEGACY_EXPANSION_GAMES } from './legacy/games.js';
@@ -50,6 +53,8 @@ const isExpansionGame = () => isExpansionPack(manifest);
 
 const $ = (id) => document.getElementById(id);
 const app = document.querySelector('.app');
+applyI18n();
+const langSwitch = mountLangSwitch(document.getElementById('lang-switch'));
 const screen = $('screen');
 const ui = {
   play: $('play'),
@@ -172,6 +177,8 @@ function volumeKey() {
 function setState(state) {
   app.dataset.state = state;
   const playing = state === 'playing';
+  // Cambiar de idioma recarga: con una partida en marcha (o cargando) sería abandonarla.
+  langSwitch.setDisabled(playing || state === 'loading');
   document.documentElement.classList.toggle('is-playing', playing); // bloquea el scroll en táctil (CSS)
   ui.sound.disabled = !playing;
   if (ui.volume) ui.volume.disabled = !playing;
@@ -880,7 +887,8 @@ function renderArchiveTeam(party) {
     ? []
     : previewTeamForSeed(archiveSeed, gameId).filter((m) => m.legendary).map((m) => m.id));
   ui.archiveTeam.hidden = false;
-  ui.archiveTeam.replaceChildren(...party.map((mon) => {
+  ui.archiveTeam.replaceChildren(...party.map((read) => {
+    const mon = isSteven ? summaryInLang(read) : read;
     const li = document.createElement('li');
     li.className = 'archive-mon';
     li.tabIndex = 0;

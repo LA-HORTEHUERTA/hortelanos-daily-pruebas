@@ -1,0 +1,44 @@
+/* Selector «ES | EN» (shared/lang-switch.js). Solo su aspecto: el sitio lo pone cada página. */
+.lang-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lang-note {
+  margin: 0;
+  max-width: 24em;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.lang-buttons {
+  flex: none;
+  display: flex;
+  border: 2px solid var(--lang-line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--lang-bg);
+}
+
+.lang-button {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  font: 700 13px/1 system-ui, sans-serif;
+  color: var(--lang-text);
+  background: transparent;
+  cursor: pointer;
+}
+
+.lang-button + .lang-button { border-left: 2px solid var(--lang-line); }
+.lang-button[aria-pressed="true"] { color: var(--lang-on-text); background: var(--lang-on); cursor: default; }
+.lang-button:disabled { opacity: 0.5; cursor: default; }
+.lang-button:focus-visible { outline: 3px solid var(--lang-focus); outline-offset: -3px; }
+
+@media (pointer: coarse) {
+  .lang-button { min-width: 44px; min-height: 44px; }
+}

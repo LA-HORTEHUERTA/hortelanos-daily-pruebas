@@ -45,8 +45,21 @@ import {
 } from './install-notice.js';
 import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
 import { initFeedback, feedbackOpen } from './feedback-ui.js';
+import { applyI18n } from '../shared/i18n.js';
+import { mountLangSwitch } from '../shared/lang-switch.js';
 
 window.__hortelanoShellReady = true;
+
+applyI18n();
+// Cambiar de idioma recarga: se vuelve al menú, sin la intro, con el mismo daily elegido.
+mountLangSwitch(document.getElementById('lang-switch'), {
+  beforeReload: () => {
+    try {
+      sessionStorage.setItem(SKIP_BOOT_KEY, '1');
+      if (games[selected]) sessionStorage.setItem(SELECTED_GAME_KEY, games[selected].id);
+    } catch { /* */ }
+  },
+});
 
 const bootLog = document.getElementById('boot-log');
 const bootSection = document.getElementById('boot');
