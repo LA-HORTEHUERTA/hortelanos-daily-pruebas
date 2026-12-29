@@ -203,11 +203,141 @@
     "gItemIcon_Nugget",
     "gItemIconPalette_Nugget"
    ]
+  },
+  "ultra_ball.png": {
+   "item": "ITEM_ULTRA_BALL",
+   "achievement": "fullHouseStreak (Pleno tras pleno)",
+   "image": "graphics/items/icons/ultra_ball.png",
+   "palette": "graphics/items/icon_palettes/ultra_ball.pal",
+   "symbols": [
+    "gItemIcon_UltraBall",
+    "gItemIconPalette_UltraBall"
+   ]
+  },
+  "max_revive.png": {
+   "item": "ITEM_MAX_REVIVE",
+   "achievement": "untouched (Ni un rasguño)",
+   "image": "graphics/items/icons/max_revive.png",
+   "palette": "graphics/items/icon_palettes/revive.pal",
+   "symbols": [
+    "gItemIcon_MaxRevive",
+    "gItemIconPalette_Revive"
+   ]
+  },
+  "bluk_berry.png": {
+   "item": "ITEM_BLUK_BERRY",
+   "achievement": "dateNye (Las uvas, después)",
+   "image": "graphics/items/icons/bluk_berry.png",
+   "palette": "graphics/items/icon_palettes/bluk_berry.pal",
+   "symbols": [
+    "gItemIcon_BlukBerry",
+    "gItemIconPalette_BlukBerry"
+   ]
+  },
+  "premier_ball.png": {
+   "item": "ITEM_PREMIER_BALL",
+   "achievement": "dateNewYear (Año nuevo, equipo nuevo)",
+   "image": "graphics/items/icons/premier_ball.png",
+   "palette": "graphics/items/icon_palettes/luxury_ball.pal",
+   "symbols": [
+    "gItemIcon_PremierBall",
+    "gItemIconPalette_LuxuryBall"
+   ]
+  },
+  "stardust.png": {
+   "item": "ITEM_STARDUST",
+   "achievement": "shinyWin (¿Has visto eso?)",
+   "image": "graphics/items/icons/stardust.png",
+   "palette": "graphics/items/icon_palettes/star.pal",
+   "symbols": [
+    "gItemIcon_Stardust",
+    "gItemIconPalette_Star"
+   ]
+  },
+  "max_potion.png": {
+   "item": "ITEM_MAX_POTION",
+   "achievement": "noLossStreak (Impecables)",
+   "image": "graphics/items/icons/large_potion.png",
+   "palette": "graphics/items/icon_palettes/max_potion.pal",
+   "symbols": [
+    "gItemIcon_LargePotion",
+    "gItemIconPalette_MaxPotion"
+   ]
+  },
+  "sacred_ash.png": {
+   "item": "ITEM_SACRED_ASH",
+   "achievement": "noLossAll (Nadie se queda atrás)",
+   "image": "graphics/items/icons/sacred_ash.png",
+   "palette": "graphics/items/icon_palettes/sacred_ash.pal",
+   "symbols": [
+    "gItemIcon_SacredAsh",
+    "gItemIconPalette_SacredAsh"
+   ]
+  },
+  "coin_case.png": {
+   "item": "ITEM_COIN_CASE",
+   "achievement": "itemsWon (Mochila de campeón)",
+   "image": "graphics/items/icons/coin_case.png",
+   "palette": "graphics/items/icon_palettes/coin_case.pal",
+   "symbols": [
+    "gItemIcon_CoinCase",
+    "gItemIconPalette_CoinCase"
+   ]
+  },
+  "tm01.png": {
+   "item": "ITEM_TM01",
+   "achievement": "movesWon (Repertorio)",
+   "image": "graphics/items/icons/tm_hm.png",
+   "palette": "graphics/items/icon_palettes/fighting_tm_hm.pal",
+   "symbols": [
+    "gItemIcon_TMHM",
+    "gItemIconPalette_FightingTMHM"
+   ]
+  },
+  "big_mushroom.png": {
+   "item": "ITEM_BIG_MUSHROOM",
+   "achievement": "monthWins (Mes de cosecha)",
+   "image": "graphics/items/icons/big_mushroom.png",
+   "palette": "graphics/items/icon_palettes/mushroom.pal",
+   "symbols": [
+    "gItemIcon_BigMushroom",
+    "gItemIconPalette_Mushroom"
+   ]
+  },
+  "tea.png": {
+   "item": "ITEM_TEA",
+   "achievement": "variantLoyal (Viejos conocidos, respaldo del sello)",
+   "image": "graphics/items/icons/tea.png",
+   "palette": "graphics/items/icon_palettes/tea.pal",
+   "symbols": [
+    "gItemIcon_Tea",
+    "gItemIconPalette_Tea"
+   ]
+  },
+  "vs_seeker.png": {
+   "item": "ITEM_VS_SEEKER",
+   "achievement": "everyWeekday (Siete días, siete victorias)",
+   "image": "graphics/items/icons/vs_seeker.png",
+   "palette": "graphics/items/icon_palettes/vs_seeker.pal",
+   "symbols": [
+    "gItemIcon_VSSeeker",
+    "gItemIconPalette_VSSeeker"
+   ]
+  },
+  "lava_cookie.png": {
+   "item": "ITEM_LAVA_COOKIE",
+   "achievement": "anniversary (Aniversario)",
+   "image": "graphics/items/icons/lava_cookie.png",
+   "palette": "graphics/items/icon_palettes/lava_cookie_and_letter.pal",
+   "symbols": [
+    "gItemIcon_LavaCookie",
+    "gItemIconPalette_LavaCookieAndLetter"
+   ]
   }
  },
  "rom": {
-  "dailyred-0.2.2": {
-   "table": "0x84679f0",
+  "dailyred-0.2.3": {
+   "table": "0x846bedc",
    "items": {
     "ITEM_MIRACLE_SEED": {
      "pixels": true,
@@ -286,13 +416,65 @@
      "palette": true
     },
     "ITEM_NUGGET": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_ULTRA_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MAX_REVIVE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BLUK_BERRY": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_PREMIER_BALL": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_STARDUST": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_MAX_POTION": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_SACRED_ASH": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_COIN_CASE": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_TM01": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_BIG_MUSHROOM": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_TEA": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_VS_SEEKER": {
+     "pixels": true,
+     "palette": true
+    },
+    "ITEM_LAVA_COOKIE": {
      "pixels": true,
      "palette": true
     }
    }
   },
-  "dailygold-0.1.17": {
-   "table": "0x8463464",
+  "dailygold-0.1.18": {
+   "table": "0x846e8e8",
    "items": {
     "ITEM_MIRACLE_SEED": {
      "pixels": true,
@@ -373,89 +555,56 @@
     "ITEM_NUGGET": {
      "pixels": true,
      "palette": true
-    }
-   }
-  },
-  "dailyred-0.2.1-instalador": {
-   "table": "0x846b4e4",
-   "items": {
-    "ITEM_MIRACLE_SEED": {
+    },
+    "ITEM_ULTRA_BALL": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_BERRY_POUCH": {
+    "ITEM_MAX_REVIVE": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_FIRE_STONE": {
+    "ITEM_BLUK_BERRY": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_LEFTOVERS": {
+    "ITEM_PREMIER_BALL": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_FRESH_WATER": {
+    "ITEM_STARDUST": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_SITRUS_BERRY": {
+    "ITEM_MAX_POTION": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_MASTER_BALL": {
+    "ITEM_SACRED_ASH": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_TOWN_MAP": {
+    "ITEM_COIN_CASE": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_BIG_PEARL": {
+    "ITEM_TM01": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_POKE_BALL": {
+    "ITEM_BIG_MUSHROOM": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_SOOTHE_BELL": {
+    "ITEM_TEA": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_STAR_PIECE": {
+    "ITEM_VS_SEEKER": {
      "pixels": true,
      "palette": true
     },
-    "ITEM_QUICK_CLAW": {
-     "pixels": true,
-     "palette": true
-    },
-    "ITEM_FULL_RESTORE": {
-     "pixels": true,
-     "palette": true
-    },
-    "ITEM_FOCUS_BAND": {
-     "pixels": true,
-     "palette": true
-    },
-    "ITEM_POKE_FLUTE": {
-     "pixels": true,
-     "palette": true
-    },
-    "ITEM_MOON_STONE": {
-     "pixels": true,
-     "palette": true
-    },
-    "ITEM_RARE_CANDY": {
-     "pixels": true,
-     "palette": true
-    },
-    "ITEM_CLEANSE_TAG": {
-     "pixels": true,
-     "palette": true
-    },
-    "ITEM_NUGGET": {
+    "ITEM_LAVA_COOKIE": {
      "pixels": true,
      "palette": true
     }

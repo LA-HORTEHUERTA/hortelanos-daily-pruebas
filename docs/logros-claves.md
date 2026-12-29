@@ -38,4 +38,38 @@ Notas:
 | 24 | `dateTuesday13` | Martes y 13 | global | — | sí | — | cleanse_tag.png | `date:tuesday13` |
 | 25 | `meta` | Vitrina | global | bronce 10, plata 25, oro 50, maestro 100 (oculto) | solo maestro | — | nugget.png | `meta:10` `meta:25` `meta:50` `meta:100` |
 
-Total: 25 familias y 116 claves con el catálogo actual (más los `secret:` que se consigan).
+Hasta la 3.2: 25 familias y 116 claves.
+
+## Familias nuevas (3.3.0, pendiente de aprobar por Javier)
+
+Van en la tabla antes de `meta`, con las mismas reglas. Ninguna clave de la lista anterior cambia; `meta` cuenta también estas, así que su fecha puede adelantarse (nunca perderse).
+
+| # | Familia | Nombre | Ámbito | Niveles (umbral) | Oculto | Desde | Icono | Claves emitidas |
+|---|---|---|---|---|---|---|---|---|
+| 26 | `fullHouseStreak` | Pleno tras pleno | global | bronce 2, plata 3, oro 7 | no | — | ultra_ball.png | `fullHouseStreak:2` `fullHouseStreak:3` `fullHouseStreak:7` |
+| 27 | `untouched` | Ni un rasguño: JEFE | por daily | — | sí | 2026-12-13 | max_revive.png | `untouched:dailygold` `untouched:dailyred` `untouched:dailysteven` `untouched:dailycintia` |
+| 28 | `dateNye` | Las uvas, después | global | — | sí | — | bluk_berry.png | `date:nye` |
+| 29 | `dateNewYear` | Año nuevo, equipo nuevo | global | — | sí | — | premier_ball.png | `date:newyear` |
+| 30 | `shinyWin` | ¿Has visto eso? | global | — | sí | — | stardust.png | `shinyWin` |
+| 31 | `noLossStreak` | Impecables: JEFE | por daily | bronce 2, plata 3, oro 5 | no | 2026-12-13 | max_potion.png | `noLossStreak:dailygold:2` `noLossStreak:dailygold:3` `noLossStreak:dailygold:5` `noLossStreak:dailyred:2` `noLossStreak:dailyred:3` `noLossStreak:dailyred:5` `noLossStreak:dailysteven:2` `noLossStreak:dailysteven:3` `noLossStreak:dailysteven:5` `noLossStreak:dailycintia:2` `noLossStreak:dailycintia:3` `noLossStreak:dailycintia:5` |
+| 32 | `noLossAll` | Nadie se queda atrás | global | — | no | 2026-12-13 | sacred_ash.png | `noLossAll` |
+| 33 | `itemsWon` | Mochila de campeón | global | bronce 10, plata 25, oro 50 | no | — | coin_case.png | `itemsWon:10` `itemsWon:25` `itemsWon:50` |
+| 34 | `movesWon` | Repertorio | global | bronce 50, plata 100, oro 200 | no | — | tm01.png | `movesWon:50` `movesWon:100` `movesWon:200` |
+| 35 | `monthWins` | Mes de cosecha | global | bronce 15, plata 40, oro 100 | no | — | big_mushroom.png | `monthWins:15` `monthWins:40` `monthWins:100` |
+| 36 | `variantLoyal` | Viejos conocidos: JEFE · VARIANTE | por variante visible | — | no | — | sello del rival (respaldo: tea.png) | `variantLoyal:dailysteven:aura` `variantLoyal:dailysteven:blasco` `variantLoyal:dailycintia:dp` `variantLoyal:dailycintia:pt` `variantLoyal:dailycintia:new` |
+| 37 | `everyWeekday` | Siete días, siete victorias: JEFE | por daily | — | no | — | vs_seeker.png | `everyWeekday:dailygold` `everyWeekday:dailyred` `everyWeekday:dailysteven` `everyWeekday:dailycintia` |
+| 38 | `anniversary` | Aniversario | global | bronce 1, plata 2, oro 3 (años, ocultos) | sí | — | lava_cookie.png | `anniversary:1` `anniversary:2` `anniversary:3` |
+
+Condiciones:
+- `fullHouseStreak`: plenos (todos los dailies ganados) en fechas seguidas.
+- `untouched`: victoria con todos los Pokémon a PS completos.
+- `date:nye` / `date:newyear`: victoria el 31/12 o el 1/1 (la clave del día).
+- `shinyWin`: victoria con `team[].shiny === true`, solo en dailies que nunca fueron de Rojo Fuego (Steven, Cintia y los que se añadan).
+- `noLossStreak`: victorias sin bajas en días seguidos. `noLossAll`: al menos una victoria sin bajas en cada daily (barra x/total).
+- `itemsWon` / `movesWon`: distintos en equipos ganadores. Los objetos se emparejan entre las dos ROM de Red y Gold (`runner/item-id.js`); lo que no tiene pareja no cuenta.
+- `monthWins`: victorias de todos los dailies en un mismo mes natural.
+- `variantLoyal`: 10 victorias contra la misma variante visible (barra x/10). Un sello por variante conocida en el historial.
+- `everyWeekday`: haber ganado ese daily en los siete días de la semana, sin que sean seguidos (barra x/7).
+- `anniversary`: jugar justo n años después de la primera fecha del historial (29/02 pasa a 28/02).
+
+Total: 38 familias y 160 claves con el catálogo actual (más los `secret:` que se consigan).

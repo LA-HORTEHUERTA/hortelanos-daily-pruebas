@@ -41,6 +41,19 @@ ITEMS = {
     'ITEM_RARE_CANDY': 'dateXmas (Turrón y Poké Balls)',
     'ITEM_CLEANSE_TAG': 'dateTuesday13 (Martes y 13)',
     'ITEM_NUGGET': 'meta (Vitrina)',
+    'ITEM_ULTRA_BALL': 'fullHouseStreak (Pleno tras pleno)',
+    'ITEM_MAX_REVIVE': 'untouched (Ni un rasguño)',
+    'ITEM_BLUK_BERRY': 'dateNye (Las uvas, después)',
+    'ITEM_PREMIER_BALL': 'dateNewYear (Año nuevo, equipo nuevo)',
+    'ITEM_STARDUST': 'shinyWin (¿Has visto eso?)',
+    'ITEM_MAX_POTION': 'noLossStreak (Impecables)',
+    'ITEM_SACRED_ASH': 'noLossAll (Nadie se queda atrás)',
+    'ITEM_COIN_CASE': 'itemsWon (Mochila de campeón)',
+    'ITEM_TM01': 'movesWon (Repertorio)',
+    'ITEM_BIG_MUSHROOM': 'monthWins (Mes de cosecha)',
+    'ITEM_TEA': 'variantLoyal (Viejos conocidos, respaldo del sello)',
+    'ITEM_VS_SEEKER': 'everyWeekday (Siete días, siete victorias)',
+    'ITEM_LAVA_COOKIE': 'anniversary (Aniversario)',
 }
 
 SIZE = 24

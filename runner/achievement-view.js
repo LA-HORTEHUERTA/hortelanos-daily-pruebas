@@ -6,10 +6,12 @@
 // - Un logro oculto entero (`def.hidden`, p. ej. las fechas) no sale hasta que se consigue.
 // - Un nivel oculto (`tier.hidden`) sin conseguir sale como «???»: sin número ni en los textos.
 // - Nunca se enseña una racha actual: `progress` de las rachas ya es la mejor.
-// - El sello de «Todos los caminos» es siempre el de una variante VISIBLE (nunca la `hideOnCard`).
+// - Los sellos de «Todos los caminos» y «Viejos conocidos» son siempre de una variante VISIBLE
+//   (nunca la `hideOnCard`). «Viejos conocidos» tiene un sello por variante, en la sección de su daily.
 
 import { ACHIEVEMENTS, buildContext, evaluateAll } from './achievements.js';
 import { visibleVariantIds } from './rival-variant.js';
+import { rivalStampView } from './rival-stamp.js';
 import { trainerPicFor } from './trainer-pics.js';
 
 /** Familia → icono (ruta relativa a runner/). `winsIn` y `variants` se resuelven por daily. */
@@ -33,6 +35,19 @@ export const ACHIEVEMENT_ICONS = {
   nightOwl: 'sprites/items/moon_stone.png',
   dateXmas: 'sprites/items/rare_candy.png',
   dateTuesday13: 'sprites/items/cleanse_tag.png',
+  fullHouseStreak: 'sprites/items/ultra_ball.png',
+  untouched: 'sprites/items/max_revive.png',
+  dateNye: 'sprites/items/bluk_berry.png',
+  dateNewYear: 'sprites/items/premier_ball.png',
+  shinyWin: 'sprites/items/stardust.png',
+  noLossStreak: 'sprites/items/max_potion.png',
+  noLossAll: 'sprites/items/sacred_ash.png',
+  itemsWon: 'sprites/items/coin_case.png',
+  movesWon: 'sprites/items/tm01.png',
+  monthWins: 'sprites/items/big_mushroom.png',
+  variantLoyal: 'sprites/items/tea.png', // solo si el sello de la variante no se puede dibujar
+  everyWeekday: 'sprites/items/vs_seeker.png',
+  anniversary: 'sprites/items/lava_cookie.png',
   meta: 'sprites/items/nugget.png',
 };
 
@@ -94,6 +109,10 @@ function variantSealDay(g) {
 }
 
 function iconFor(def, g) {
+  if (def.family === 'variantLoyal') {
+    const day = { rom: g.rom, rival: { v: g.id } };
+    if (rivalStampView(day, g.game.manifest)) return { kind: 'seal', day };
+  }
   if (def.family === 'winsIn') return { kind: 'trainer', path: trainerPicFor(g.id) };
   if (def.family === 'variants') return { kind: 'seal', day: variantSealDay(g) };
   return { kind: 'item', path: ACHIEVEMENT_ICONS[def.family] ?? null };
@@ -140,6 +159,7 @@ function buildCell(def, subject, entries) {
     keys: entries.map((e) => e.key),
   };
   if (def.scope === 'game') cell.gameId = subject.id;
+  if (def.scope === 'variant') cell.gameId = subject.game.id;
   const since = entries.find((e) => e.since)?.since ?? def.since;
   if (since) cell.since = since;
   return cell;
@@ -159,13 +179,15 @@ export function stampsView(games, histories, { today } = {}) {
   const perGame = new Map(ctx.games.map((g) => [g.id, { id: g.id, title: g.name, cells: [] }]));
   for (const def of ACHIEVEMENTS) {
     if (EXCLUDED.has(def.family)) continue;
-    const subjects = def.scope === 'game' ? ctx.games : [null];
+    const subjects = def.scope === 'game' ? ctx.games : def.scope === 'variant' ? def.subjects(ctx) : [null];
     for (const subject of subjects) {
       if (def.applies && !def.applies(ctx, subject)) continue;
-      const entries = all.filter((e) => e.family === def.family && (def.scope !== 'game' || e.gameId === subject.id));
+      const entries = all.filter((e) => e.family === def.family
+        && (def.scope !== 'game' || e.gameId === subject.id)
+        && (def.scope !== 'variant' || e.key === def.key(subject)));
       const cell = buildCell(def, subject, entries);
       if (!cell) continue;
-      (def.scope === 'game' ? perGame.get(subject.id) : global).cells.push(cell);
+      (cell.gameId ? perGame.get(cell.gameId) : global).cells.push(cell);
     }
   }
   return {

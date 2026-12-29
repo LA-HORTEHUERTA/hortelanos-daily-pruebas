@@ -6,8 +6,11 @@
 //   sale de la lista del catálogo, no está escrito: vale para cuatro dailies o para seis.
 // - Cada logro lleva un `key` estable (`firstTry:<daily>`, `complete`, `secret:<id>`), por si un día
 //   el servidor los enlaza con insignias. Con niveles, una clave por nivel (`familia:param:n`).
-// «Sin bajas» y «Por los pelos» leen `final.hp` y solo cuentan desde FINAL_SINCE (13/12/2026), cuando
-// existe `final`; antes no hay dato y no se inventa.
+// «Sin bajas», «Por los pelos», «Ni un rasguño», «Impecables» y «Nadie se queda atrás» leen
+// `final.hp` y solo cuentan desde FINAL_SINCE (13/12/2026), cuando existe `final`; antes no hay dato
+// y no se inventa.
+// Objetos, especies y movimientos se cuentan con un número común a las dos ROM de Red y Gold
+// (item-id.js, species-id.js).
 // Las variantes del rival cuentan solo las visibles (nunca la reservada con `hideOnCard`).
 //
 // Estructura (tabla declarativa):
@@ -23,7 +26,9 @@ import { rivalStampView } from './rival-stamp.js';
 import { dexFor, streaksFor } from './daily-dex.js';
 import { dailyOnly } from './history.js';
 import { teamView } from './history-view.js';
+import { legacyReaderFor, teamReaderForDay } from './history-team.js';
 import { speciesKey } from './species-id.js';
+import { itemKey } from './item-id.js';
 // Umbrales de los logros que dependen del tamaño del pool de equipos (especies distintas, victorias
 // con la misma especie), calibrados con el tamaño de los pools de hoy (unas 400-500 especies por daily).
 // FIJADOS: el umbral forma parte de la clave (`dex:<daily>:<n>`), así que no se cambian.
@@ -319,6 +324,89 @@ function winHourDate(ctx, from, to) {
 const firstWinDateWhere = (ctx, test) => allWinDates(ctx).find(test) ?? null;
 /** Día de la semana (0 = domingo) de 'YYYY-MM-DD', con la misma aritmética UTC a mediodía que weekOf. */
 const weekdayOf = (date) => new Date(`${date}T12:00:00Z`).getUTCDay();
+/** Primera victoria (desde FINAL_SINCE) que terminó con todo el equipo a PS completos. */
+function untouchedDate(g) {
+  return g.wonDates.find((d) => {
+    const hp = d >= FINAL_SINCE ? fullFinalHp(g.days[d]) : null;
+    return hp !== null && hp.every((m) => m.hp === m.max);
+  }) ?? null;
+}
+
+/**
+ * Objetos o movimientos distintos en equipos ganadores: la fecha en que cada uno aparece por
+ * primera vez, ordenadas (la longitud es el total; sirve con dateAtCount). `keysOf(mon, reader)`
+ * da los números comunes de un Pokémon; un día sin equipo no aporta nada.
+ */
+function distinctDates(ctx, name, keysOf) {
+  return cached(ctx, name, () => {
+    const first = new Map();
+    for (const g of ctx.games) {
+      for (const d of g.wonDates) {
+        const day = g.days[d];
+        if (!day.team) continue;
+        const reader = teamReaderForDay(day, g.manifest);
+        for (const mon of day.team) {
+          for (const key of keysOf(mon, reader)) {
+            if (key !== null && !(first.get(key) <= d)) first.set(key, d);
+          }
+        }
+      }
+    }
+    return [...first.values()].sort();
+  });
+}
+
+// Objeto sin dato (null) o sin objeto (false): no suma. Movimientos: mismo número en las dos ROM.
+const itemDates = (ctx) => distinctDates(ctx, 'items', (mon, reader) => [itemKey(reader, mon.item)]);
+const moveDates = (ctx) => distinctDates(ctx, 'moves', (mon) => mon.moves ?? []);
+
+/** Victorias (de todos los dailies) agrupadas por mes natural: una lista de fechas por mes. */
+function winMonths(ctx) {
+  return cached(ctx, 'months', () => {
+    const months = new Map();
+    for (const d of allWinDates(ctx)) {
+      const m = d.slice(0, 7);
+      if (!months.has(m)) months.set(m, []);
+      months.get(m).push(d);
+    }
+    return [...months.values()];
+  });
+}
+
+/** Día de la semana → ya ganado; la fecha es la de la victoria que completa los siete. */
+function everyWeekdayDate(g) {
+  const seen = new Set();
+  return g.wonDates.find((d) => seen.add(weekdayOf(d)).size === 7) ?? null;
+}
+
+/**
+ * ¿Puede este daily traer `team[].shiny`? Solo los que nunca fueron de Rojo Fuego (expansión desde
+ * siempre, también los que se añadan): los que empezaron en pokefirered no cuentan, ni en su ROM nueva.
+ */
+const countsShiny = (g) => legacyReaderFor(g.id) !== 'gen3-party';
+const shinyDate = (ctx) => ctx.games.filter(countsShiny)
+  .map((g) => g.wonDates.find((d) => g.days[d].team?.some((m) => m.shiny === true)))
+  .filter(Boolean).sort()[0] ?? null;
+
+/** La misma fecha `n` años después; el 29 de febrero pasa al 28 si ese año no es bisiesto. */
+function yearsLater(date, n) {
+  const year = Number(date.slice(0, 4)) + n;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const rest = date.slice(4);
+  return `${year}${rest === '-02-29' && !leap ? '-02-28' : rest}`;
+}
+
+/** Un sujeto por variante VISIBLE conocida de cada daily, con las fechas de las victorias contra ella. */
+function variantRivals(ctx) {
+  return cached(ctx, 'rivals', () => ctx.games.flatMap((g) => visibleVariants(ctx, g).ids.map((id) => {
+    // La ROM más reciente en la que esa variante es visible: da su etiqueta y su sello.
+    const rom = g.days[[...g.dates].reverse().find((d) => visibleVariantIds(g.days[d].rom, g.id).includes(id))].rom;
+    const label = variantInfo(rom, id, null, g.id)?.label ?? id;
+    return { game: g, id, rom, label, wins: g.wonDates.filter((d) => g.days[d].rival?.v === id) };
+  })));
+}
+const VARIANT_LOYAL_WINS = 10;
+
 /** Fechas (ordenadas) de los logros conseguidos, sin contar ninguna entrada `meta:*`. */
 const metaDates = (prior) => prior.filter((e) => e.done && !e.key.startsWith('meta:')).map((e) => e.date).sort();
 
@@ -587,6 +675,146 @@ export const ACHIEVEMENTS = [
     name: () => 'Martes y 13',
     desc: () => 'Gana un daily un martes y 13. Dicen que da mala suerte, pero a ti te ha salido redondo.',
     evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(8, 10) === '13' && weekdayOf(d) === 2),
+  },
+  {
+    family: 'fullHouseStreak',
+    scope: 'global',
+    tiers: [{ n: 2, tier: 'bronze' }, { n: 3, tier: 'silver' }, { n: 7, tier: 'gold' }],
+    key: (_, t) => `fullHouseStreak:${t.n}`,
+    name: () => 'Pleno tras pleno',
+    desc: (_, t) => `Gana todos los dailies el mismo día, ${t.n} días seguidos.`,
+    evaluate: (ctx, _, t) => dateAtCount(streakReachDates(fullHouseDates(ctx)), t.n),
+    progress: (ctx) => streakReachDates(fullHouseDates(ctx)).length,
+  },
+  {
+    family: 'untouched',
+    scope: 'game',
+    since: FINAL_SINCE,
+    hidden: true,
+    key: (g) => `untouched:${g.id}`,
+    name: (g) => `Ni un rasguño: ${g.boss || g.name}`,
+    desc: (g) => `Gana a ${g.boss || g.name} y termina con todos tus Pokémon con los PS al máximo.`,
+    evaluate: (ctx, g) => untouchedDate(g),
+  },
+  {
+    family: 'dateNye',
+    scope: 'global',
+    hidden: true,
+    key: () => 'date:nye',
+    name: () => 'Las uvas, después',
+    desc: () => 'Gana un daily un 31 de diciembre. Las campanadas pueden esperar un combate.',
+    evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(5) === '12-31'),
+  },
+  {
+    family: 'dateNewYear',
+    scope: 'global',
+    hidden: true,
+    key: () => 'date:newyear',
+    name: () => 'Año nuevo, equipo nuevo',
+    desc: () => 'Gana un daily un 1 de enero. Primer propósito del año, cumplido.',
+    evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(5) === '01-01'),
+  },
+  {
+    family: 'shinyWin',
+    scope: 'global',
+    hidden: true,
+    key: () => 'shinyWin',
+    name: () => '¿Has visto eso?',
+    desc: () => 'Gana un combate con un Pokémon variocolor en tu equipo.',
+    evaluate: (ctx) => shinyDate(ctx),
+  },
+  {
+    family: 'noLossStreak',
+    scope: 'game',
+    since: FINAL_SINCE,
+    tiers: [{ n: 2, tier: 'bronze' }, { n: 3, tier: 'silver' }, { n: 5, tier: 'gold' }],
+    key: (g, t) => `noLossStreak:${g.id}:${t.n}`,
+    name: (g) => `Impecables: ${g.boss || g.name}`,
+    desc: (g, t) => `Gana a ${g.boss || g.name} ${t.n} días seguidos sin que se debilite ningún Pokémon de tu equipo.`,
+    evaluate: (ctx, g, t) => dateAtCount(streakReachDates(noLossDates(ctx, g)), t.n),
+    progress: (ctx, g) => streakReachDates(noLossDates(ctx, g)).length,
+  },
+  {
+    family: 'noLossAll',
+    scope: 'global',
+    since: FINAL_SINCE,
+    key: () => 'noLossAll',
+    name: () => 'Nadie se queda atrás',
+    desc: () => 'Gana a cada jefe al menos una vez sin que se debilite ningún Pokémon de tu equipo.',
+    evaluate: (ctx) => {
+      const dates = ctx.games.map((g) => noLossDates(ctx, g)[0]);
+      return dates.length > 0 && dates.every(Boolean) ? dates.sort().at(-1) : null;
+    },
+    progress: (ctx) => ctx.games.filter((g) => noLossDates(ctx, g).length > 0).length,
+    total: (ctx) => ctx.games.length,
+  },
+  {
+    family: 'itemsWon',
+    scope: 'global',
+    tiers: [{ n: 10, tier: 'bronze' }, { n: 25, tier: 'silver' }, { n: 50, tier: 'gold' }],
+    key: (_, t) => `itemsWon:${t.n}`,
+    name: () => 'Mochila de campeón',
+    desc: (_, t) => `Gana con ${t.n} objetos distintos en manos de tus Pokémon.`,
+    evaluate: (ctx, _, t) => dateAtCount(itemDates(ctx), t.n),
+    progress: (ctx) => itemDates(ctx).length,
+  },
+  {
+    family: 'movesWon',
+    scope: 'global',
+    tiers: [{ n: 50, tier: 'bronze' }, { n: 100, tier: 'silver' }, { n: 200, tier: 'gold' }],
+    key: (_, t) => `movesWon:${t.n}`,
+    name: () => 'Repertorio',
+    desc: (_, t) => `Gana con equipos que sumen ${t.n} movimientos distintos.`,
+    evaluate: (ctx, _, t) => dateAtCount(moveDates(ctx), t.n),
+    progress: (ctx) => moveDates(ctx).length,
+  },
+  {
+    family: 'monthWins',
+    scope: 'global',
+    tiers: [{ n: 15, tier: 'bronze' }, { n: 40, tier: 'silver' }, { n: 100, tier: 'gold' }],
+    key: (_, t) => `monthWins:${t.n}`,
+    name: () => 'Mes de cosecha',
+    desc: (_, t) => `Suma ${t.n} victorias en un mismo mes entre todos los dailies.`,
+    // El primer mes que llega: los meses salen en orden.
+    evaluate: (ctx, _, t) => winMonths(ctx).map((m) => dateAtCount(m, t.n)).find(Boolean) ?? null,
+    progress: (ctx) => Math.max(0, ...winMonths(ctx).map((m) => m.length)),
+  },
+  {
+    family: 'variantLoyal',
+    scope: 'variant',
+    subjects: variantRivals,
+    key: (s) => `variantLoyal:${s.game.id}:${s.id}`,
+    name: (s) => `Viejos conocidos: ${s.game.boss || s.game.name} · ${s.label}`,
+    desc: (s) => `Gana ${VARIANT_LOYAL_WINS} veces a ${s.game.boss || s.game.name} en esta variante: ${s.label}.`,
+    evaluate: (ctx, s) => dateAtCount(s.wins, VARIANT_LOYAL_WINS),
+    progress: (ctx, s) => Math.min(s.wins.length, VARIANT_LOYAL_WINS),
+    total: () => VARIANT_LOYAL_WINS,
+  },
+  {
+    family: 'everyWeekday',
+    scope: 'game',
+    key: (g) => `everyWeekday:${g.id}`,
+    name: (g) => `Siete días, siete victorias: ${g.boss || g.name}`,
+    desc: (g) => `Gana a ${g.boss || g.name} en cada día de la semana, de lunes a domingo. No hace falta que sean seguidos.`,
+    evaluate: (ctx, g) => everyWeekdayDate(g),
+    progress: (ctx, g) => new Set(g.wonDates.map(weekdayOf)).size,
+    total: () => 7,
+  },
+  {
+    family: 'anniversary',
+    scope: 'global',
+    hidden: true,
+    tiers: [{ n: 1, tier: 'bronze', hidden: true }, { n: 2, tier: 'silver', hidden: true }, { n: 3, tier: 'gold', hidden: true }],
+    key: (_, t) => `anniversary:${t.n}`,
+    name: () => 'Aniversario',
+    desc: (_, t) => (t.n === 1
+      ? 'Juega justo un año después de tu primer día en el huerto.'
+      : `Juega justo ${t.n} años después de tu primer día en el huerto.`),
+    evaluate: (ctx, _, t) => {
+      if (ctx.playedDates.length === 0) return null;
+      const date = yearsLater(ctx.playedDates[0], t.n);
+      return ctx.playedDates.includes(date) ? date : null;
+    },
   },
   {
     family: 'meta',
