@@ -1,4 +1,3 @@
-import { autoFitText } from './fit-text.js';
 import { createBadges } from './badges.js';
 import { lang, locale, t } from './i18n.js';
 import {
@@ -66,7 +65,10 @@ function appendRankingItems(ol, entries, highlight, ctx = {}) {
     const li = document.createElement('li');
     li.className = 'ranking-item';
     const handle = entry.instagram || '';
-    if (highlight && handle === highlight) li.classList.add('is-you');
+    const isYou = Boolean(highlight) && handle === highlight;
+    if (isYou) li.classList.add('is-you');
+    // Medalla en los tres primeros (el número sigue en el texto, para el lector de pantalla).
+    if (entry.rank >= 1 && entry.rank <= 3) li.classList.add(`is-top-${entry.rank}`);
 
     const rank = document.createElement('span');
     rank.className = 'ranking-rank';
@@ -78,10 +80,17 @@ function appendRankingItems(ol, entries, highlight, ctx = {}) {
     who.title = t('ranking.viewProfile');
     const name = document.createElement('span');
     name.className = 'ranking-handle-name';
-    autoFitText(name);
     name.textContent = entry.display || formatInstagram(handle);
+    // Nunca se corta: uno largo va en letra algo menor y, si hace falta, en dos líneas.
+    name.classList.toggle('is-long', name.textContent.length > 18);
     // `photo: true` layers the player's picture over the coloured initial (404 ⇒ initial stays).
     who.append(createAvatar(handle, { photo: true }), name);
+    if (isYou) {
+      const you = document.createElement('span');
+      you.className = 'ranking-you';
+      you.textContent = t('ranking.you');
+      who.append(you);
+    }
     const badges = createBadges(entry.badges);
     if (badges) who.appendChild(badges);
     who.addEventListener('click', () => {

@@ -57,7 +57,6 @@
       muted
       loop
       playsinline
-      poster="assets/bg/emerald-intro-poster.jpg?v=3"
     >
       <source src="assets/bg/emerald-intro.webm?v=3" type="video/webm">
       <source src="assets/bg/emerald-intro.mp4?v=3" type="video/mp4">
@@ -366,11 +365,11 @@
             </div>
             <p class="love" data-i18n="shell.hechoCon">Hecho con todo el corazón por Hortelano</p>
             <footer class="site-foot">
-              <p class="beta-notice" id="beta-notice" data-i18n-in="beta-notice-copy:shell.betaCopia">
-                <strong class="beta-notice-title">HORTELANO'S DAILY · BETA TEST</strong>
-                <span class="beta-notice-copy">El juego está en fase beta de desarrollo: puede haber fallos y cambios.</span>
-                <span class="beta-notice-report" data-i18n-lead="shell.betaPregunta">¿Un fallo o una idea? <button type="button" class="beta-notice-link" id="feedback-open" data-i18n="shell.escribeme" aria-haspopup="dialog" aria-controls="feedback-modal">Escríbeme</button></span>
-              </p>
+              <section class="beta-notice" id="beta-notice" aria-labelledby="beta-notice-title">
+                <h3 class="beta-notice-title" id="beta-notice-title" data-i18n="shell.betaTitulo">Estamos en beta</h3>
+                <p class="beta-notice-copy" data-i18n="shell.betaCopia">Puede haber fallos y cambios. Si ves algo raro o tienes una idea, cuéntamela.</p>
+                <button type="button" class="beta-notice-button" id="feedback-open" data-i18n="shell.escribirHortelano" aria-haspopup="dialog" aria-controls="feedback-modal">Escribir a Hortelano</button>
+              </section>
               <p class="dev-credit">
                 <span data-i18n="shell.desarrollado">Desarrollado por</span>
                 <a href="https://github.com/unaisdev" target="_blank" rel="noopener noreferrer">unaisdev</a>
@@ -379,6 +378,10 @@
                 © 2026 El Hortelano · Fan project — not Nintendo.
                 Emerald opening used as backdrop.
               </p>
+              <p class="display-tech">
+                <span class="display-meta" id="display-meta"></span>
+                <a class="display-repo" id="display-repo" hidden target="_blank" rel="noopener noreferrer"></a>
+              </p>
             </footer>
           </div>
         </header>
@@ -386,20 +389,41 @@
         <div class="select-stage">
           <p class="tagline" data-i18n="shell.tagline">Todos los play-daily en un solo sitio.</p>
           <article class="select-display" id="select-display" aria-live="polite">
-            <div class="display-card">
-              <p class="display-kicker" data-i18n="shell.seleccionado">SELECCIONADO</p>
+            <div class="display-scene" id="display-scene" aria-hidden="true"></div>
+            <div class="display-info">
               <h2 class="display-name" id="display-name">—</h2>
-              <p class="display-boss" id="display-boss"></p>
-            </div>
-            <div class="display-copy">
-              <p class="display-blurb" id="display-blurb"></p>
-              <p class="display-meta" id="display-meta"></p>
-              <a class="display-repo" id="display-repo" hidden target="_blank" rel="noopener noreferrer"></a>
+              <ul class="display-tags" id="display-tags"></ul>
+              <p class="display-today" id="display-today">
+                <span><span data-i18n="shell.hoyDosPuntos">Hoy:</span> <strong class="display-attempt" id="display-attempt"></strong></span>
+                <span class="display-streak" id="display-streak" hidden></span>
+              </p>
+              <p class="display-today is-notice" id="display-notice" hidden></p>
             </div>
           </article>
 
           <ul class="trainer-rail" id="game-list" role="listbox" aria-label="Entrenadores" data-i18n-attr="aria-label:shell.entrenadores"></ul>
           <button type="button" class="play-btn" id="play-btn" data-i18n="shell.jugar">Jugar</button>
+          <section class="progress-nav" aria-labelledby="progress-nav-title">
+            <h3 class="progress-nav-title" id="progress-nav-title" data-i18n="shell.tuProgreso">Tu progreso</h3>
+            <div class="progress-tiles">
+              <button type="button" class="progress-tile" data-hof-view="hof" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/hall-of-fame.png" width="32" height="32" alt="">
+                <span class="progress-tile-label">Hall of Fame</span>
+              </button>
+              <button type="button" class="progress-tile" data-hof-view="dex" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/pokedex.png" width="16" height="16" alt="">
+                <span class="progress-tile-label">Pokédex</span>
+              </button>
+              <button type="button" class="progress-tile" data-hof-view="ach" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/logros.png" width="32" height="32" alt="">
+                <span class="progress-tile-label" data-i18n="shell.logros">Logros</span>
+              </button>
+              <button type="button" class="progress-tile" data-hof-view="stats" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/estadisticas.png" width="16" height="16" alt="">
+                <span class="progress-tile-label" data-i18n="shell.estadisticasBoton">Estadísticas</span>
+              </button>
+            </div>
+          </section>
         </div>
 
         <aside class="rank-stage" aria-label="Usuario y ranking" data-i18n-attr="aria-label:shell.usuarioYRanking">
@@ -442,10 +466,9 @@
 
           <section class="ranking-panel progress-panel" id="progress-panel" aria-labelledby="progress-title">
             <header class="ranking-head">
-              <h3 class="ranking-title" id="progress-title" data-i18n="shell.tuProgreso">Tu progreso</h3>
+              <h3 class="ranking-title" id="progress-title" data-i18n="shell.pasarProgreso">Pasar tu progreso</h3>
               <p class="ranking-status" data-device-text data-i18n="shell.guardadoPc">Guardado en este PC</p>
             </header>
-            <button type="button" class="ranking-tab hof-open" id="hof-open" aria-haspopup="dialog" aria-controls="hof-modal" data-i18n="shell.abrirHof">Hall of Fame · Pokédex · Logros · Estadísticas</button>
             <p class="progress-copy" data-device-text data-i18n="shell.pasarPc">Pásalo a otro PC con un archivo: estadísticas e historial de cada daily.</p>
             <p class="progress-copy progress-export-warning" data-device-text data-i18n="shell.noExportes">No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono.</p>
             <div class="ranking-tabs progress-actions">

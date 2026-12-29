@@ -1,4 +1,4 @@
-// Panel «Tu progreso» del menú: exportar, importar (con resumen y confirmación) y deshacer
+// Panel «Pasar tu progreso» del menú: exportar, importar (con resumen y confirmación) y deshacer
 // la última importación. La lógica está en runner/progress-transfer.js y el guardado en
 // ./progress-store.js.
 
@@ -39,6 +39,7 @@ const ui = {
 
 let getCatalog = () => [];
 let getLauncherVersion = () => null;
+let onChange = () => {}; // tras importar o deshacer
 let pending = null; // { plan, games } mientras el resumen está abierto
 let modalMode = 'import'; // 'import' | 'undo'
 
@@ -287,6 +288,7 @@ async function confirmImport() {
     const { applied, diskErrors } = await progress.applyImport(fresh, pending.games);
     const names = applied.map((id) => gameName(pending.games, id)).join(', ');
     closeModal();
+    onChange();
     setStatus(
       t('shell.importado', { names: names || t('shell.nada') }) + (diskErrors.length ? t('shell.discoNoEscrito') : ''),
       diskErrors.length ? 'warn' : 'ok',
@@ -363,6 +365,7 @@ async function confirmUndo() {
       return;
     }
     closeModal();
+    onChange();
     setStatus(t('shell.deshecha'), 'ok');
     await refreshUndo();
   } catch (err) {
@@ -377,7 +380,8 @@ export function progressModalOpen() {
   return Boolean(ui.modal?.open);
 }
 
-export function initProgressPanel({ catalog, launcherVersion }) {
+export function initProgressPanel({ catalog, launcherVersion, onChange: changed = () => {} }) {
+  onChange = changed;
   if (!ui.exportBtn || !ui.modal) return;
   // Táctil: el texto fijo del panel también habla de «dispositivo» (en escritorio no se toca nada).
   for (const node of document.querySelectorAll('[data-device-text]')) node.textContent = dev(node.textContent);
