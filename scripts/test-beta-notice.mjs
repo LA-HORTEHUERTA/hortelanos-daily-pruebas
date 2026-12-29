@@ -11,23 +11,22 @@ const manifest = JSON.parse(read('manifest.webmanifest'));
 let ok = 0;
 function test(name, fn) { fn(); ok += 1; console.log(`  ok  ${name}`); }
 
-const TITLE = "HORTELANO'S DAILY · BETA TEST";
-const COPY = 'El juego está en fase beta de desarrollo: puede haber fallos y cambios.';
+const TITLE = 'Estamos en beta';
+const COPY = 'Puede haber fallos y cambios. Si ves algo raro o tienes una idea, cuéntamela.';
 const foot = html.slice(html.indexOf('<footer class="site-foot">'), html.indexOf('</footer>'));
 
 test('aviso: título y texto exactos', () => {
-  assert.ok(foot.includes(`<strong class="beta-notice-title">${TITLE}</strong>`));
-  assert.ok(foot.includes(`<span class="beta-notice-copy">${COPY}</span>`));
+  assert.ok(new RegExp(`<h3 class="beta-notice-title"[^>]*>${TITLE}</h3>`).test(foot));
+  assert.ok(new RegExp(`<p class="beta-notice-copy"[^>]*>${COPY.replaceAll('.', '\\.')}</p>`).test(foot));
 });
-test('aviso: tras la frase beta, «¿Un fallo o una idea?» y el botón «Escríbeme» que abre el buzón', () => {
-  assert.ok(/¿Un fallo o una idea\? <button type="button" class="beta-notice-link" id="feedback-open"[^>]*aria-controls="feedback-modal">Escríbeme<\/button>/.test(foot));
+test('aviso: después del texto, el botón «Escribir a Hortelano» que abre el buzón', () => {
+  assert.ok(/<button type="button" class="beta-notice-button" id="feedback-open"[^>]*aria-controls="feedback-modal">Escribir a Hortelano<\/button>/.test(foot));
   assert.ok(html.includes('<dialog class="help-modal ig-onboard-modal feedback-modal" id="feedback-modal"'));
-  assert.ok(foot.indexOf('beta-notice-copy') < foot.indexOf('beta-notice-report'));
-  assert.ok(foot.indexOf('beta-notice-report') < foot.indexOf('dev-credit'));
+  assert.ok(foot.indexOf('beta-notice-copy') < foot.indexOf('beta-notice-button'));
+  assert.ok(foot.indexOf('beta-notice-button') < foot.indexOf('dev-credit'));
 });
-test('css: en táctil el botón «Escríbeme» mide 44 px como mínimo', () => {
-  const m = css.match(/@media \(pointer: coarse\) \{[^@]*?\.beta-notice-link \{[^}]*\}/);
-  assert.ok(m && /min-height: 44px/.test(m[0]));
+test('css: el botón del aviso mide 44 px como mínimo', () => {
+  assert.ok(/\.beta-notice-button \{[^}]*min-height: 44px/.test(css));
 });
 test('aviso: va el primero del bloque de créditos, antes de «Desarrollado por» y del © ', () => {
   const at = (s) => foot.indexOf(s);
@@ -60,9 +59,9 @@ test('css: la caja del logo manda en el tamaño y la etiqueta cuelga del borde, 
   assert.ok(/\.brand-logo-box \{\s*order: 1;[^}]*width: 64px/.test(css));
   assert.ok(/\.brand-logo-box \{ width: 48px; \}/.test(css));
 });
-test('css: letra del aviso legible (12–13 px) y que el texto largo parta línea', () => {
-  assert.ok(/\.beta-notice-title \{[^}]*font-size: 13px/.test(css));
-  assert.ok(/\.beta-notice-copy \{[^}]*font-size: 12px/.test(css));
+test('css: letra del aviso legible (14 px o más) y que el texto largo parta línea', () => {
+  assert.ok(/\.beta-notice-title \{[^}]*font-size: 18px/.test(css));
+  assert.ok(/\.beta-notice-copy \{[^}]*font-size: 14px/.test(css));
   assert.ok(/\.beta-notice \{[^}]*max-width: min\(100%, 42ch\)/.test(css));
 });
 

@@ -33,6 +33,15 @@ shell/assets/bg/bg-gen3*.png — Pokémon Showdown Gen3 plates (fallback/poster 
 - pokedex.png — pret/pokefirered `graphics/object_events/pics/misc/pokedex.png` (16x16)
 - estadisticas.png — drawn for this project (16x16)
 
+Ranking and daily card
+----------------------
+- shell/assets/medalla.png — first-place medal (20x28), supplied with the menu redesign; the silver and
+  bronze ones are the same file tinted with CSS.
+- shell/assets/fonts/numeros-Jersey10.woff2 — digits of Jersey 10, SIL Open Font License 1.1
+  (see numeros-Jersey10.OFL.txt).
+- The trainers and rooms on the card are the ones already in runner/sprites/trainers/ and
+  runner/backgrounds/hall-of-fame/.
+
 Logo
 ----
 shell/assets/logo.jpg — generated title card for Hortelano's Daily (fan project).
