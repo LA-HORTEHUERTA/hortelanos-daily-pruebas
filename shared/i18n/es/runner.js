@@ -41,6 +41,7 @@ export default {
   archiveDate: 'Fecha',
   archiveView: 'Ver equipo',
   archiveFight: 'Luchar',
+  archiveLock: 'Podrás cambiar de fecha cuando termine la partida.',
   exitWarning: 'Si sales ahora, el combate de hoy contará como derrota.',
   exitStay: 'Seguir jugando',
   exitLeave: 'Salir',

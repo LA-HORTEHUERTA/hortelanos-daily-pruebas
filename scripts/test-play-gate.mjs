@@ -58,4 +58,11 @@ const setup = () => {
   assert.match(app, /playGate\.during\(\(\) => loadArchiveParty\(/);
   assert.equal(app.match(/loadArchiveParty\(/g).length, 1);
 }
+{ // y al revés: con una partida en marcha ni se cambia la fecha ni se genera nada
+  const app = readFileSync(new URL('../runner/app.js', import.meta.url), 'utf8');
+  assert.match(app, /return \['loading', 'playing'\]\.includes\(app\.dataset\.state\);/);
+  assert.match(app, /async function showArchivePreview\(\) \{\s*if \(!archiveEnabled\(\) \|\| gameRunning\(\)\) return;/);
+  assert.match(app, /function setState\(state\) \{\s*app\.dataset\.state = state;[^}]*showArchiveLock\(\);/, 'se bloquea y se libera con cada cambio de estado');
+  assert.equal(app.match(/archivePreview\.disabled = /g).length, 1, 'el botón solo se toca en un sitio');
+}
 console.log('play-gate: ok');

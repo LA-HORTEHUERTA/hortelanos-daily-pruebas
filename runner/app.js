@@ -88,6 +88,7 @@ const ui = {
   archive: $('archive'),
   archiveDate: $('archive-date'),
   archivePreview: $('archive-preview'),
+  archiveLock: $('archive-lock'),
   archiveFight: $('archive-fight'),
   archiveStatus: $('archive-status'),
   archiveTeam: $('archive-team'),
@@ -163,6 +164,26 @@ function setFightReady(ready) {
   fightReady = ready;
   showPlayGate();
 }
+
+// Y al revés: con una partida en marcha no se generan equipos pasados. La fecha y «Ver equipo» se
+// desactivan al empezar y vuelven solos al terminar.
+let previewBusy = false;
+
+function gameRunning() {
+  return ['loading', 'playing'].includes(app.dataset.state);
+}
+
+function showArchiveLock() {
+  const locked = gameRunning();
+  ui.archiveDate.disabled = locked;
+  ui.archivePreview.disabled = locked || previewBusy;
+  ui.archiveLock.hidden = !locked;
+}
+
+function setPreviewBusy(busy) {
+  previewBusy = busy;
+  showArchiveLock();
+}
 let titleDate = null;
 let PHASE;
 let RESULT;
@@ -199,6 +220,7 @@ function setState(state) {
   // Cambiar de idioma recarga: con una partida en marcha (o cargando) sería abandonarla.
   langSwitch.setDisabled(playing || state === 'loading');
   document.documentElement.classList.toggle('is-playing', playing); // bloquea el scroll en táctil (CSS)
+  showArchiveLock();
   ui.sound.disabled = !playing;
   if (ui.volume) ui.volume.disabled = !playing;
   ui.fullscreen.disabled = !playing || !canFullscreen();
@@ -1016,7 +1038,7 @@ function renderSavedTeam(team) {
 let archiveRequest = 0;
 
 async function showArchivePreview() {
-  if (!archiveEnabled()) return;
+  if (!archiveEnabled() || gameRunning()) return;
   const date = selectedArchiveDate();
   const requestId = ++archiveRequest;
   if (!date) {
@@ -1038,7 +1060,7 @@ async function showArchivePreview() {
     if (team) renderSavedTeam(team);
     else ui.archiveTeam.hidden = true;
     ui.archiveStatus.textContent = previousRomText(date, manifest.name, Boolean(team));
-    ui.archivePreview.disabled = false;
+    setPreviewBusy(false);
     return;
   }
 
@@ -1054,7 +1076,7 @@ async function showArchivePreview() {
 
   ui.archiveTeam.hidden = true;
   ui.archiveStatus.textContent = t('runner.generating');
-  ui.archivePreview.disabled = true;
+  setPreviewBusy(true);
   try {
     const party = await playGate.during(() => loadArchiveParty(archiveSeed));
     if (requestId !== archiveRequest) return;
@@ -1085,7 +1107,7 @@ async function showArchivePreview() {
     setFightReady(true);
     ui.archiveStatus.textContent = t('runner.summaryFailed', { error: err?.message || err });
   } finally {
-    if (requestId === archiveRequest) ui.archivePreview.disabled = false;
+    if (requestId === archiveRequest) setPreviewBusy(false);
   }
 }
 

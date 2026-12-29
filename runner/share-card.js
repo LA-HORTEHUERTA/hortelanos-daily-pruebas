@@ -1,7 +1,8 @@
 // Tarjeta para compartir (paso 10b/c): una victoria dibujada como imagen 9:16 de 1080×1920.
 // Solo victorias. Estilo pixel art de GBA (Gen 3): se dibuja a 270×480 con una paleta corta,
 // sin degradados ni brillos, y se amplía ×4 sin suavizado. El marco (ventana de diálogo de
-// GBA) y el cartel «DÍA N» (amarillo con contorno azul) se dibujan aquí, en código.
+// GBA) y el cartel «DÍA N» (amarillo con contorno azul) se dibujan aquí, en código. La única
+// excepción es el logo de abajo: es el PNG original, pegado al final como una pegatina, ya a 1080×1920.
 //
 // cardModel() es puro (se prueba en node); renderShareCard() necesita un documento con canvas.
 
@@ -9,7 +10,7 @@ import { spindaPixels } from './sprite-variant.js';
 import { drawText, textWidth, GLYPH_H } from './pixel-font.js';
 import { hofRoomFor, ROOM_SCALE } from './hof-backgrounds.js';
 import { trainerPicFor } from './trainer-pics.js';
-import { SEAL_SIZE, loadSealImages, sealPixels } from './rival-stamp.js';
+import { SEAL_SIZE, loadSealImages, opaqueBox, sealPixels } from './rival-stamp.js';
 import { bossName } from './rival-variant.js';
 import { t } from '../shared/i18n.js';
 
@@ -41,8 +42,10 @@ export const PAL = {
 // a 5 bits. Sale una paleta igual de corta que la sala (≤16 colores), sin degradados.
 export const ROOM_DARKEN = 0.6;
 
-// Sello con el logo (scripts/make-logo-stamp.py lo deja a 64 px y en la paleta de la tarjeta).
-export const STAMP = { path: 'brand/logo-stamp.png', cx: 228, cy: 441, angle: -7, wear: 0.07 };
+// Pegatina con el logo original (el del menú, 615×640), sin pixelar. Medidas en px de la tarjeta
+// (270×480), aunque se pega sobre la imagen ya ampliada: `height` es el alto del logo y `border`, el
+// filete blanco que lo rodea.
+export const STAMP = { path: '../shell/assets/logo-hortelano.png', cx: 228, cy: 438.5, angle: -7, height: 56, border: 1.25 };
 
 // Sello de la variante del rival (fase B): arriba a la derecha, donde no hay nada, girado hacia el
 // otro lado que el logo. El cartel «DÍA N» está centrado y crece con las cifras: el sello solo se
@@ -68,6 +71,14 @@ export function bannerRect(text) {
   return { left, top: 12, right: left + w, bottom: 12 + h };
 }
 
+/**
+ * Cuánto sube el cartel cuando es tan ancho («MODO LLORÓN») que sus letras quedan encima del
+ * entrenador, para que la cabeza no las pise. El resto de la tarjeta no se mueve.
+ */
+export function bannerLift(text) {
+  return bannerRect(text).left + BANNER_PAD / 2 < 66 ? 8 : 0;
+}
+
 /** ¿Cabe el sello a la derecha del cartel, sin tocarlo? (con 2 px de aire) */
 export function rivalSealFits(bannerText) {
   return rivalSealBox().left >= bannerRect(bannerText).right + 2;
@@ -80,19 +91,24 @@ export const SERIES_HANDLE = '@ELHORTELANOO';
  * Disposición vertical de la tarjeta (la misma que usa renderShareCard): dónde acaba el panel del
  * nombre del último Pokémon y dónde caen el sello y la firma. Pura, para poder probarla.
  */
-export function cardLayout(stampSize = { width: 55, height: 56 }) {
+export function cardLayout(logo = { width: 615, height: 640 }) {
   const bannerH = (GLYPH_H - 2) * BANNER_SCALE + 6 + 16;
   const winY = 12 + bannerH + 6 + (GLYPH_H * 2 + 4) + (GLYPH_H + 2) + (GLYPH_H + 8);
   const cellH = 98;
   const winH = 16 + cellH * 3;
   const lastPlateBottom = winY + 8 + 2 * cellH + 65 + 26;
   const a = (Math.abs(STAMP.angle) * Math.PI) / 180;
-  const box = Math.ceil(stampSize.width * Math.cos(a) + stampSize.height * Math.sin(a)) + 2;
+  // Caja de la pegatina ya girada, con su filete (sin contar la sombra).
+  const sw = (STAMP.height * logo.width) / logo.height + 2 * STAMP.border;
+  const sh = STAMP.height + 2 * STAMP.border;
+  const boxW = sw * Math.cos(a) + sh * Math.sin(a);
+  const boxH = sw * Math.sin(a) + sh * Math.cos(a);
   return {
     winY, winH, cellH, lastPlateBottom,
-    stampTop: Math.round(STAMP.cy - box / 2),
-    stampBottom: Math.round(STAMP.cy - box / 2) + box,
-    stampLeft: Math.round(STAMP.cx - box / 2),
+    stampTop: STAMP.cy - boxH / 2,
+    stampBottom: STAMP.cy + boxH / 2,
+    stampLeft: STAMP.cx - boxW / 2,
+    stampRight: STAMP.cx + boxW / 2,
     seriesY: CARD_H - 10,
     rivalSeal: rivalSealBox(),
   };
@@ -102,6 +118,9 @@ export function cardLayout(stampSize = { width: 55, height: 56 }) {
 // empieza hacia x = STAMP.cx − 40).
 export const FOOT_X = 96;
 export const FOOT_W = 168;
+// Un @ a tamaño 1 puede pasarse de FOOT_W: los 30 caracteres de Instagram ocupan 185 px como mucho, y el
+// panel se ensancha con ellos sin llegar al logo.
+export const HANDLE_MAX_W = 186;
 
 /**
  * Ajusta un texto al ancho `maxW`: prueba los tamaños de `scales` en orden y, si ni con el último
@@ -117,9 +136,36 @@ export function fitText(str, maxW, scales = [2, 1]) {
   return { text: t, scale };
 }
 
-/** El @ del jugador a tamaño 2 si cabe en `maxW`; si no, a tamaño 1, recortado si hace falta. */
+/** El @ del jugador a tamaño 2 si cabe en `maxW`; si no, a tamaño 1, que puede llegar a HANDLE_MAX_W. */
 export function fitHandle(handle, maxW) {
-  return fitText(handle, maxW, [2, 1]);
+  const big = fitText(handle, maxW, [2, 1]);
+  return big.scale === 2 ? big : fitText(handle, HANDLE_MAX_W, [1]);
+}
+
+/** Ancho del panel del pie para ese @ (ya ajustado) o sin él. */
+export function footPlateW(handle = null) {
+  const w = handle ? textWidth(handle.text) * handle.scale : 0;
+  return Math.max(FOOT_W + 12, w + 5);
+}
+
+// Entrenador de la cabecera: x de su imagen de 64×64.
+const TRAINER_X = 14;
+const SPRITE_GAP = 3; // aire entre la figura y el texto
+
+/**
+ * Cabecera con el jefe a la izquierda y su compañero a la derecha. `boss` y `partner` son las cajas
+ * de píxeles opacos (opaqueBox) de sus imágenes, dibujadas a tamaño real. El compañero queda a la
+ * misma distancia del borde que el jefe y con los pies en la misma línea; el texto va entre las dos figuras.
+ */
+export function pairLayout(boss, partner) {
+  const partnerX = CARD_W - (TRAINER_X + boss.x) - (partner.x + partner.w);
+  const left = TRAINER_X + boss.x + boss.w + SPRITE_GAP;
+  const right = partnerX + partner.x - SPRITE_GAP;
+  return {
+    partnerX,
+    partnerDy: boss.y + boss.h - (partner.y + partner.h),
+    text: { cx: Math.round((left + right) / 2), w: right - left },
+  };
 }
 
 // Hueco del texto de la cabecera dentro de su panel (x 30–240): a la derecha del entrenador
@@ -130,9 +176,8 @@ export function headerTextBox(hasTrainer) {
   return { cx: Math.round((left + right) / 2), w: right - left };
 }
 
-/** Las tres líneas de la cabecera (juego, contra quién, fecha), ya ajustadas al hueco. */
-export function headerLines(model, hasTrainer) {
-  const box = headerTextBox(hasTrainer);
+/** Las tres líneas de la cabecera (juego, contra quién, fecha), ya ajustadas al hueco (`box`). */
+export function headerLines(model, hasTrainer, box = headerTextBox(hasTrainer)) {
   return {
     cx: box.cx,
     w: box.w,
@@ -190,6 +235,17 @@ export function stampPixels(src, angle, seed, wear = STAMP.wear) {
 export function darkenColor([r, g, b], amount = ROOM_DARKEN, base = [0x20, 0x30, 0x50]) {
   const mix = (c, k) => Math.round((c * (1 - amount) + k * amount) / 8) * 8;
   return [mix(r, base[0]), mix(g, base[1]), mix(b, base[2])];
+}
+
+/**
+ * Imagen del compañero con el que se ganó ese día (AURA o BLASCO en STEVEN), o null si el día no lo
+ * trae. Sale de las imágenes de entrenador del sello, quitando la del jefe.
+ */
+export function partnerPicFor(rival, gameId) {
+  if (rival?.onCard !== true) return null;
+  const boss = [trainerPicFor(gameId), `sprites/trainers/${gameId}.png`];
+  const others = (rival.parts ?? []).filter((p) => p.kind === 'trainer' && !boss.includes(p.path));
+  return others.length === 1 ? others[0].path : null;
 }
 
 const MONTHS = t('tarjeta.months').split(' ');
@@ -270,10 +326,13 @@ export function cardModel(entry, { game, instagram = null, final = null }) {
     })),
     room: hofRoomFor(game.id),
     trainer: trainerPicFor(game.id),
-    stamp: { ...STAMP, seed: Number(entry.date.replaceAll('-', '')) },
+    // Compañero del jefe, de pie a la derecha del título.
+    partner: partnerPicFor(entry.rival, game.id),
+    stamp: { ...STAMP },
     // Sello del rival: solo si el día lo trae (fase A), la variante se muestra en la tarjeta y no
-    // pisa el cartel.
+    // pisa el cartel. Con entrenadores (STEVEN) no hay sello: el compañero va en la cabecera.
     rivalStamp: entry.rival?.parts?.length && entry.rival.onCard === true && rivalSealFits(banner)
+      && !entry.rival.parts.some((p) => p.kind === 'trainer')
       ? { view: entry.rival, ...RIVAL_SEAL, seed: Number(entry.date.replaceAll('-', '')) ^ 0x5eed }
       : null,
     filename: cardFileName(game.id, entry.date, lloron ? 'lloron' : 'daily'),
@@ -368,20 +427,46 @@ function drawRoom(ctx, doc, img, W, H) {
   return full;
 }
 
-async function drawStamp(ctx, doc, stamp, resolveUrl) {
+/**
+ * Pega el logo original sobre la tarjeta ya ampliada (`ctx` a 1080×1920), con suavizado solo para
+ * él: filete blanco siguiendo su silueta, un poco girado y con una sombra suave.
+ */
+async function drawSticker(ctx, doc, stamp, resolveUrl) {
   const img = await loadImage(doc, resolveUrl(stamp.path));
   if (!img) return;
-  const c = canvasOf(doc, img.width, img.height);
-  const sctx = c.getContext('2d');
-  sctx.drawImage(img, 0, 0);
-  const src = sctx.getImageData(0, 0, img.width, img.height);
-  const px = stampPixels(src, stamp.angle, stamp.seed, stamp.wear);
-  const out = canvasOf(doc, px.width, px.height);
-  const octx = out.getContext('2d');
-  const data = octx.createImageData(px.width, px.height);
-  data.data.set(px.data);
-  octx.putImageData(data, 0, 0);
-  ctx.drawImage(out, Math.round(stamp.cx - px.width / 2), Math.round(stamp.cy - px.height / 2));
+  // La pegatina se monta al doble de su tamaño final y se reduce al pegarla: bordes limpios.
+  const k = CARD_SCALE * 2;
+  const h = Math.round(stamp.height * k);
+  const w = Math.round((h * img.width) / img.height);
+  const r = stamp.border * k;
+  const pad = Math.ceil(r) + 2;
+  const smooth = (c) => { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; };
+
+  const shape = canvasOf(doc, w, h); // silueta en blanco
+  const shctx = shape.getContext('2d');
+  smooth(shctx);
+  shctx.drawImage(img, 0, 0, w, h);
+  shctx.globalCompositeOperation = 'source-in';
+  rect(shctx, 0, 0, w, h, '#ffffff');
+
+  const sticker = canvasOf(doc, w + 2 * pad, h + 2 * pad);
+  const sctx = sticker.getContext('2d');
+  smooth(sctx);
+  for (let i = 0; i < 48; i += 1) {
+    const t = (i * Math.PI) / 24;
+    sctx.drawImage(shape, pad + r * Math.cos(t), pad + r * Math.sin(t));
+  }
+  sctx.drawImage(img, pad, pad, w, h);
+
+  ctx.save();
+  smooth(ctx);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  ctx.translate(stamp.cx * CARD_SCALE, stamp.cy * CARD_SCALE);
+  ctx.rotate((stamp.angle * Math.PI) / 180);
+  ctx.drawImage(sticker, -sticker.width / 4, -sticker.height / 4, sticker.width / 2, sticker.height / 2);
+  ctx.restore();
 }
 
 async function drawRivalSeal(ctx, doc, seal, resolveUrl) {
@@ -406,6 +491,13 @@ function loadImage(doc, url) {
   });
 }
 
+/** Caja de los píxeles opacos de una imagen ya cargada, o null si está vacía. */
+function imageBox(doc, img) {
+  const ctx = canvasOf(doc, img.width, img.height).getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  return opaqueBox(ctx.getImageData(0, 0, img.width, img.height));
+}
+
 async function monImage(doc, mon, resolveUrl) {
   if (mon.spinda && mon.reader) {
     const px = spindaPixels(mon.reader, mon.spinda.personality, mon.spinda.shiny);
@@ -428,6 +520,7 @@ async function monImage(doc, mon, resolveUrl) {
 export async function renderShareCard(model, { doc = globalThis.document, resolveUrl }) {
   const images = await Promise.all(model.team.map((m) => monImage(doc, m, resolveUrl)));
   const trainer = model.trainer ? await loadImage(doc, resolveUrl(model.trainer)) : null;
+  const partner = trainer && model.partner ? await loadImage(doc, resolveUrl(model.partner)) : null;
 
   const low = canvasOf(doc, CARD_W, CARD_H);
   const ctx = low.getContext('2d');
@@ -446,13 +539,15 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
 
   // Cabecera: cartel, juego, contra quién y fecha.
   let y = 12;
-  y += banner(ctx, model.banner, W / 2, y) + 6;
+  y += banner(ctx, model.banner, W / 2, y - (trainer ? bannerLift(model.banner) : 0)) + 6;
   const headTop = y - 4;
   const headH = GLYPH_H * 4 + 14;
   if (plates || trainer) plate(ctx, 30, headTop, W - 60, headH);
+  const boxes = partner ? [imageBox(doc, trainer), imageBox(doc, partner)] : [];
+  const pair = boxes.length && boxes.every(Boolean) ? pairLayout(...boxes) : null;
   // Con el entrenador a la izquierda, el texto se corre a la derecha para no pisarlo, y cada
   // línea se ajusta al hueco (nombre del daily y jefe pueden ser largos en un daily nuevo).
-  const head = headerLines(model, Boolean(trainer));
+  const head = headerLines(model, Boolean(trainer), pair?.text);
   const tx = head.cx;
   const { title, versus } = head;
   text(title.text, tx, y + (title.scale === 1 ? GLYPH_H / 2 : 0), { scale: title.scale, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
@@ -462,7 +557,9 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   text(head.date.text, tx, y, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
   y += GLYPH_H + 8;
   // El entrenador derrotado, de pie sobre el borde inferior del panel de la cabecera.
-  if (trainer) ctx.drawImage(trainer, 14, headTop + headH - 64, 64, 64);
+  if (trainer) ctx.drawImage(trainer, TRAINER_X, headTop + headH - 64, 64, 64);
+  // Y su compañero, a la derecha, tal como sale en la ROM (ya mira hacia el título).
+  if (pair) ctx.drawImage(partner, pair.partnerX, headTop + headH - 64 + pair.partnerDy, 64, 64);
 
   // Ventana con el equipo en rejilla 2×3.
   const winX = 9;
@@ -495,11 +592,12 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   const fx = model.stamp ? FOOT_X : W / 2;
   const foot = footerLayout(model);
   y = foot.y;
-  if (plates && !foot.empty) plate(ctx, fx - FOOT_W / 2 - 6, foot.plateTop, FOOT_W + 12, foot.plateH);
-  if (model.instagram) {
-    // A la izquierda del sello caben FOOT_W px: un @ largo baja a tamaño 1 y, si aún no cabe,
-    // se corta (Instagram admite hasta 30 caracteres).
-    const { text: handle, scale } = fitHandle(model.instagram, FOOT_W);
+  const fitted = model.instagram ? fitHandle(model.instagram, FOOT_W) : null;
+  const footW = footPlateW(fitted);
+  if (plates && !foot.empty) plate(ctx, Math.round(fx - footW / 2), foot.plateTop, footW, foot.plateH);
+  if (fitted) {
+    // Un @ largo baja a tamaño 1; a ese tamaño caben los 30 caracteres que admite Instagram.
+    const { text: handle, scale } = fitted;
     text(handle, fx, y + (scale === 1 ? GLYPH_H / 2 : 0), { scale, color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
     y += GLYPH_H * 2 + 2;
   }
@@ -510,12 +608,11 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   if (model.battle) text(model.battle, fx, y, { color: PAL.white, shadow: PAL.whiteShadow, align: 'center' });
   text("HORTELANO'S DAILY", fx, CARD_H - 14, { color: PAL.muted, shadow: PAL.whiteShadow, align: 'center' });
 
-  // Sello del logo, estampado encima de todo, y la firma de la serie debajo.
-  if (model.stamp) await drawStamp(ctx, doc, model.stamp, resolveUrl);
   // El sello del rival es un adorno: si algo falla al dibujarlo, la tarjeta sale igual, sin él.
   if (model.rivalStamp) {
     try { await drawRivalSeal(ctx, doc, model.rivalStamp, resolveUrl); } catch (err) { console.warn('Tarjeta: no se pudo dibujar el sello del rival', err); }
   }
+  // Firma de la serie, debajo del logo.
   if (model.series) {
     text(model.series, model.stamp ? model.stamp.cx : W / 2, CARD_H - 10, { color: PAL.yellow, shadow: PAL.whiteShadow, align: 'center' });
   }
@@ -524,6 +621,8 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
   const octx = out.getContext('2d');
   octx.imageSmoothingEnabled = false;
   octx.drawImage(low, 0, 0, out.width, out.height);
+  // El logo, lo último: sobre la tarjeta ya ampliada, para que no se pixele.
+  if (model.stamp) await drawSticker(octx, doc, model.stamp, resolveUrl);
   return out;
 }
 

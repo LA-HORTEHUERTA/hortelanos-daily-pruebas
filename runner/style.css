@@ -643,6 +643,8 @@ a { color: inherit; text-underline-offset: 3px; }
   color-scheme: light dark;
 }
 
+.archive-date:disabled { opacity: 0.45; }
+
 .archive-status {
   margin: 14px 0 0;
   font-size: 14px;
@@ -1003,7 +1005,7 @@ kbd {
   max-height: max(240px, calc(100vh - 270px));
   max-height: max(240px, calc(100dvh - 270px));
   display: block;
-  image-rendering: pixelated;
+  image-rendering: auto; /* el logo va sin pixelar; a 1/4 exacto el resto sigue nítido */
   box-shadow: 0 0 0 2px #101820;
 }
 
