@@ -254,14 +254,14 @@
     "gItemIconPalette_Star"
    ]
   },
-  "max_potion.png": {
-   "item": "ITEM_MAX_POTION",
+  "silk_scarf.png": {
+   "item": "ITEM_SILK_SCARF",
    "achievement": "noLossStreak (Impecables)",
-   "image": "graphics/items/icons/large_potion.png",
-   "palette": "graphics/items/icon_palettes/max_potion.pal",
+   "image": "graphics/items/icons/silk_scarf.png",
+   "palette": "graphics/items/icon_palettes/silk_scarf.pal",
    "symbols": [
-    "gItemIcon_LargePotion",
-    "gItemIconPalette_MaxPotion"
+    "gItemIcon_SilkScarf",
+    "gItemIconPalette_SilkScarf"
    ]
   },
   "sacred_ash.png": {
@@ -439,7 +439,7 @@
      "pixels": true,
      "palette": true
     },
-    "ITEM_MAX_POTION": {
+    "ITEM_SILK_SCARF": {
      "pixels": true,
      "palette": true
     },
@@ -576,7 +576,7 @@
      "pixels": true,
      "palette": true
     },
-    "ITEM_MAX_POTION": {
+    "ITEM_SILK_SCARF": {
      "pixels": true,
      "palette": true
     },

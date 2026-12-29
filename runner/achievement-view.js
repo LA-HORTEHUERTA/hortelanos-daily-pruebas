@@ -6,8 +6,8 @@
 // - Un logro oculto entero (`def.hidden`, p. ej. las fechas) no sale hasta que se consigue.
 // - Un nivel oculto (`tier.hidden`) sin conseguir sale como «???»: sin número ni en los textos.
 // - Nunca se enseña una racha actual: `progress` de las rachas ya es la mejor.
-// - Los sellos de «Todos los caminos» y «Viejos conocidos» son siempre de una variante VISIBLE
-//   (nunca la `hideOnCard`). «Viejos conocidos» tiene un sello por variante, en la sección de su daily.
+// - El sello de «Todos los caminos» es siempre el de una variante VISIBLE (nunca la `hideOnCard`).
+// - «Viejos conocidos» tiene un sello por variante, en la sección de su daily.
 
 import { ACHIEVEMENTS, buildContext, evaluateAll } from './achievements.js';
 import { visibleVariantIds } from './rival-variant.js';
@@ -45,7 +45,7 @@ export const ACHIEVEMENT_ICONS_33 = {
   dateNye: 'sprites/items/bluk_berry.png',
   dateNewYear: 'sprites/items/premier_ball.png',
   shinyWin: 'sprites/items/stardust.png',
-  noLossStreak: 'sprites/items/max_potion.png',
+  noLossStreak: 'sprites/items/silk_scarf.png',
   noLossAll: 'sprites/items/sacred_ash.png',
   itemsWon: 'sprites/items/coin_case.png',
   movesWon: 'sprites/items/tm01.png',

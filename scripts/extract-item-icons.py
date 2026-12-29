@@ -46,7 +46,7 @@ ITEMS = {
     'ITEM_BLUK_BERRY': 'dateNye (Las uvas, después)',
     'ITEM_PREMIER_BALL': 'dateNewYear (Año nuevo, equipo nuevo)',
     'ITEM_STARDUST': 'shinyWin (¿Has visto eso?)',
-    'ITEM_MAX_POTION': 'noLossStreak (Impecables)',
+    'ITEM_SILK_SCARF': 'noLossStreak (Impecables)',
     'ITEM_SACRED_ASH': 'noLossAll (Nadie se queda atrás)',
     'ITEM_COIN_CASE': 'itemsWon (Mochila de campeón)',
     'ITEM_TM01': 'movesWon (Repertorio)',

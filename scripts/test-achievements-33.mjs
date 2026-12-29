@@ -219,7 +219,7 @@ const HIDDEN = VLIST.find((v) => v.hideOnCard);
 const VISIBLE = VLIST.filter((v) => !v.hideOnCard);
 const vday = (id) => day('won', { rom: VROM, rival: { v: id } });
 
-test('variantLoyal: 10 victorias contra la misma variante visible; la reservada no existe', () => {
+test('variantLoyal: 10 victorias contra la misma variante, solo con las que se pueden enseñar', () => {
   const key = `variantLoyal:${hol.id}:${VISIBLE[0].id}`;
   const nine = mk(catalog, { [hol.id]: run('2026-12-01', 9, () => vday(VISIBLE[0].id)) });
   assert.deepEqual([done(nine, key), ent(nine, key).progress, ent(nine, key).total], [false, 9, 10]);
