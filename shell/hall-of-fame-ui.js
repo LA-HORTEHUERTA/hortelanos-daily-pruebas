@@ -12,7 +12,7 @@ import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
 import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
 import { dexFor, streaksFor, withPendingDay } from '../runner/daily-dex.js';
-import { achievementsFor } from '../runner/achievements.js';
+import { achievementsFor, ALL_ACHIEVEMENTS } from '../runner/achievements.js';
 import { daysOf } from '../runner/history.js';
 import { stampsView, newAchievements, noticeText, sinceLabel, stampTitle, stampDetail, TIER_NAMES, HIDDEN_LABEL, NEXT_HIDDEN_TEXT } from '../runner/achievement-view.js';
 import { rivalStampView } from '../runner/rival-stamp.js';
@@ -527,7 +527,7 @@ function renderAchievements() {
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();
-  const stamps = stampsView(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
+  const stamps = stampsView(state.games.map((g) => ({ ...g, boss: boss(g) })), histories, { table: ALL_ACHIEVEMENTS });
   const hasHistory = Object.values(histories).some((h) => Object.keys(daysOf(h)).length > 0);
   const notice = achievementsNotice(stamps.doneKeys, hasHistory, state.games.every((g) => !state.data[g.id]?.blocked && !state.data[g.id]?.diskError));
   if (notice) ui.list.append(el('p', 'hof-ach-new', notice));
