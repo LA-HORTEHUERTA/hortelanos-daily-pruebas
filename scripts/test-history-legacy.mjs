@@ -29,11 +29,7 @@ const { variantInfo, visibleVariantIds } = await import('../runner/rival-variant
 const { hallOfFame, readWarnings } = await import('../runner/hall-of-fame.js');
 const { dexFor } = await import('../runner/daily-dex.js');
 const { stampsView, } = await import('../runner/achievement-view.js');
-const { achievementsFor, ACHIEVEMENTS } = await import('../runner/achievements.js');
-// El banco guarda los logros de la 3.1: se compara con esa parte de la tabla. Las familias de la
-// 3.3.0 tienen sus pruebas en test-achievements-33.mjs (que comprueba que las claves viejas no cambian).
-const ADDED_33 = new Set(['fullHouseStreak', 'untouched', 'dateNye', 'dateNewYear', 'shinyWin', 'noLossStreak', 'noLossAll', 'itemsWon', 'movesWon', 'monthWins', 'variantLoyal', 'everyWeekday', 'anniversary']);
-ACHIEVEMENTS.splice(0, ACHIEVEMENTS.length, ...ACHIEVEMENTS.filter((d) => !ADDED_33.has(d.family)));
+const { achievementsFor } = await import('../runner/achievements.js');
 const { cardModel } = await import('../runner/share-card.js');
 const { teamReaderFor } = await import('../runner/history-team.js');
 const { trainerPicFor } = await import('../runner/trainer-pics.js');
