@@ -1,7 +1,7 @@
 export default {
   months: 'ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC',
   turns: ({ turns, standing, total }) => `${turns} ${turns === 1 ? 'TURNO' : 'TURNOS'} · ${standing}/${total} EN PIE`,
-  crybaby: 'MODO LLORÓN',
+  crybaby: 'MODO CHILL',
   day: 'DÍA {n}',
   victory: 'VICTORIA',
   versus: 'VICTORIA CONTRA {boss}',
@@ -10,7 +10,7 @@ export default {
   imageError: 'No se pudo crear la imagen',
   shareFailed: 'No se pudo compartir. Puedes guardarla con GUARDAR PNG.',
   shareText: 'He ganado a {boss} en el {where}. ¿Puedes tú?',
-  shareCrybaby: 'modo llorón del {name}',
+  shareCrybaby: 'Modo Chill del {name}',
   copyDone: 'Imagen copiada.',
   copyFailed: 'No se pudo copiar. Puedes guardarla con GUARDAR PNG.',
   make: 'TARJETA PARA COMPARTIR',

@@ -176,7 +176,7 @@ export default {
   etiquetaIndividual: 'Individual',
   etiquetaDoble: 'Doble',
   etiquetaGen: '{n}.ª gen',
-  etiquetaLloron: 'Llorón',
+  etiquetaLloron: 'Chill',
   hoyDosPuntos: 'Hoy:',
   intentoLibre: 'sin jugar',
   intentoGanado: 'ganado ✓',

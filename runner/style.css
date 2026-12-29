@@ -1,3 +1,5 @@
+/* «Campamento»: noche, hoguera y consola azul. El dorado marca lo que empieza una partida y el celeste,
+   lo que está activo. */
 @font-face {
   font-family: 'Pixelify Sans';
   src: url('vendor/pixelify-sans.woff2') format('woff2');
@@ -5,101 +7,173 @@
   font-display: swap;
 }
 
-/* A cold summit with one hot element: FireRed crimson marks the actions that start play. */
-:root {
-  --snow: #eef3f7;
-  --ice: #c8d5e0;
-  --slate: #243241;
-  --dusk: #5a6c80;
-  --bezel: #1a2430;
-  --night: #22313f;
-  --crimson: #d3202b;
-  --crimson-deep: #a3151e;
-  --on-dark: #f3f7fa;
+/* Los números, de Jersey 10: el «2» de Pixelify Sans parece un 8. */
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('vendor/jersey10-numeros.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+30-39;
+  size-adjust: 128%;
+}
 
-  --page: var(--snow);
-  --text: var(--slate);
-  --muted: var(--dusk);
-  --line: var(--ice);
+:root {
+  --page: #070818;
+  --panel: #0b0e2a;
+  --tile: #131840;
+  --key: #161c47;
+  --line: #2b3670;
+  --line-strong: #3f4d96;
+  --text: #eef1ff;
+  --muted: #b4bde4;
+  --gold: #f7c948;
+  --gold-deep: #a56a12;
+  --ink: #1c1236;
+  --cyan: #59dfff;
+  --cyan-ink: #081030;
+  --green: #7ff0b0;
+  --ember: #ff9b45;
 
   --font-pixel: 'Pixelify Sans', system-ui, sans-serif;
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 
-  --column: 736px; /* the 720px (3x) screen plus its bezel */
-  --rail: 52px; /* icon toolbar */
-  --guide: 200px; /* keyboard legend */
   --gutter: 16px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #131c26;
-    --text: #dce6ee;
-    --muted: #93a6b8;
-    --line: #2c3b4b;
-  }
+  --camp-height: clamp(720px, 100vh, 900px);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; color-scheme: dark; background: var(--page); }
 
 body {
   margin: 0;
   background: var(--page);
   color: var(--text);
-  font: 16px/1.55 var(--font-body);
+  font: 16px/1.5 var(--font-body);
 }
 
 a { color: inherit; text-underline-offset: 3px; }
+a:hover { color: var(--gold); }
 
 [hidden] { display: none !important; }
 
 :focus-visible {
-  outline: 3px solid var(--crimson);
+  outline: 3px solid var(--cyan);
   outline-offset: 3px;
 }
 
+/* Fondo vivo (runner/campamento.js). Desde que se pulsa «Jugar» está parado y oscurecido. */
+.camp {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--camp-height);
+  overflow: hidden;
+  background: #03061a;
+  pointer-events: none;
+}
+
+.camp canvas { display: block; image-rendering: pixelated; }
+
+.camp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 8, 24, 0) calc(100% - 70px), var(--page));
+}
+
+.camp:has(~ .app:is([data-state="loading"], [data-state="playing"]))::after {
+  background: linear-gradient(180deg, rgba(4, 5, 20, 0.62) calc(100% - 70px), var(--page));
+}
+
+.pad-scene { display: none; }
+
 .app {
-  max-width: calc(var(--rail) + 16px + var(--column) + 16px + var(--guide) + 2 * var(--gutter));
+  position: relative;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 40px var(--gutter) 48px;
+  padding: 24px 32px 48px;
 }
 
-/* Masthead ----------------------------------------------------------------- */
+/* Cabecera ------------------------------------------------------------------ */
 
-.masthead { margin-bottom: 24px; }
+.masthead { margin-bottom: 20px; }
 
-.back {
-  margin: 0 0 8px;
-  font-size: 14px;
-  color: var(--muted);
+.back { margin: 0; }
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  font: 600 17px/1 var(--font-pixel);
+  text-decoration: none;
 }
 
-.back a { text-decoration: none; }
-.back a:hover { text-decoration: underline; }
+.heading { padding-top: 28px; }
 
 .title {
   margin: 0;
-  font: 700 60px/1 var(--font-pixel);
+  font: 700 84px/.92 var(--font-pixel);
   letter-spacing: -1px;
+  text-shadow: 0 5px 0 var(--panel), 0 0 28px rgba(7, 8, 24, 0.8);
 }
 
-/* Stage: icons | screen | keyboard ---------------------------------------- */
-
-.stage {
-  display: grid;
-  grid-template-columns: var(--rail) minmax(0, 1fr) var(--guide);
-  gap: 16px;
-  align-items: start;
+.today {
+  width: fit-content;
+  margin: 16px 0 0 -10px;
+  padding: 4px 10px 6px;
+  border-radius: 6px;
+  background: rgba(7, 8, 24, 0.82); /* la luna queda detrás en algunos anchos */
+  font: 600 22px/1.2 var(--font-pixel);
+  color: var(--gold);
 }
 
-.bezel {
-  padding: 8px;
-  background: var(--bezel);
+/* Escritorio: título a la izquierda, sobre la hoguera, y la consola a la derecha. */
+@media (min-width: 1100px) {
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 744px);
+    grid-template-rows: auto auto auto;
+    column-gap: 32px;
+  }
+  .masthead { display: contents; }
+  .back { grid-area: 1 / 1; justify-self: start; }
+  .masthead .lang-switch { grid-area: 1 / 2; }
+  .heading { grid-area: 3 / 1; align-self: start; padding-top: 48px; }
+  .title { word-spacing: 100vw; } /* «Daily» arriba y el nombre debajo */
+  .slow-note:not(.speed-note) { grid-area: 2 / 1 / auto / -1; margin: 16px 0 0; }
+  .console { grid-area: 3 / 2; margin-top: 20px; min-height: calc(var(--camp-height) - 88px); }
+  .panels { grid-area: 4 / 1 / auto / -1; }
+  .footer { grid-area: 5 / 1 / auto / -1; }
+}
+
+/* Consola ------------------------------------------------------------------- */
+
+.frame {
+  position: relative;
+  border: 2px solid var(--line);
   border-radius: 14px;
-  min-width: 0;
+  background: var(--panel);
+  box-shadow: 0 10px 0 rgba(3, 4, 16, 0.6);
 }
+
+/* Brillo celeste de la esquina. */
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid var(--cyan);
+  border-radius: 14px;
+  clip-path: polygon(100% 52%, 100% 100%, 46% 100%, 46% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 52%);
+  pointer-events: none;
+}
+
+.bezel { margin: 0 10px; min-width: 0; }
 
 .screen {
   position: relative;
@@ -107,7 +181,7 @@ a { color: inherit; text-underline-offset: 3px; }
   width: 100%;
   overflow: hidden;
   border-radius: 6px;
-  background: #000;
+  background: #050616;
   container-type: size; /* the title card scales with the screen (cqh units) */
 }
 
@@ -130,306 +204,262 @@ a { color: inherit; text-underline-offset: 3px; }
   gap: 18px;
   padding: 24px;
   text-align: center;
-  color: var(--on-dark);
-  background: linear-gradient(180deg, #2b3d50 0%, var(--night) 55%, #1b2733 100%);
+  background: radial-gradient(ellipse at 50% 100%, #2a1c5e 0%, #10143c 48%, #090b26 100%);
 }
 
 .app[data-state="title"] .card-title,
 .app[data-state="loading"] .card-loading,
 .app[data-state="error"] .card-error { display: flex; }
 
-.card-heading {
-  position: relative;
-  margin: 0;
-  font: 500 26px/1.2 var(--font-pixel);
-}
+.card-heading { margin: 0; font: 600 26px/1.2 var(--font-pixel); }
+.card-note { max-width: 40ch; margin: 0; font-size: 15px; color: #c6cdf0; }
 
-.card-note {
-  position: relative;
-  max-width: 34ch;
-  margin: 0;
-  font-size: 15px;
-  color: #b9c8d5;
-}
+.card-title { gap: 4.4cqh; padding: 4cqh; }
 
-/* Tarjeta inicial: Gold, stats y jugar/resultado. */
-.card-title { gap: 4.5cqh; padding: 4cqh; }
+/* El rival está en la hoguera; en la portada solo sale en móvil horizontal, que no lleva fondo. */
+.red-sprite { display: none; }
 
-.red-sprite {
-  position: relative;
-  height: 28cqh;
-  width: auto;
-  flex: 0 1 auto; /* si no cabe todo, encoge el rival: los textos y los botones se ven enteros */
-  min-height: 0;
-  object-fit: contain;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 1cqh 0 rgba(0, 0, 0, 0.35));
-}
-
-.boss-team {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  gap: 1.2cqw;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.boss-team img {
-  width: auto;
-  height: 11cqh;
-  image-rendering: pixelated;
-}
-
-.stats {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0 5cqw;
-  margin: 0;
-}
-
-.stats div {
-  display: flex;
-  flex-direction: column-reverse; /* number above its label */
-  align-items: center;
-}
-
-.stats dd {
-  margin: 0;
-  font: 700 max(20px, 9cqh)/1 var(--font-pixel);
-}
-
-.stats dt {
-  margin-top: 1cqh;
-  font-size: max(11px, 3.4cqh);
-  color: #b9c8d5;
-  white-space: nowrap;
-}
-
-.card-title .button-play {
-  padding: max(10px, 2.6cqh) max(28px, 9cqh);
-  font-size: max(18px, 6cqh);
-}
-
-.played {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 1.2cqh;
-}
-
-.played p { margin: 0; }
-
-.played-result { font: 600 max(16px, 5.6cqh)/1.2 var(--font-pixel); }
+.mode-heading { margin: 0; font: 600 max(18px, 6.6cqh)/1.1 var(--font-pixel); }
 
 /* Elegir modo: solo aparece si la room declara más de uno (resolveModes). */
 .mode-picker {
-  display: flex;
-  gap: 2cqh;
-  width: 92%;
-  justify-content: center;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3cqh;
+  width: 100%;
+  max-width: 620px;
 }
-
-.mode-picker[hidden] { display: none; }
 
 .mode-option {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.6cqh;
-  padding: 1.6cqh 2cqh;
+  gap: 1.6cqh;
+  padding: 3.4cqh;
   font: inherit;
   text-align: left;
-  color: #e8eef4;
-  background: rgba(0, 0, 0, 0.35);
-  border: 2px solid #4a5a6a;
-  border-radius: 4px;
+  color: var(--text);
+  background: #0f1438;
+  border: 3px solid #38458c;
+  border-radius: 10px;
   cursor: pointer;
 }
 
-.mode-option:hover { border-color: #8fa3b5; }
-.mode-option[aria-checked="true"] { border-color: #f2c94c; background: rgba(0, 0, 0, 0.55); }
-.mode-name { font: 600 max(13px, 4.2cqh)/1.1 var(--font-pixel); }
-.mode-state, .mode-blurb { font-size: max(10px, 3cqh); line-height: 1.2; color: #b9c8d5; }
-.mode-option[data-state="won"] .mode-state { color: #8fd694; }
-.mode-option[data-state="lost"] .mode-state { color: #e8928f; }
-.mode-option[data-state="inprogress"] .mode-state { color: #f2c94c; }
+.mode-option:hover { filter: brightness(1.12); }
+.mode-option[aria-checked="true"] { border-color: var(--gold); background: #1d2358; }
+.mode-name { font: 600 max(15px, 4.8cqh)/1.1 var(--font-pixel); }
+.mode-blurb, .mode-short { font-size: max(11px, 3.1cqh); line-height: 1.4; color: #c6cdf0; }
+.mode-short { display: none; }
+.mode-state { margin-top: auto; font: 600 max(12px, 3.1cqh)/1 var(--font-pixel); color: var(--green); }
+.mode-option[data-state="lost"] .mode-state { color: #ff9d9a; }
+.mode-option[data-state="inprogress"] .mode-state { color: var(--gold); }
 
-.played-next {
-  font-size: max(12px, 3.8cqh);
-  color: #b9c8d5;
-  font-variant-numeric: tabular-nums;
+.played { display: flex; flex-direction: column; align-items: center; gap: 1.6cqh; }
+.played p { margin: 0; }
+.played-result { font: 600 max(17px, 5.6cqh)/1.2 var(--font-pixel); }
+.played-next { font: 600 max(13px, 3.9cqh)/1.2 var(--font-pixel); color: var(--muted); }
+
+/* Peso de la primera descarga y aviso sin conexión (solo táctil). */
+.download-note { margin: 0; font-size: 13px; line-height: 1.3; color: var(--muted); }
+
+/* Cifras -------------------------------------------------------------------- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 14px 12px 16px;
+  text-align: center;
 }
 
-/* Pantalla de juego baja (móvil en vertical): menos aire y, con el día ya jugado, sin la explicación
-   de los modos, para que quepa el botón de la tarjeta. */
-@container (max-height: 330px) {
-  .card-title { gap: 2.5cqh; padding: 3cqh; }
-  .card-title:has(.played:not([hidden])) .mode-blurb { display: none; }
+.stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 5px; }
+.stats dd { margin: 0; font: 700 30px/1 var(--font-pixel); }
+.stats dt { font-size: 14px; line-height: 1.2; color: var(--muted); }
+#stat-win-streak, #stat-day-streak { color: var(--ember); }
+
+/* «CARGANDO PARTIDA» --------------------------------------------------------- */
+
+.card-loading { gap: 0; background: #080a2a; }
+
+/* El juego ya corre debajo: sigue tapado hasta que dibuja algo (runner/first-frame.js). */
+.app[data-state="playing"][data-cover] .card-loading { display: flex; pointer-events: none; }
+.app[data-cover="out"] .card-loading { opacity: 0; transition: opacity 0.25s linear; }
+.loading-arrows { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.loading-title {
+  position: relative;
+  margin: 0;
+  padding: 0 20px;
+  transform: skewX(-9deg);
+  text-shadow: 0 max(2px, 1cqh) 0 #080a2a;
 }
 
-/* Móviles de 320 px: el rival se quedaría en nada. */
-@container (max-height: 230px) {
-  .card-title .red-sprite { display: none; }
-}
+.loading-title span { display: block; }
+.loading-top { font: 700 5.8cqh/1 var(--font-pixel); letter-spacing: 1px; color: var(--gold); }
+.loading-bottom { font: 700 14.2cqh/1 var(--font-pixel); }
 
-/* Snow on the title card: the page's one piece of ambient motion. */
-.snow {
+.loading-detail {
   position: absolute;
-  inset: -160px 0 0;
-  background-image:
-    radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%),
-    radial-gradient(2px 2px at 90px 110px, #fff 50%, transparent 51%),
-    radial-gradient(3px 3px at 150px 60px, #dfe9f1 50%, transparent 51%),
-    radial-gradient(2px 2px at 60px 150px, #fff 50%, transparent 51%);
-  background-size: 160px 160px;
-  opacity: 0.55;
-  animation: snowfall 9s linear infinite;
-  pointer-events: none; /* es solo decorativa: no debe tapar los botones (p. ej. el selector de modo) */
+  left: 12px;
+  bottom: 14px;
+  margin: 0;
+  font: 600 max(11px, 3cqh)/1 var(--font-pixel);
+  color: var(--muted);
 }
 
-@keyframes snowfall {
-  from { transform: translate(0, 0); }
-  to { transform: translate(-40px, 160px); }
+.meter { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--key); }
+.meter-fill { width: 0; height: 100%; background: var(--cyan); transition: width 0.2s linear; }
+
+/* Aviso «¿Quién sale primero?», sobre el juego (runner/order-tip.js) ------------- */
+
+.order-tip { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7, 8, 24, 0.5); }
+.order-tip[hidden] { display: none; }
+
+.order-tip-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, 100% - 20px);
+  padding: 18px 18px 4px;
+  text-align: center;
+  background: #10133c;
+  border: 3px solid var(--gold);
+  border-radius: 12px;
+  box-shadow: 0 5px 0 var(--gold-deep);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .snow { animation: none; }
+.order-tip-title { margin: 0; font: 600 24px/1.1 var(--font-pixel); font-variant-ligatures: none; color: var(--gold); }
+.order-tip-text { margin: 0; font-size: 15px; line-height: 1.3; }
+
+.order-tip-steps { display: flex; align-items: center; margin: 0; font: 600 15px/1 var(--font-pixel); }
+.order-tip-steps > * { padding: 9px 10px; font: inherit; color: var(--text); background: #232c66; border-radius: 6px; box-shadow: none; }
+.order-tip-steps > kbd { color: var(--ink); background: var(--text); box-shadow: 0 3px 0 #a9b3dc; }
+.order-tip-steps > span { position: relative; margin-left: 22px; }
+.order-tip-steps > span::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -15px;
+  border: 4px solid transparent;
+  border-left: 7px solid #a9b3dc;
+  border-right: 0;
 }
 
-.meter {
-  width: min(320px, 70%);
-  height: 10px;
-  padding: 2px;
-  border: 2px solid #8fa3b5;
-  border-radius: 3px;
+.order-tip .order-tip-ok {
+  min-width: 152px;
+  min-height: 48px;
+  font-size: 19px;
+  color: var(--ink);
+  background: var(--gold);
+  border: 0;
+  box-shadow: 0 4px 0 var(--gold-deep);
 }
 
-.meter-fill {
-  width: 0;
-  height: 100%;
-  background: var(--crimson);
-  transition: width 0.2s linear;
+.order-tip-never { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 12px; font-size: 14px; cursor: pointer; }
+.order-tip-never input { appearance: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 2px solid #a9b3dc; border-radius: 4px; cursor: inherit; }
+.order-tip-never input:checked { background: var(--gold); border-color: var(--gold); }
+.order-tip-never input:checked::before { content: ""; width: 5px; height: 10px; margin-top: -3px; border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.order-tip :is(button, input):focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+/* Móvil: el juego mide 240-300 px de alto. */
+@container (max-height: 300px) {
+  .order-tip-box { gap: 6px; padding: 8px 10px 0; }
+  .order-tip-title { font-size: 20px; }
+  .order-tip-text { font-size: 14px; line-height: 1.25; }
+  .order-tip-steps { font-size: 14px; }
+  .order-tip-steps > * { padding: 7px 8px; }
+  .order-tip .order-tip-ok { min-height: 44px; }
+}
+@container (max-height: 230px) {
+  .order-tip-box { gap: 3px; padding-top: 3px; }
+  .order-tip-title { font-size: 17px; }
+  .order-tip-text { font-size: 13px; line-height: 1.15; }
 }
 
-/* Buttons ------------------------------------------------------------------ */
+/* En horizontal, entre la cruceta y los botones. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .order-tip-box {
+    width: min(400px, 100% - 20px, 100vw - 2 * (min(150px, 38vh) + 22px + max(14px, env(safe-area-inset-left), env(safe-area-inset-right))));
+    padding-inline: 10px;
+  }
+}
+
+/* Botones -------------------------------------------------------------------- */
 
 .button {
-  font: 600 18px/1 var(--font-pixel);
-  padding: 12px 20px;
-  border-radius: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  font: 600 16px/1.1 var(--font-pixel);
   border: 2px solid transparent;
-  cursor: pointer;
+  border-radius: 8px;
   color: inherit;
   background: none;
+  cursor: pointer;
 }
 
-.button:disabled { cursor: default; opacity: 0.45; }
+.button:disabled { cursor: default; opacity: 0.5; }
+.button:not(:disabled):hover { filter: brightness(1.12); }
 
 .button-play {
-  position: relative;
-  padding: 16px 44px;
-  font-size: 26px;
-  color: #fff;
-  background: var(--crimson);
-  border-color: var(--crimson-deep);
-  box-shadow: 0 4px 0 var(--crimson-deep);
-}
-
-.button-play:hover { background: #e2303a; }
-.button-play:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--crimson-deep); }
-
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding-top: 8px;
-}
-
-.sound-control {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.volume-panel {
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 44px;
-  padding: 10px 0 8px;
-  border: 2px solid var(--line);
+  min-height: 14cqh;
+  padding: 0 13.3cqh;
+  font: 700 max(20px, 7.1cqh)/1 var(--font-pixel);
+  color: var(--ink);
+  background: var(--gold);
+  border: 0;
   border-radius: 10px;
-  background: var(--page);
+  box-shadow: 0 6px 0 var(--gold-deep);
 }
 
-/* Aparece al pasar el ratón (o al enfocar el control con teclado). */
-.sound-control:has(#sound:not(:disabled)):hover .volume-panel,
-.sound-control:has(#sound:not(:disabled)):focus-within .volume-panel {
-  display: flex;
-}
+.button-play:not(:disabled):active { transform: translateY(4px); box-shadow: 0 2px 0 var(--gold-deep); }
 
-.volume-label {
-  display: flex;
+.button-run { padding: 0 20px; font-weight: 700; color: var(--ink); background: var(--gold); border: 0; }
+.button-quiet { background: var(--key); border-color: var(--line-strong); }
+
+/* Barra de la consola --------------------------------------------------------- */
+
+.toolbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  margin: 0;
-}
-
-.volume-slider {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  appearance: none;
-  width: 18px;
-  height: 96px;
-  margin: 0;
-  padding: 0;
-  background: transparent;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--key);
+  color: var(--text);
+  font: 600 16px/1 var(--font-pixel);
+  text-decoration: none;
   cursor: pointer;
-  touch-action: none;
 }
 
-.volume-slider::-webkit-slider-runnable-track {
-  width: 6px;
-  border-radius: 999px;
-  background: var(--line);
-}
+.toolbar .game-back { display: none; } /* solo en móvil vertical, jugando */
 
-.volume-slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-left: -5px;
-  border: 2px solid var(--crimson-deep);
-  border-radius: 50%;
-  background: var(--crimson);
-}
+.icon-button:disabled { cursor: default; opacity: 0.5; }
+.icon-button:not(:disabled):hover { filter: brightness(1.2); }
 
-.volume-slider::-moz-range-track {
-  width: 6px;
-  border-radius: 999px;
-  background: var(--line);
-}
+.icon { width: 18px; height: 18px; fill: currentColor; }
+.icon-sound-on, .icon-sound-off { width: 24px; height: 24px; }
+.sound-waves { fill: var(--cyan); }
+.sound-cross { fill: #ff9d9a; }
+.fs-label { white-space: nowrap; }
 
-.volume-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--crimson-deep);
-  border-radius: 50%;
-  background: var(--crimson);
-}
+/* Botón de velocidad: muestra la actual; a x2 va relleno. */
+#speed::before { content: attr(data-label); }
+#speed[aria-pressed="true"] { background: var(--cyan); color: var(--cyan-ink); }
 
-.volume-value {
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  line-height: 1;
-}
+.sound-control { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.volume-panel { display: flex; align-items: center; gap: 10px; }
+.volume-label { display: flex; align-items: center; gap: 10px; font: 600 15px/1 var(--font-pixel); color: #a9b3dc; }
+.volume-slider { width: 120px; margin: 0; accent-color: var(--cyan); cursor: pointer; }
+.volume-slider:disabled { opacity: 0.5; cursor: default; }
+.volume-value { min-width: 2.2em; font: 600 14px/1 var(--font-pixel); color: #a9b3dc; }
 
 .visually-hidden {
   position: absolute;
@@ -443,181 +473,109 @@ a { color: inherit; text-underline-offset: 3px; }
   border: 0;
 }
 
-.icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 2px solid var(--line);
+/* Teclado -------------------------------------------------------------------- */
+
+.guide {
+  margin-top: 24px;
+  padding: 10px 14px;
+  background: rgba(11, 14, 42, 0.88);
   border-radius: 10px;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
 }
 
-.icon-button:disabled { cursor: default; opacity: 0.45; }
-.icon-button:not(:disabled):hover { border-color: var(--muted); }
-.icon-button[aria-expanded="true"],
-.icon-button[aria-pressed="true"] { border-color: var(--crimson); color: var(--crimson); }
+.guide .guide-heading { display: none; }
+.guide-heading { margin: 0; font: 600 26px/1.1 var(--font-pixel); }
 
-.console:fullscreen .volume-panel {
-  background: var(--bezel);
-  border-color: #3a4c5e;
+.keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin: 0; }
+.keys div { display: inline-flex; align-items: center; gap: 8px; }
+.keys dt { display: flex; gap: 3px; }
+.keys dd { margin: 0; font-size: 14px; color: #c6cdf0; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 4px 7px;
+  background: #f1e3b4;
+  color: var(--ink);
+  border-radius: 5px;
+  box-shadow: 0 2px 0 #a08a4c;
+  font: 700 13px/1.2 var(--font-body);
+  text-align: center;
 }
 
-.console:fullscreen .volume-value { color: var(--on-dark); }
-.console:fullscreen .volume-slider::-webkit-slider-runnable-track,
-.console:fullscreen .volume-slider::-moz-range-track { background: #3a4c5e; }
+/* Paneles: equipos del rival y equipos pasados -------------------------------- */
 
-.icon {
-  width: 22px;
-  height: 22px;
-  fill: currentColor;
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 24px;
+  align-items: start;
+  margin-top: 24px;
 }
 
-.button-run {
-  color: #fff;
-  background: var(--crimson);
-  border-color: var(--crimson-deep);
+.rival-teams, .archive {
+  min-width: 0;
+  padding: 24px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 14px;
 }
 
-.button-run:not(:disabled):hover { background: #e2303a; }
+.rival-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+.rival-summary::-webkit-details-marker { display: none; }
+.rival-summary::after { content: "+"; color: var(--cyan); }
+.rival-teams[open] > .rival-summary::after { content: "−"; }
 
-.button-quiet {
-  border-color: var(--line);
-}
-
-.button-quiet:not(:disabled):hover { border-color: var(--muted); }
-
-/* Touch controls (phones and tablets only) ---------------------------------- */
-
-.pad {
-  display: none;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: "dpad face" "meta meta";
-  align-items: center;
-  gap: 18px 12px;
-  margin-top: 18px;
-  padding: 18px 12px 8px;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-@media (pointer: coarse) {
-  .pad { display: grid; }
-}
-
-.dpad {
-  grid-area: dpad;
-  position: relative;
-  width: 144px;
-  height: 144px;
-  touch-action: none;
-}
-
-.dpad-arm {
-  position: absolute;
-  width: 48px;
-  height: 48px;
-  background: var(--bezel);
-}
-
-.dpad-up { left: 48px; top: 0; border-radius: 8px 8px 0 0; }
-.dpad-down { left: 48px; bottom: 0; border-radius: 0 0 8px 8px; }
-.dpad-left { left: 0; top: 48px; border-radius: 8px 0 0 8px; }
-.dpad-right { right: 0; top: 48px; border-radius: 0 8px 8px 0; }
-.dpad-center { left: 48px; top: 48px; }
-
-.dpad[data-dir="up"] .dpad-up,
-.dpad[data-dir="down"] .dpad-down,
-.dpad[data-dir="left"] .dpad-left,
-.dpad[data-dir="right"] .dpad-right { background: var(--crimson); }
-
-.face {
-  grid-area: face;
-  display: flex;
-  gap: 16px;
-  padding-right: 4px;
-}
-
-.pad-button {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  border: none;
-  font: 700 24px/1 var(--font-body);
-  color: var(--on-dark);
-  background: var(--bezel);
-  touch-action: none;
-}
-
-.pad-a { transform: translateY(-22px); }
-
-.pad-button.is-down,
-.pad-pill.is-down { background: var(--crimson); }
-
-.meta {
-  grid-area: meta;
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-}
-
-.pad-pill {
-  padding: 8px 18px;
-  border: none;
-  border-radius: 999px;
-  font: 600 15px/1 var(--font-pixel);
-  color: var(--on-dark);
-  background: var(--dusk);
-  touch-action: none;
-}
-
-/* Pantalla completa: la consola ocupa toda la pantalla, con el juego al mayor tamaño posible. */
-.console:fullscreen {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 16px;
-  background: var(--bezel);
-  color: var(--on-dark);
-}
-
-.console:fullscreen .stage {
-  grid-template-columns: var(--rail) minmax(0, 1fr);
-  width: min(100%, calc((100vh - 48px) * 1.5 + var(--rail) + 16px));
-  margin: 0 auto;
-  align-items: center;
-}
-
-.console:fullscreen .bezel {
-  width: 100%;
-  padding: 0;
-}
-
-.console:fullscreen .guide { display: none; }
-.console:fullscreen .icon-button { border-color: #3a4c5e; color: var(--on-dark); }
-
-@media (pointer: coarse) {
-  .console:fullscreen .stage {
-    width: min(100%, calc((100vh - 280px) * 1.5 + var(--rail) + 16px));
+/* Pantalla completa en escritorio: el juego al mayor tamaño posible, con la barra encima. */
+@media (pointer: fine) {
+  .console:fullscreen {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+    margin: 0;
+    padding: 12px;
+    background: var(--page);
   }
+
+  .console:fullscreen .stage { width: min(100%, calc((100vh - 84px) * 1.5)); margin: 0 auto; }
+  .console:fullscreen .frame { border: 0; background: none; box-shadow: none; }
+  .console:fullscreen .frame::after,
+  .console:fullscreen .stats,
+  .console:fullscreen .guide { display: none; }
+  .console:fullscreen .bezel { margin: 0; }
+  .console:fullscreen .toolbar { padding: 0 0 8px; }
 }
 
-/* Past teams archive ------------------------------------------------------- */
+/* Pie ------------------------------------------------------------------------ */
 
-.archive {
-  margin-top: 40px;
-  padding-top: 28px;
-  border-top: 2px solid var(--line);
+.footer { margin-top: 32px; font-size: 13px; line-height: 1.5; color: #a9b3dc; }
+.footer p { margin: 0 0 8px; max-width: 70ch; }
+.footer p:last-child { margin-bottom: 0; }
+
+/* Ventanas estrechas de escritorio --------------------------------------------- */
+
+@media (max-width: 1099px) {
+  .heading { padding-top: 16px; }
+  .title { font-size: 60px; }
+}
+
+@media (max-width: 640px) {
+  .app { padding: 12px 16px 28px; }
+  .title { font-size: 46px; }
+  .today { margin-top: 6px; font-size: 18px; }
+  .toolbar { gap: 8px; padding: 6px 8px; }
+  .volume-name, .volume-value { display: none; }
+  #speed::before { content: none; }
+  .fs-label { display: none; }
+  .bezel { margin: 0 6px; }
+  .volume-slider { width: 90px; }
+  .stats dd { font-size: 26px; }
+  .stats dt { font-size: 13px; }
 }
 
 .archive-lead {
-  margin: 0 0 16px;
-  max-width: 46ch;
+  margin: 12px 0 16px;
+  max-width: 60ch;
   color: var(--muted);
   font-size: 15px;
 }
@@ -635,12 +593,12 @@ a { color: inherit; text-underline-offset: 3px; }
 
 .archive-date {
   font: 600 15px/1.2 var(--font-body);
-  padding: 10px 12px;
-  border: 2px solid var(--line);
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--line-strong);
   border-radius: 8px;
-  background: transparent;
+  background: var(--tile);
   color: inherit;
-  color-scheme: light dark;
 }
 
 .archive-date:disabled { opacity: 0.45; }
@@ -664,15 +622,16 @@ a { color: inherit; text-underline-offset: 3px; }
   position: relative;
   margin: 0;
   padding: 12px 10px 10px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  font: 600 14px/1.25 var(--font-pixel);
+  background: var(--tile);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font: 600 16px/1.2 var(--font-pixel);
   text-align: center;
   cursor: help;
 }
 
 .archive-mon.is-legendary {
-  border-color: var(--crimson);
+  border-color: var(--gold);
 }
 
 .archive-mon.is-shiny {
@@ -711,9 +670,9 @@ a { color: inherit; text-underline-offset: 3px; }
   bottom: calc(100% + 8px);
   width: max(220px, 100%);
   padding: 12px 14px;
-  border: 2px solid var(--line);
+  border: 2px solid var(--line-strong);
   border-radius: 10px;
-  background: var(--page);
+  background: var(--panel);
   color: var(--text);
   text-align: left;
   font: 13px/1.4 var(--font-body);
@@ -766,7 +725,6 @@ a { color: inherit; text-underline-offset: 3px; }
 }
 
 @media (max-width: 640px) {
-  .archive-team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .archive-tip {
     position: fixed;
     left: 16px;
@@ -776,16 +734,6 @@ a { color: inherit; text-underline-offset: 3px; }
     transform: none;
   }
 }
-
-/* Equipos posibles del rival ---------------------------------------------- */
-
-.rival-teams {
-  margin-top: 32px;
-  padding-top: 20px;
-  border-top: 2px solid var(--line);
-}
-
-.rival-summary { margin: 0; padding: 8px 0; cursor: pointer; }
 
 .rival-lead {
   margin: 8px 0 0;
@@ -797,8 +745,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .rival-title { margin: 24px 0 8px; font: 700 18px/1.2 var(--font-pixel); }
 .rival-group { margin: 16px 0 8px; font: 600 15px/1.2 var(--font-pixel); color: var(--muted); }
 
-.rival-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
-.rival-copy-button { font-size: 15px; padding: 10px 16px; }
+.rival-copy { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
 .rival-gen { font-size: 13px; color: var(--muted); }
 .rival-copy-status { flex-basis: 100%; margin: 0; font-size: 14px; }
 .rival-copy-status:empty { display: none; }
@@ -825,8 +772,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .rival-mon {
   min-width: 0;
   padding: 10px 12px 12px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
+  background: var(--tile);
+  border-radius: 10px;
   overflow-wrap: anywhere;
 }
 
@@ -851,103 +798,22 @@ a { color: inherit; text-underline-offset: 3px; }
   font: 600 13px/1.35 var(--font-body);
 }
 
-/* Guide (keyboard rail beside the screen) --------------------------------- */
-
-.guide {
-  padding-top: 4px;
-  min-width: 0;
+.rival-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.rival-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--key);
+  color: var(--text);
+  font: 600 16px/1.1 var(--font-pixel);
+  cursor: pointer;
 }
-
-.guide-heading {
-  margin: 0 0 10px;
-  font: 600 18px/1.2 var(--font-pixel);
-}
-
-.keys { margin: 0; }
-
-.keys div {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-  align-items: baseline;
-  padding: 5px 0;
-}
-
-.keys dt { display: flex; flex-wrap: wrap; gap: 3px; }
-.keys dd {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-kbd {
-  display: inline-block;
-  min-width: 1.6em;
-  padding: 2px 5px;
-  border: 2px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 5px;
-  font: 600 12px/1.3 var(--font-pixel);
-  text-align: center;
-}
-
-.guide-note {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* Footer: the fan-project disclaimer and the licenses link. */
-
-.footer {
-  margin-top: 40px;
-  padding-top: 20px;
-  border-top: 2px solid var(--line);
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.footer p { margin: 0 0 8px; max-width: 64ch; }
-.footer p:last-child { margin-bottom: 0; }
-
-/* Small / medium screens --------------------------------------------------- */
-
-@media (max-width: 980px) {
-  .stage {
-    grid-template-columns: var(--rail) minmax(0, 1fr);
-    grid-template-rows: auto auto;
-  }
-  .guide {
-    grid-column: 1 / -1;
-    padding-top: 8px;
-    border-top: 2px solid var(--line);
-  }
-  .keys div { grid-template-columns: 7.5em 1fr; }
-}
-
-@media (max-width: 640px) {
-  .app { padding-top: 24px; }
-  .title { font-size: 44px; }
-  .stage {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .toolbar {
-    flex-direction: row;
-    justify-content: flex-start;
-    padding-top: 0;
-  }
-  .bezel { padding: 5px; border-radius: 10px; }
-  .card-loading, .card-error { gap: 12px; padding: 16px; }
-  .card-heading { font-size: 20px; }
-  .card-note { font-size: 13px; }
-  .card-error .button-play { padding: 12px 32px; font-size: 22px; }
-}
+.rival-tab:hover { filter: brightness(1.2); }
+.rival-tab[aria-pressed="true"] { background: var(--cyan); color: var(--cyan-ink); }
 
 /* Tarjeta para compartir (paso 10): pixel art GBA, mismos colores que runner/share-card.js. */
-.button-card {
-  margin-top: 8px;
-}
+.button-card { margin-top: 4px; }
 
 .card-modal {
   padding: 0;
@@ -1085,117 +951,217 @@ kbd {
 }
 
 /* Pantallas táctiles --------------------------------------------------------
-   Sin teclado: se oculta la leyenda de teclas. En escritorio no cambia nada. */
+   Sin teclado: se oculta la leyenda de teclas. */
 
 @media (pointer: coarse) {
   .guide { display: none; }
+  .frame { display: contents; }
+  .frame::after { display: none; }
+  .volume-name { display: none; }
+  #speed::before { content: none; }
+  .button-play { min-height: 44px; }
 }
 
-/* Táctil en vertical: juego en la mitad superior a todo el ancho, mando en la inferior. */
+/* Mando ---------------------------------------------------------------------- */
+
+.pad {
+  --key-face: #2b3670;
+  display: none;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "dpad face" "meta meta";
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dpad { grid-area: dpad; position: relative; width: var(--dp); height: var(--dp); }
+
+.dpad-arm {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: calc(var(--dp) / 3);
+  height: calc(var(--dp) / 3);
+  background: var(--key-face);
+  color: #c6cdf0;
+}
+
+.dpad-up, .dpad-down { left: calc(var(--dp) / 3); }
+.dpad-left, .dpad-right { top: calc(var(--dp) / 3); }
+.dpad-up { top: 0; border-radius: 10px 10px 0 0; }
+.dpad-down { bottom: 0; border-radius: 0 0 10px 10px; }
+.dpad-left { left: 0; border-radius: 10px 0 0 10px; }
+.dpad-right { right: 0; border-radius: 0 10px 10px 0; }
+.dpad-center { left: calc(var(--dp) / 3); top: calc(var(--dp) / 3); }
+
+/* Flechas de la cruceta. */
+.dpad-arm:not(.dpad-center)::before {
+  content: "";
+  border: 8px solid transparent;
+  border-top: 0;
+  border-bottom: 14px solid currentColor;
+}
+.dpad-right::before { transform: rotate(90deg); }
+.dpad-down::before { transform: rotate(180deg); }
+.dpad-left::before { transform: rotate(-90deg); }
+
+.face { grid-area: face; display: flex; }
+
+.pad-button {
+  width: var(--btn);
+  height: var(--btn);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font: 700 30px/1 var(--font-pixel);
+  color: var(--text);
+  background: var(--key-face);
+  box-shadow: 0 5px 0 var(--key);
+}
+
+.pad-a { transform: translateY(calc(var(--btn) * -0.5)); color: var(--ink); background: var(--gold); box-shadow: 0 5px 0 var(--gold-deep); }
+
+.meta { grid-area: meta; display: flex; justify-content: center; }
+
+.pad-pill {
+  border: 2px solid var(--line-strong);
+  border-radius: 24px;
+  font: 600 16px/1 var(--font-pixel);
+  color: var(--text);
+  background: var(--key);
+}
+
+.dpad[data-dir="up"] .dpad-up,
+.dpad[data-dir="down"] .dpad-down,
+.dpad[data-dir="left"] .dpad-left,
+.dpad[data-dir="right"] .dpad-right,
+.pad-button.is-down,
+.pad-pill.is-down { background: var(--cyan); color: var(--cyan-ink); }
+
+/* Táctil en vertical, antes de jugar: el campamento arriba y todo lo demás debajo. ------------- */
 @media (pointer: coarse) and (orientation: portrait) {
-  .app {
-    max-width: none;
-    min-height: 100vh;
-    min-height: 100dvh;
-    padding: max(8px, env(safe-area-inset-top)) 0 0;
-    display: flex;
-    flex-direction: column;
-  }
+  /* Alto libre para la hoguera; en móviles bajos encoge para que «Jugar» se vea sin desplazarse. */
+  :root { --fire: clamp(170px, calc(100vh - 522px), 322px); --camp-height: calc(var(--fire) + 148px); }
+  @supports (height: 1svh) { :root { --fire: clamp(170px, calc(100svh - 522px), 322px); } }
+
+  .camp::after { background: linear-gradient(180deg, rgba(7, 8, 24, 0) calc(100% - 30px), var(--page)); }
+
+  .app { max-width: 720px; padding: max(12px, env(safe-area-inset-top)) 16px 28px; }
 
   .masthead {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    margin: 0 var(--gutter) 6px;
-  }
-
-  .back { margin: 0; white-space: nowrap; }
-  .title { font-size: 24px; letter-spacing: 0; }
-
-  .console {
-    flex: 1 1 auto;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-    min-height: 0;
-    background: var(--bezel);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    height: 148px;
+    align-content: start;
+    margin: 0;
   }
+  .back { grid-area: 1 / 1; }
+  .back a { padding: 0 14px; font-size: 16px; }
+  .masthead .lang-switch { grid-area: 1 / 2; margin: 0; }
+  .heading { grid-area: 2 / 1 / auto / -1; padding: 0; }
+  .title { margin-top: 12px; font-size: 46px; line-height: 1; white-space: nowrap; text-shadow: 0 4px 0 var(--panel); }
+  .today { margin-top: 6px; font-size: 18px; }
 
-  .dpad-arm, .pad-button { background: #3a4f66; }
-  .pad-pill { background: #4d637c; }
-  .dpad[data-dir="up"] .dpad-up,
-  .dpad[data-dir="down"] .dpad-down,
-  .dpad[data-dir="left"] .dpad-left,
-  .dpad[data-dir="right"] .dpad-right,
-  .pad-button.is-down,
-  .pad-pill.is-down { background: var(--crimson); }
+  .app:is([data-state="title"], [data-state="error"]) .console { margin-top: calc(var(--fire) - 12px); }
+  .app:is([data-state="title"], [data-state="error"]) .toolbar { display: none; }
+  .bezel { margin: 0; }
 
-  .stage {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 0;
-    min-height: 0;
-    background: var(--bezel);
-  }
-
-  .toolbar {
-    flex-direction: row;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 6px var(--gutter);
-    color: var(--on-dark);
-  }
-
-  .toolbar .icon-button { border-color: #3a4c5e; color: var(--on-dark); }
-
-  .bezel {
-    width: 100%;
-    padding: 0;
+  /* La portada deja de ser una pantalla: sus piezas van sueltas en la página. */
+  .app:is([data-state="title"], [data-state="error"]) .screen {
+    aspect-ratio: auto;
+    overflow: visible;
+    background: none;
     border-radius: 0;
+    container-type: normal;
   }
+  .card-title, .card-error { position: static; padding: 0; gap: 14px; background: none; }
+  .card-error { padding: 20px 16px; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; }
+  .mode-heading { display: none; }
+  .mode-picker { gap: 10px; max-width: none; }
+  .mode-option { gap: 5px; padding: 12px; }
+  .mode-name { font-size: 19px; }
+  .mode-blurb { display: none; }
+  .mode-short { display: block; font-size: 14px; line-height: 1.3; }
+  .mode-state { font-size: 14px; }
+  .button-play { width: 100%; min-height: 62px; padding: 0 16px; font-size: 30px; box-shadow: 0 5px 0 var(--gold-deep); }
+  .played { gap: 8px; padding: 6px 0; }
+  .played-result { font-size: 21px; }
+  .played-next { font-size: 16px; }
 
-  .screen { border-radius: 0; }
+  .stats { gap: 6px; margin-top: 24px; padding: 0; }
+  .stats dd { font-size: 26px; }
+  .stats dt { font-size: 13px; }
 
-  .pad {
-    margin-top: 0;
-    padding: 12px var(--gutter) max(16px, env(safe-area-inset-bottom));
-    gap: 12px 8px;
-    align-content: space-evenly;
-    min-height: 0;
-  }
+  .panels { gap: 10px; margin-top: 22px; }
+  .rival-teams, .archive { padding: 0 16px; border-radius: 10px; }
+  .rival-summary { min-height: 48px; }
+  .rival-teams[open] { padding-bottom: 16px; }
+  .guide-heading { font-size: 18px; }
+  .archive { padding-top: 16px; padding-bottom: 16px; }
+  .footer { margin-top: 20px; }
 
-  .pad { --dp: min(204px, 40vw); --btn: min(92px, 20vw); }
-  .dpad { width: var(--dp); height: var(--dp); }
-  .dpad-arm { width: calc(var(--dp) / 3); height: calc(var(--dp) / 3); }
-  .dpad-up, .dpad-down { left: calc(var(--dp) / 3); }
-  .dpad-left, .dpad-right { top: calc(var(--dp) / 3); }
-  .dpad-center { left: calc(var(--dp) / 3); top: calc(var(--dp) / 3); }
+  /* Cargando y jugando: barra, juego a todo el ancho y mando. ------------------------------- */
+  .app:is([data-state="loading"], [data-state="playing"]) { max-width: none; padding: 0; }
+  .app:is([data-state="loading"], [data-state="playing"]) .masthead,
+  .app:is([data-state="loading"], [data-state="playing"]) .stats { display: none; }
+  .camp:has(~ .app:is([data-state="loading"], [data-state="playing"])) { display: none; }
+  .app:is([data-state="loading"], [data-state="playing"]) :is(.panels, .footer) { margin-left: 16px; margin-right: 16px; }
 
-  .face { gap: 14px; padding-right: 0; }
-  .pad-button { width: var(--btn); height: var(--btn); font-size: 32px; }
-  .pad-a { transform: translateY(calc(var(--btn) * -0.37)); }
-
-  .meta { gap: 24px; }
-  .pad-pill { min-width: 120px; padding: 16px 18px; font-size: 18px; }
-
-  .rival-teams, .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
-
-  /* Pantalla completa en vertical: misma disposición, ocupando todo el alto. */
-  .console:fullscreen {
+  .app:is([data-state="loading"], [data-state="playing"]) .console {
+    position: relative;
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     height: 100vh;
     height: 100dvh;
+    margin: 0;
     padding: 0;
+    background: var(--page);
   }
 
-  .console:fullscreen .stage {
-    width: 100%;
-    max-width: none;
-    justify-self: stretch;
-    margin: 0;
-    display: flex;
-    align-items: stretch;
+  .toolbar { gap: 8px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; background: var(--panel); }
+  .toolbar .game-back { display: inline-flex; }
+  .sound-control { margin: 0 0 0 auto; }
+  .toolbar .icon-button { width: 44px; padding: 0; font-size: 18px; }
+  .toolbar #speed { width: 52px; font-size: 16px; }
+  .fs-label { display: none; }
+
+  .app:is([data-state="loading"], [data-state="playing"]) .stage { width: 100%; margin: 0; }
+  .app:is([data-state="loading"], [data-state="playing"]) .bezel {
+    /* El mando necesita sitio: en pantallas poco altas (tabletas) el juego encoge. */
+    width: min(100%, calc((100vh - 340px) * 1.5));
+    margin: 0 auto;
   }
+  .screen { border-radius: 0; box-shadow: 0 3px 0 var(--cyan); }
+  .app:is([data-state="title"], [data-state="error"]) .screen { box-shadow: none; }
+
+  /* Foto fija del campamento detrás del mando, oscurecida. */
+  .app:is([data-state="loading"], [data-state="playing"]) .pad-scene {
+    grid-area: 2 / 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    object-position: left bottom;
+    image-rendering: pixelated;
+    opacity: 0.34;
+  }
+
+  .app[data-state="playing"] .pad {
+    --dp: min(204px, 41.5vw);
+    --btn: min(92px, 20vw);
+    grid-area: 2 / 1;
+    position: relative;
+    display: grid;
+    align-content: space-evenly;
+    gap: 12px 8px;
+    min-height: 0;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .face { gap: 12px; }
+  .meta { gap: 18px; }
+  .pad-pill { min-width: 112px; min-height: 48px; }
 }
 
 /* Aviso de lentitud: va sobre la consola, nunca encima del juego. */
@@ -1205,7 +1171,8 @@ kbd {
   gap: 10px;
   margin: 0 0 10px;
   padding: 10px 12px;
-  border: 2px solid var(--crimson);
+  background: var(--panel);
+  border: 2px solid var(--gold);
   border-radius: 10px;
   font-size: 14px;
   line-height: 1.35;
@@ -1225,7 +1192,7 @@ kbd {
 }
 
 @media (pointer: coarse) and (orientation: portrait) {
-  .slow-note { margin: 0 var(--gutter) 8px; }
+  .slow-note { margin: 0 0 8px; }
 }
 
 /* El aviso de x2 flota: en pantalla completa solo se ve lo que está dentro de la consola. */
@@ -1237,8 +1204,6 @@ kbd {
   width: min(92vw, 420px);
   margin: 0;
   transform: translateX(-50%);
-  background: var(--bezel);
-  color: var(--on-dark);
 }
 
 /* En vertical, en la franja libre entre el juego y el mando. */
@@ -1246,157 +1211,96 @@ kbd {
   .speed-note { top: 50%; bottom: auto; margin: 0; transform: translate(-50%, -50%); }
 }
 
-/* Botón de velocidad: muestra la actual; a x2 va relleno. Sin fuente pixel: su «2» parece un 8. */
-.speed-button { font: 700 17px/1 var(--font-body); }
-#speed[aria-pressed="true"] { background: var(--crimson); border-color: var(--crimson-deep); color: #fff; }
-
-/* Botón de pantalla completa: en táctil lleva etiqueta, fondo claro y borde, para que se vea. */
-.fs-label { display: none; }
-
-@media (pointer: coarse) {
-  #fullscreen {
-    width: auto;
-    min-width: 44px;
-    height: 44px;
-    padding: 0 14px 0 10px;
-    gap: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: #3a4f66;
-    border-color: #9db3c9;
-    color: #fff;
-  }
-  #fullscreen:disabled { opacity: 0.6; }
-  .fs-label { display: inline; font: 600 14px/1 var(--font-pixel); white-space: nowrap; }
-}
-
-/* Pantalla completa en táctil (real o simulada en iPhone): la consola ocupa toda la pantalla. */
+/* Pantalla completa simulada (iPhone): la consola ocupa toda la pantalla. */
 html.fs-lock, html.fs-lock body { overflow: hidden; }
 
 @media (pointer: coarse) {
-  .console.is-fs {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    margin: 0;
-    padding: 0;
-    background: var(--bezel);
-    color: var(--on-dark);
-  }
-}
-
-/* Vertical en pantalla completa: mismo reparto (juego arriba, mando abajo) a pantalla entera. */
-@media (pointer: coarse) and (orientation: portrait) {
-  .console.is-fs {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-    justify-content: stretch;
-    align-content: stretch;
-    height: 100vh;
-    height: 100dvh;
-  }
-
-  .console.is-fs .stage {
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    background: var(--bezel);
-  }
-
-  .console.is-fs .toolbar {
-    padding-top: max(6px, env(safe-area-inset-top));
-    padding-left: max(var(--gutter), env(safe-area-inset-left));
-    padding-right: max(var(--gutter), env(safe-area-inset-right));
-  }
-
-  .console.is-fs .bezel { width: 100%; padding: 0; border-radius: 0; }
-  .console.is-fs .guide { display: none; }
+  .app .console.is-fs { position: fixed; inset: 0; z-index: 100; margin: 0; }
 }
 
 /* Horizontal: el juego a toda la altura y centrado (3:2, sin deformar); los mandos van en las
-   franjas libres de los lados y, si pisan la imagen, son semitransparentes. */
+   franjas libres de los lados y, si pisan la imagen, son semitransparentes. Fondo liso. */
 @media (pointer: coarse) and (orientation: landscape) {
+  .camp { display: none; }
   .app { max-width: none; padding: 0; }
 
   .masthead {
     position: absolute;
     z-index: 4;
+    display: block;
     margin: 0;
     top: max(6px, env(safe-area-inset-top));
     left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    pointer-events: none;
   }
-  .masthead .title { display: none; }
-  .back { margin: 0; }
-  .back a {
-    display: inline-block;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(26, 36, 48, 0.7);
-    color: var(--on-dark);
-    font-size: 12px;
-    line-height: 1.2;
-    text-decoration: none;
-  }
+  .heading { display: none; }
+  /* Se oculta el texto sin tocar el HTML: queda solo la flecha, con 44×44 para el dedo. */
+  .back { display: inline-block; pointer-events: auto; }
+  .back a { justify-content: center; width: 44px; padding: 0; font-size: 0; background: rgba(11, 14, 42, 0.7); }
+  .back a::before { content: "←"; font-size: 18px; line-height: 1; }
 
   .console {
     position: relative;
     height: 100vh;
     height: 100dvh;
+    min-height: 0;
+    margin: 0;
     overflow: hidden;
-    background: var(--bezel);
+    background: var(--page);
   }
 
-  .stage {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0;
-    height: 100%;
-  }
+  .stage { display: flex; align-items: center; justify-content: center; height: 100%; }
 
   .bezel {
     width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150vh);
     width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150dvh);
-    padding: 0;
-    border-radius: 0;
+    margin: 0;
   }
   .screen { border-radius: 0; }
+
+  /* Portada: el rival, las cifras, los modos y «Jugar», todo dentro de la pantalla. */
+  .card-title { gap: 3.4cqh; padding: 3cqh; }
+  .mode-heading { display: none; }
+  .red-sprite {
+    display: block;
+    flex: 0 1 auto; /* si no cabe todo, encoge el rival: los textos y los botones se ven enteros */
+    width: auto;
+    height: 26cqh;
+    min-height: 0;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 1cqh 0 rgba(0, 0, 0, 0.35));
+  }
+  .stats { gap: 0 4cqw; padding: 0; }
+  .stats dd { font-size: max(20px, 8cqh); }
+  .stats dt { font-size: max(11px, 3.2cqh); white-space: nowrap; }
+  .mode-picker { width: 76%; }
+  .mode-option { gap: 1cqh; padding: 2cqh; border-width: 2px; }
+  .card-title:has(.played:not([hidden])) .mode-blurb { display: none; }
 
   .toolbar {
     position: absolute;
     z-index: 4;
     top: max(6px, env(safe-area-inset-top));
     right: max(10px, env(safe-area-inset-right));
-    flex-direction: row;
     gap: 8px;
     padding: 0;
   }
-  .toolbar .icon-button {
-    background: rgba(26, 36, 48, 0.6);
-    border-color: rgba(157, 179, 201, 0.7);
-    color: var(--on-dark);
-  }
-  #fullscreen { padding: 0; width: 44px; }
+  .sound-control { margin: 0; }
+  .toolbar .icon-button { width: 44px; padding: 0; background: rgba(22, 28, 71, 0.85); }
   .fs-label { display: none; }
   /* Debajo de la fila, en la franja lateral: en la fila pisaría la imagen del juego. */
   #speed { position: absolute; top: calc(100% + 8px); right: 0; }
-  .speed-note { top: max(6px, env(safe-area-inset-top)); bottom: auto; width: min(60vw, 420px); }
 
-  .pad {
+  .app[data-state="playing"] .pad {
+    --key-face: rgba(43, 54, 112, 0.78);
     --dp: min(150px, 38vh);
-    --dp: min(150px, 38dvh);
     --btn: min(68px, 17vh);
-    --btn: min(68px, 17dvh);
     position: absolute;
     inset: 0;
     z-index: 3;
     display: block;
-    margin: 0;
-    padding: 0;
     pointer-events: none;
   }
 
@@ -1406,72 +1310,39 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
     position: absolute;
     left: max(14px, env(safe-area-inset-left));
     top: 50%;
-    width: var(--dp);
-    height: var(--dp);
     transform: translateY(-50%);
   }
-  .dpad-arm { width: calc(var(--dp) / 3); height: calc(var(--dp) / 3); background: rgba(58, 79, 102, 0.72); }
-  .dpad-up, .dpad-down { left: calc(var(--dp) / 3); }
-  .dpad-left, .dpad-right { top: calc(var(--dp) / 3); }
-  .dpad-center { left: calc(var(--dp) / 3); top: calc(var(--dp) / 3); }
-  .dpad[data-dir="up"] .dpad-up,
-  .dpad[data-dir="down"] .dpad-down,
-  .dpad[data-dir="left"] .dpad-left,
-  .dpad[data-dir="right"] .dpad-right { background: var(--crimson); }
 
   .face {
     position: absolute;
     right: max(14px, env(safe-area-inset-right));
     top: 50%;
     transform: translateY(-50%);
-    display: flex;
     gap: 12px;
-    padding: 0;
   }
-  .pad-button {
-    width: var(--btn);
-    height: var(--btn);
-    font-size: 26px;
-    background: rgba(58, 79, 102, 0.72);
-  }
-  .pad-a { transform: translateY(calc(var(--btn) * -0.37)); }
-  .pad-button.is-down, .pad-pill.is-down { background: var(--crimson); }
+  .pad-button { font-size: 26px; box-shadow: none; }
+  .pad-a { transform: translateY(calc(var(--btn) * -0.37)); background: rgba(247, 201, 72, 0.85); box-shadow: none; }
 
   .meta { display: contents; }
   .pad-pill {
     position: absolute;
     bottom: max(10px, env(safe-area-inset-bottom));
-    min-width: 0;
-    padding: 8px 14px;
-    font-size: 12px;
-    background: rgba(77, 99, 124, 0.7);
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 13px;
+    background: rgba(22, 28, 71, 0.78);
   }
   .pad-pill[data-button="select"] { left: max(20px, calc(env(safe-area-inset-left) + 8px)); }
   .pad-pill[data-button="start"] { right: max(20px, calc(env(safe-area-inset-right) + 8px)); }
 
   .slow-note { margin: 0; border-radius: 0; }
-  .rival-teams, .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
+  .speed-note { top: max(6px, env(safe-area-inset-top)); bottom: auto; width: min(60vw, 420px); border-radius: 10px; }
+  .panels, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
 
-  /* Pantalla completa en horizontal: anula el ancho y el centrado pensados para escritorio. */
-  .console.is-fs {
-    display: block;
-    padding: 0;
-    height: 100vh;
-    height: 100dvh;
-  }
-
-  .console.is-fs .stage {
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    margin: 0;
-  }
-
-  .console.is-fs .bezel {
-    width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150vh);
-    width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 150dvh);
-    padding: 0;
-  }
+  .console:fullscreen { display: block; padding: 0; }
+  .console:fullscreen .stage { width: 100%; }
+  .console:fullscreen .toolbar { padding: 0; }
+  .console:fullscreen .stats { display: grid; }
 }
 
 /* Sin zoom por doble toque ni pellizco al usar el mando (en iPhone `touch-action: none` no basta). */
@@ -1501,10 +1372,10 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .exit-dialog {
   max-width: min(92vw, 360px);
   padding: 20px 18px 16px;
-  border: 2px solid var(--crimson);
+  border: 2px solid var(--line-strong);
   border-radius: 12px;
-  background: var(--bezel);
-  color: var(--on-dark);
+  background: var(--panel);
+  color: var(--text);
   font-family: var(--font-pixel);
 }
 .exit-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
@@ -1513,21 +1384,14 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .exit-dialog-button {
   min-height: 48px;
   padding: 0 16px;
-  border: 2px solid #6f89a6;
+  border: 2px solid var(--line-strong);
   border-radius: 10px;
   background: transparent;
   color: inherit;
   font: 600 17px/1 var(--font-pixel);
   cursor: pointer;
 }
-.exit-dialog-stay { background: var(--crimson); border-color: var(--crimson-deep); color: #fff; }
-
-/* Horizontal: el enlace al menú queda discreto (solo flecha) y lejos de la cruceta. */
-@media (pointer: coarse) and (orientation: landscape) {
-  /* Se oculta el texto sin tocar el HTML (así en escritorio el enlace es idéntico al de siempre). */
-  .back a { font-size: 0; padding: 6px 12px; opacity: 0.6; }
-  .back a::before { content: "←"; font-size: 12px; line-height: 1.2; }
-}
+.exit-dialog-stay { background: var(--gold); border-color: var(--gold); color: var(--ink); }
 
 /* Mando táctil: zonas de toque más grandes que lo que se ve ----------------------
    Un pseudo-elemento transparente amplía el área de la cruceta y de A/B unos píxeles por
@@ -1551,18 +1415,6 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   .pad-a::before { left: -5px; }    /* B a la izquierda */
 }
 
-/* Horizontal: Select y Start con altura cómoda para el dedo (44 px). */
-@media (pointer: coarse) and (orientation: landscape) {
-  .pad-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-}
-
 /* Sonido en táctil: el volumen no se abre al tocar (eso silencia); se abre con pulsación larga
    y flota sobre el juego en vez de empujar el resto de la página. En escritorio no cambia nada. */
 @media (pointer: coarse) {
@@ -1572,91 +1424,49 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
     top: calc(100% + 6px);
     left: 0;
     z-index: 6;
+    flex-direction: column;
+    gap: 6px;
+    width: 44px;
+    padding: 10px 0 8px;
+    background: var(--panel);
+    border: 2px solid var(--line-strong);
+    border-radius: 10px;
   }
   .sound-control:not(.is-open) .volume-panel { display: none !important; }
   .sound-control.is-open .volume-panel { display: flex; }
+  .volume-slider { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 96px; touch-action: none; }
+  .volume-value { min-width: 0; }
 }
 
-/* Táctil: «Jugar» (y «Reintentar», misma clase) con 44 px de alto como mínimo en cualquier tamaño. */
-@media (pointer: coarse) {
-  .button-play { min-height: 44px; }
-}
-
-/* Horizontal: la flecha «←» sigue viéndose igual, pero su área táctil invisible llega a 44×44. */
-@media (pointer: coarse) and (orientation: landscape) {
-  .back a { position: relative; }
-  .back a::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 44px;
-    height: 44px;
-    transform: translate(-50%, -50%);
-  }
-}
-
-/* Peso de la primera descarga (solo se rellena y se muestra en táctil). */
-.download-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.3;
-  color: var(--muted);
-  text-align: center;
-}
-
-/* Selector de idioma (shared/lang-switch.js): arriba a la derecha, sin tapar nada ------------- */
+/* Selector de idioma (shared/lang-switch.js): arriba a la derecha ------------------------------ */
 
 .masthead {
-  --lang-line: #3a4c5e;
-  --lang-bg: transparent;
-  --lang-text: var(--muted);
-  --lang-on: #3a4c5e;
-  --lang-on-text: #fff;
-  --lang-focus: var(--crimson);
+  --lang-line: var(--line);
+  --lang-bg: var(--panel);
+  --lang-text: #a9b3dc;
+  --lang-on: var(--line);
+  --lang-on-text: var(--text);
+  --lang-focus: var(--cyan);
 }
-/* Flota a la derecha: el enlace y el título lo rodean. */
 .masthead .lang-switch { float: right; margin-left: 12px; }
-.lang-note { color: var(--muted); }
+.masthead .lang-button { min-width: 48px; min-height: 40px; font: 600 16px/1 var(--font-pixel); }
+.lang-note { color: #c6cdf0; text-shadow: 0 1px 2px var(--page); }
 
-/* Táctil en vertical: el selector a la derecha del enlace; el aviso, a la derecha del título. El
-   selector se ve bajo para no quitar alto al juego, pero se toca en 44 px. */
+@media (min-width: 1100px) {
+  .masthead .lang-switch { float: none; justify-self: end; margin: 0; }
+}
+
 @media (pointer: coarse) and (orientation: portrait) {
-  .masthead {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "back langs" "title note";
-    align-items: center;
-    gap: 2px 8px;
-    margin-bottom: 4px;
-  }
-  .masthead .back { grid-area: back; justify-self: start; }
-  .masthead .title { grid-area: title; white-space: nowrap; }
-  .masthead .lang-switch { display: contents; }
-  .masthead .lang-buttons { grid-area: langs; justify-self: end; overflow: visible; }
-  .masthead .lang-button { position: relative; min-height: 24px; }
-  .masthead .lang-button::after { content: ""; position: absolute; inset: -10px 0; }
-  .masthead .lang-note { grid-area: note; max-width: 17em; font-size: 10px; line-height: 1.15; justify-self: end; }
-}
-@media (pointer: coarse) and (orientation: portrait) and (max-width: 360px) {
-  .masthead .title { font-size: 20px; }
-  .masthead .lang-note { max-width: 13em; }
+  .masthead .lang-switch { float: none; margin: 0 0 0 8px; }
+  .masthead .lang-button { min-width: 42px; }
+  .masthead .lang-note { max-width: 15em; font-size: 10px; line-height: 1.2; }
 }
 
-/* Táctil en horizontal: la cabecera ocupa el ancho (sin capturar toques) y cada cosa va a una franja
-   lateral: el selector, a la derecha, junto a x1; el aviso, a la izquierda, bajo la flecha. */
+/* Táctil en horizontal: cada cosa va a una franja lateral: el selector, a la derecha, junto a x1; el
+   aviso, a la izquierda, bajo la flecha. */
 @media (pointer: coarse) and (orientation: landscape) {
-  .masthead { right: max(10px, env(safe-area-inset-right)); pointer-events: none; }
-  .masthead .back { display: inline-block; pointer-events: auto; }
   .masthead .lang-switch { display: contents; }
   .masthead .lang-buttons { position: absolute; top: 52px; right: 50px; pointer-events: auto; }
-  .masthead .lang-button { min-width: 32px; }
-  .masthead .lang-note {
-    position: absolute;
-    top: 40px;
-    left: 0;
-    width: 112px;
-    font-size: 10px;
-    text-align: left;
-  }
+  .masthead .lang-button { min-width: 32px; font-size: 14px; }
+  .masthead .lang-note { position: absolute; top: 50px; left: 0; width: 112px; font-size: 10px; text-align: left; }
 }

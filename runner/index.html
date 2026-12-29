@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1a2430">
+  <meta name="theme-color" content="#070818">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Hortelano Daily">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <link rel="icon" href="../shell/assets/pokeball.svg" type="image/svg+xml">
   <title>Hortelano's Daily</title>
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
   <link rel="preload" href="vendor/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/jersey10-numeros.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../shared/lang-switch.css">
   <link rel="stylesheet" href="style.css">
   <script>
@@ -33,11 +35,15 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
+  <div class="camp" id="camp" aria-hidden="true"><canvas id="camp-canvas"></canvas></div>
   <main class="app" data-state="title">
     <header class="masthead">
       <div id="lang-switch"></div>
-      <p class="back"><a id="back-menu" href="../shell/?from=game" data-i18n="runner.backMenu">← Menú Hortelano</a></p>
-      <h1 class="title" id="game-title">…</h1>
+      <p class="back"><a id="back-menu" href="../shell/?from=game" data-i18n="runner.backMenu">← Menú</a></p>
+      <div class="heading">
+        <h1 class="title" id="game-title">…</h1>
+        <p class="today" id="today"></p>
+      </div>
     </header>
 
     <div class="slow-note" id="slow-note" role="status" hidden>
@@ -53,19 +59,21 @@
       </div>
 
       <div class="stage">
+        <div class="frame" id="frame">
         <div class="toolbar" role="group" aria-label="Controles de pantalla" data-i18n-attr="aria-label:runner.screenControls">
+          <a class="icon-button game-back" id="back-game" href="../shell/?from=game" aria-label="Volver al menú" data-i18n-attr="aria-label:runner.backToMenu">←</a>
           <div class="sound-control">
             <button class="icon-button" id="sound" type="button" aria-label="Volumen" data-i18n-attr="aria-label:runner.volume" aria-expanded="false" aria-controls="volume-panel" disabled>
-              <svg class="icon icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 9v6h3l5 4V5L7 9H4zm11.5 3a3.5 3.5 0 0 0-1.8-3.1v6.2A3.5 3.5 0 0 0 15.5 12zm-1.8-7.4v2.1a5.5 5.5 0 0 1 0 10.6v2.1a7.5 7.5 0 0 0 0-14.8z"/>
+              <svg class="icon icon-sound-on" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges">
+                <path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5z"/><path class="sound-waves" d="M7 4h1v4H7zM9 2h1v8H9z"/>
               </svg>
-              <svg class="icon icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" hidden>
-                <path d="M4 9v6h3l5 4V5L7 9H4zm12.7-3.3-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4-2.1-2.1 2.1-2.1-1.4-1.4-2.1 2.1-2.1-2.1z"/>
+              <svg class="icon icon-sound-off" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges" hidden>
+                <path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5z"/><path class="sound-cross" d="M7 4h1v1H7zM8 5h1v1H8zM9 6h1v1H9zM10 7h1v1h-1zM10 4h1v1h-1zM9 5h1v1H9zM8 6h1v1H8zM7 7h1v1H7z"/>
               </svg>
             </button>
             <div class="volume-panel" id="volume-panel">
               <label class="volume-label" for="volume">
-                <span class="visually-hidden" data-i18n="runner.volume">Volumen</span>
+                <span class="volume-name" data-i18n="runner.volume">Volumen</span>
                 <input class="volume-slider" id="volume" type="range" min="0" max="100" step="1" value="25">
               </label>
               <output class="volume-value" id="volume-value" for="volume">25</output>
@@ -73,11 +81,11 @@
           </div>
           <button class="icon-button speed-button" id="speed" type="button" aria-label="Velocidad doble" aria-pressed="false" title="Velocidad doble" data-i18n-attr="aria-label:runner.doubleSpeed;title:runner.doubleSpeed">x1</button>
           <button class="icon-button" id="fullscreen" type="button" aria-label="Pantalla completa" data-i18n-attr="aria-label:runner.fullscreen" disabled>
-            <svg class="icon icon-fs-enter" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+            <svg class="icon icon-fs-enter" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges">
+              <path d="M0 0h3v1H1v2H0zM6 0h3v3H8V1H6zM0 6h1v2h2v1H0zM8 6h1v3H6V8h2z"/>
             </svg>
-            <svg class="icon icon-fs-exit" viewBox="0 0 24 24" aria-hidden="true" hidden>
-              <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/>
+            <svg class="icon icon-fs-exit" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges" hidden>
+              <path d="M2 0h1v3H0V2h2zM6 0h1v2h2v1H6zM0 6h3v3H2V7H0zM6 6h3v1H7v2H6z"/>
             </svg>
             <span class="fs-label" id="fs-label" data-i18n="runner.fullscreen">Pantalla completa</span>
           </button>
@@ -86,14 +94,8 @@
         <div class="bezel">
           <div class="screen" id="screen">
             <div class="card card-title">
-              <div class="snow" aria-hidden="true"></div>
               <img class="red-sprite" id="boss-sprite" width="64" height="64" alt="">
-              <dl class="stats">
-                <div><dt data-i18n="runner.statWins">Victorias</dt><dd id="stat-wins">0</dd></div>
-                <div><dt data-i18n="runner.statLosses">Derrotas</dt><dd id="stat-losses">0</dd></div>
-                <div><dt data-i18n="runner.statWinStreak">Racha de victorias</dt><dd id="stat-win-streak">0</dd></div>
-                <div><dt data-i18n="runner.statDayStreak">Racha diaria</dt><dd id="stat-day-streak">0</dd></div>
-              </dl>
+              <h2 class="mode-heading" id="mode-heading" data-i18n="runner.chooseMode" hidden>Elige cómo quieres jugar hoy</h2>
               <div class="mode-picker" id="mode-picker" role="radiogroup" aria-label="Modo de juego" data-i18n-attr="aria-label:runner.modeGroup" hidden></div>
               <button class="button button-play" id="play" type="button" data-i18n="runner.play">Jugar</button>
               <p class="download-note" id="download-note" hidden></p>
@@ -106,16 +108,38 @@
               <p class="card-note" id="practice-note" hidden data-i18n="runner.practiceNote">Partida de práctica: no se guardan los resultados.</p>
             </div>
             <div class="card card-loading" role="status" aria-live="polite">
-              <p class="card-heading" id="loading-text" data-i18n="runner.loadingDownload">Descargando el juego</p>
+              <svg class="loading-arrows" viewBox="0 0 720 480" preserveAspectRatio="none" aria-hidden="true">
+                <path fill="#2f9bff" d="M170 0h95l95 92 95-92h95L360 178z"/><path fill="#7af3ff" d="M250 0h-12l122 118L482 0h-12L360 92z"/>
+                <path fill="#2f9bff" d="M170 480h95l95-92 95 92h95L360 302z"/><path fill="#7af3ff" d="M250 480h-12l122-118 122 118h-12L360 388z"/>
+              </svg>
+              <p class="loading-title"><span class="loading-top" data-i18n="runner.loadingTop">CARGANDO</span> <span class="loading-bottom" data-i18n="runner.loadingBottom">PARTIDA</span></p>
+              <p class="visually-hidden" id="loading-text" data-i18n="runner.loadingDownload">Descargando el juego</p>
+              <p class="loading-detail" id="loading-detail"></p>
               <div class="meter"><div class="meter-fill" id="meter"></div></div>
-              <p class="card-note" id="loading-detail"></p>
             </div>
             <div class="card card-error" role="alert">
               <p class="card-heading" data-i18n="runner.startFailed">No se ha podido iniciar el juego</p>
               <p class="card-note" id="error-text"></p>
               <button class="button button-play" id="retry" type="button" data-i18n="runner.retry">Reintentar</button>
             </div>
+            <div class="order-tip" id="order-tip" role="dialog" aria-modal="true" aria-labelledby="order-tip-title" aria-describedby="order-tip-text" hidden>
+              <div class="order-tip-box">
+                <h2 class="order-tip-title" id="order-tip-title" data-i18n="runner.orderTitle">¿Quién sale primero?</h2>
+                <p class="order-tip-text" id="order-tip-text" data-i18n="runner.orderText">Antes de pelear puedes cambiar el orden de tu equipo.</p>
+                <p class="order-tip-steps"><kbd id="order-tip-start">Enter</kbd><span data-i18n="runner.orderPokemon">POKéMON</span><span data-i18n="runner.orderSwitch">CAMBIAR</span></p>
+                <button class="button order-tip-ok" id="order-tip-ok" type="button" data-i18n="runner.orderOk">Entendido</button>
+                <label class="order-tip-never"><input id="order-tip-never" type="checkbox"><span data-i18n="runner.orderNever">No volver a mostrar</span></label>
+              </div>
+            </div>
           </div>
+        </div>
+
+        <dl class="stats" id="stats">
+            <div><dt data-i18n="runner.statWins">Victorias</dt><dd id="stat-wins">0</dd></div>
+            <div><dt data-i18n="runner.statLosses">Derrotas</dt><dd id="stat-losses">0</dd></div>
+            <div><dt data-i18n="runner.statWinStreak">Racha de victorias</dt><dd id="stat-win-streak">0</dd></div>
+            <div><dt data-i18n="runner.statDayStreak">Racha diaria</dt><dd id="stat-day-streak">0</dd></div>
+          </dl>
         </div>
 
         <aside class="guide" aria-label="Teclado" data-i18n-attr="aria-label:runner.keyboard">
@@ -127,10 +151,10 @@
             <div><dt><kbd>Enter</kbd></dt><dd data-i18n="runner.keyStart">Inicio</dd></div>
             <div><dt><kbd>⇧</kbd></dt><dd data-i18n="runner.keySelect">Seleccionar</dd></div>
           </dl>
-          <p class="guide-note" data-i18n="runner.mobileNote">En móvil, usa los botones bajo la pantalla.</p>
         </aside>
       </div>
 
+      <canvas class="pad-scene" id="pad-scene" aria-hidden="true"></canvas>
       <div class="pad" aria-label="Controles táctiles" data-i18n-attr="aria-label:runner.touchControls">
         <div class="dpad" aria-label="Cruceta de dirección" data-i18n-attr="aria-label:runner.dpad" role="group">
           <span class="dpad-arm dpad-up"></span>
@@ -150,6 +174,7 @@
       </div>
     </section>
 
+    <div class="panels">
     <details class="rival-teams" id="rival-teams" hidden>
       <summary class="rival-summary guide-heading" data-i18n="runner.rivalTeams">Equipos posibles del rival</summary>
       <div class="rival-body"></div>
@@ -168,6 +193,7 @@
       <p class="archive-status" id="archive-status" hidden></p>
       <ul class="archive-team" id="archive-team" hidden></ul>
     </section>
+    </div>
 
     <dialog class="exit-dialog" id="exit-dialog" aria-labelledby="exit-dialog-text">
       <p class="exit-dialog-text" id="exit-dialog-text" data-i18n="runner.exitWarning">Si sales ahora, el combate de hoy contará como derrota.</p>

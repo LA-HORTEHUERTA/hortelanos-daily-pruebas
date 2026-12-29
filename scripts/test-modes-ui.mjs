@@ -54,15 +54,15 @@ for (const manifest of games) {
     pending: null,
   }, g);
 
-  await test(`[${g}] tarjeta de lloron: dice «Modo llorón», sin día ni racha, y otro nombre de archivo`, () => {
+  await test(`[${g}] tarjeta de lloron, también de una partida guardada antes del cambio de nombre: dice «Modo Chill», sin día ni racha, y otro nombre de archivo`, () => {
     const hof = hallOfFame(history, manifest, null, { mode: 'lloron' });
     assert.equal(hof.entries.length, 1);
     assert.equal(hof.entries[0].mode, 'lloron');
     const model = cardModel(hof.entries[0], { game: gameInfo, instagram: null });
-    assert.equal(model.banner, 'MODO LLORÓN');
+    assert.equal(model.banner, 'MODO CHILL');
     assert.equal(model.streak, null, 'la racha de días es del daily');
     assert.equal(model.firstWin, false);
-    assert.equal(model.filename, `hortelanos-daily-${g}-${DATE}-lloron.png`);
+    assert.equal(model.filename, `hortelanos-daily-${g}-${DATE}-chill.png`);
     assert.equal(model.team.length, 6);
   });
 
@@ -119,12 +119,12 @@ for (const manifest of games) {
     assert.deepEqual(resolveModes({ ...m, modes: ['daily', 'lloron'] }, { search: '', hostname: 'x.example' }), ['daily', 'lloron']);
   });
 
-  await test('selector: dos opciones, «Modo daily» y «Modo llorón», con su línea y su estado', () => {
+  await test('selector: dos opciones, «Modo daily» y «Modo Chill», con su línea y su estado', () => {
     const view = modePickerView({ modes: ['daily', 'lloron'], selected: 'lloron', statuses: { daily: STATUS.WON, lloron: STATUS.IN_PROGRESS } });
-    assert.deepEqual(view.map((o) => o.label), ['Modo daily', 'Modo llorón']);
+    assert.deepEqual(view.map((o) => o.label), ['Modo daily', 'Modo Chill']);
     assert.deepEqual(view.map((o) => o.selected), [false, true]);
     assert.deepEqual(view.map((o) => o.stateText), ['Ganado', 'En curso']);
-    assert.match(view[1].blurb, /facilita el equipo del jugador/);
+    assert.match(view[1].blurb, /Tu equipo, más fácil\. Mismo rival\./);
     assert.match(view[1].blurb, /Mismo rival/);
     // Un modo elegido que no existe cae en daily; sin estados todo está disponible.
     assert.equal(modePickerView({ modes: ['daily', 'lloron'], selected: 'otro' })[0].selected, true);
