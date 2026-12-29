@@ -124,6 +124,9 @@ await test('los símbolos se piden antes de jugar: una vez, con tope, y si falla
   try {
     let calls = 0; let answer = async () => { throw new TypeError('sin red'); };
     const rec = createHistoryRecorder({ manifest, getEmulator: () => null, loadSymbols: () => { calls += 1; return answer(); } });
+    await rec.prepare();
+    assert.equal(calls, 0, 'sin historial no pide nada');
+    await rec.ready({ wins: 0, losses: 0 });
     await rec.prepare(); // no lanza
     answer = async () => null; await rec.prepare();
     answer = async () => ({ gPlayerParty: PARTY, romSha256: STEVEN_ROM }); await rec.prepare();
@@ -131,6 +134,7 @@ await test('los símbolos se piden antes de jugar: una vez, con tope, y si falla
     await rec.prepare();
     assert.equal(calls, 3, 'ya los tiene');
     const stuck = createHistoryRecorder({ manifest, getEmulator: () => null, loadSymbols: () => new Promise(() => {}) });
+    await stuck.ready({ wins: 0, losses: 0 });
     const t = Date.now(); await stuck.prepare({ timeoutMs: 30 });
     assert.ok(Date.now() - t < 1000, 'colgados no impiden jugar');
   } finally { console.warn = warn; }
