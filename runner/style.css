@@ -330,7 +330,7 @@ a:hover { color: var(--gold); }
   box-shadow: 0 5px 0 var(--gold-deep);
 }
 
-.order-tip-title { margin: 0; font: 600 24px/1.1 var(--font-pixel); color: var(--gold); }
+.order-tip-title { margin: 0; font: 600 24px/1.1 var(--font-pixel); font-variant-ligatures: none; color: var(--gold); }
 .order-tip-text { margin: 0; font-size: 15px; line-height: 1.3; }
 
 .order-tip-steps { display: flex; align-items: center; margin: 0; font: 600 15px/1 var(--font-pixel); }
