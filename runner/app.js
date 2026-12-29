@@ -26,9 +26,9 @@ import { prefetchNames, useNamesDisk } from './names-cache.js';
 import { createCardTrigger } from './card-trigger.js';
 import { dayOf, historyKeyFor } from './history.js';
 import { loadHistory, attachTeam } from './history-store.js';
-import { hallOfFame } from './hall-of-fame.js';
+import { hallOfFame, winFinal } from './hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from './share-card.js';
-import { prepareShare, pressShare, shareText } from './card-share.js';
+import { prepareShare, pressShare, shareText, canCopyImage, pressCopy } from './card-share.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { archiveCacheKey, dropOldArchiveCaches, isFromPreviousRom, previousRomText } from './archive-origin.js';
@@ -86,6 +86,7 @@ const ui = {
   cardPreview: $('card-modal-preview'),
   cardStatus: $('card-modal-status'),
   cardShare: $('card-modal-share'),
+  cardCopy: $('card-modal-copy'),
   cardSave: $('card-modal-save'),
   cardClose: $('card-modal-close'),
 };
@@ -395,20 +396,25 @@ function todayCardEntry(mode = practiceSeed ? MODE_DAILY : selectedMode) {
 }
 
 async function openShareCard(mode) {
-  const entry = todayCardEntry(mode);
-  if (!entry) return;
-  const model = cardModel(entry, {
-    game: { id: manifest.id, name: manifest.name, boss: manifest.client.bossLabel },
-    instagram: loadInstagram(),
-  });
-  if (!model) return;
+  if (!todayCardEntry(mode)) return;
   ui.cardPreview.replaceChildren();
   ui.cardStatus.textContent = 'Dibujando…';
   ui.cardSave.disabled = true;
   ui.cardShare.hidden = true;
+  ui.cardCopy.hidden = true;
   cardShareData = null;
+  cardCanvas = null;
   if (!ui.cardModal.open) ui.cardModal.showModal();
   try {
+    // Turnos y PS se leen aparte: si aún están en ello, se espera un momento.
+    await historyRecorder?.finalSettled(titleDate, mode ?? selectedMode);
+    const entry = todayCardEntry(mode);
+    const model = entry && cardModel(entry, {
+      game: { id: manifest.id, name: manifest.name, boss: manifest.client.bossLabel },
+      instagram: loadInstagram(),
+      final: winFinal(loadHistory(), entry.date, entry.mode),
+    });
+    if (!model) { ui.cardModal.close(); return; }
     cardCanvas = await renderShareCard(model, { doc: document, resolveUrl: (path) => new URL(path, import.meta.url).href });
     cardFile = model.filename;
     cardCanvas.className = 'card-modal-canvas';
@@ -417,6 +423,7 @@ async function openShareCard(mode) {
     ui.cardPreview.replaceChildren(cardCanvas);
     ui.cardStatus.textContent = '';
     ui.cardSave.disabled = false;
+    ui.cardCopy.hidden = !canCopyImage();
     const canvas = cardCanvas;
     const data = await prepareShare(canvas, {
       filename: model.filename,
@@ -1164,6 +1171,8 @@ document.addEventListener('fullscreenchange', showFullscreen);
 onClick(ui.shareCard, () => void openShareCard());
 onClick(ui.cardClose, () => ui.cardModal.close());
 onClick(ui.cardShare, () => void pressShare({ data: cardShareData, button: ui.cardShare, saveButton: ui.cardSave, status: ui.cardStatus }));
+// Sin onClick (que difiere el manejador): Safari quiere la copia dentro de la propia pulsación.
+ui.cardCopy?.addEventListener('click', () => void pressCopy({ canvas: cardCanvas, button: ui.cardCopy, saveButton: ui.cardSave, status: ui.cardStatus }));
 onClick(ui.cardSave, async () => {
   if (!cardCanvas || !cardFile) return;
   try {

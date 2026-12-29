@@ -353,5 +353,64 @@ await test('la pantalla del Hall of Fame pasa los errores de lectura a los aviso
   assert.match(html, /id="hof-warning"/);
 });
 
+// Turnos y Pokémon en pie de la tarjeta.
+const { battleLine, footerLayout } = await import('../runner/share-card.js');
+const { winFinal } = await import('../runner/hall-of-fame.js');
+const { textWidth, fontText } = await import('../runner/pixel-font.js');
+const full = (alive = 6, n = 6) => Array.from({ length: n }, (_, i) => ({ hp: i < alive ? 50 : 0, max: 300 }));
+
+for (const manifest of games) {
+  const g = manifest.id;
+  await test(`[${g}] los turnos y los PS del día llegan a la tarjeta, también en modo llorón`, () => {
+    const final = { turns: 12, hp: full(5) };
+    const won = day('won', '2026-12-12', team(), { final });
+    const h = normalizeHistory(hist(g, { '2026-12-11': day('won', '2026-12-11'), '2026-12-12': won, '2026-12-12#lloron': won }), g);
+    const game = { id: g, name: g };
+    for (const mode of ['daily', 'lloron']) {
+      const [entry] = hallOfFame(h, manifest, null, { mode }).entries;
+      assert.deepEqual(winFinal(h, entry.date, entry.mode), final, mode);
+      assert.equal(cardModel(entry, { game, final: winFinal(h, entry.date, entry.mode) }).battle, '12 TURNOS · 5/6 EN PIE', mode);
+    }
+    const [, old] = hallOfFame(h, manifest, null).entries;
+    assert.equal(winFinal(h, old.date, old.mode), null);
+    assert.ok(!('battle' in cardModel(old, { game, final: null })), 'sin datos, el modelo es el de siempre');
+  });
+}
+
+await test('línea de la tarjeta: cada parte solo si se sabe; en pie, solo con los PS de todo el equipo', () => {
+  const six = team();
+  assert.equal(battleLine({ final: { turns: 12, hp: full() }, team: six }), '12 TURNOS · 6/6 EN PIE');
+  assert.equal(battleLine({ final: { turns: 1, hp: null }, team: six }), '1 TURNO');
+  assert.equal(battleLine({ final: { turns: null, hp: full(2, 3) }, team: team([6, 9, 3]) }), '2/3 EN PIE');
+  const gap = full(); gap[3] = null;
+  assert.equal(battleLine({ final: { turns: 7, hp: gap }, team: six }), '7 TURNOS');
+  assert.equal(battleLine({ final: { turns: null, hp: gap }, team: six }), null);
+  assert.equal(battleLine({ final: { turns: null, hp: full(4, 4) }, team: six }), null, 'faltan Pokémon: no se cuenta');
+  assert.equal(battleLine({ final: null, team: six }), null);
+  assert.equal(battleLine({ team: six }), null);
+  for (const f of ['runner/app.js', 'shell/hall-of-fame-ui.js']) {
+    assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /final: winFinal\(/, f);
+  }
+});
+
+await test('pie: sin datos queda como siempre; con ellos no pisa la ventana, la marca ni el sello', () => {
+  const { winY, winH, stampLeft } = cardLayout();
+  const windowBottom = winY + winH;
+  for (const instagram of [null, '@alguien']) {
+    for (const streak of [null, 'RACHA DE DÍAS: 365']) {
+      const plain = footerLayout({ instagram, streak, battle: null });
+      const content = (instagram ? 20 : 0) + (streak ? 9 : 0);
+      assert.deepEqual(plain, { y: windowBottom + 10, plateTop: windowBottom + 6, plateH: content + 8, empty: !content });
+      const f = footerLayout({ instagram, streak, battle: '255 TURNOS · 6/6 EN PIE' });
+      assert.ok(f.plateTop >= windowBottom + 2, 'bajo la ventana');
+      assert.ok(f.plateTop + f.plateH <= CARD_H - 15, 'encima de la marca');
+      assert.ok(f.y + content + 9 <= f.plateTop + f.plateH, 'las líneas, dentro del panel');
+    }
+  }
+  const widest = '255 TURNOS · 6/6 EN PIE';
+  assert.ok(textWidth(widest) <= FOOT_W && FOOT_X + FOOT_W / 2 + 6 < stampLeft);
+  assert.ok(!fontText(widest).includes('?'), 'todos los signos tienen glifo');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

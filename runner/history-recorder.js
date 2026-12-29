@@ -303,6 +303,15 @@ export function createHistoryRecorder({
       }
     },
 
+    /** Espera (con tope) a la lectura en curso del final de ese día, para que la tarjeta salga con él. */
+    async finalSettled(date, mode = MODE_DAILY, { timeoutMs = 1500 } = {}) {
+      const job = capturing.get(`final:${slot(date, normalizeMode(mode))}`);
+      if (!job) return;
+      let timer;
+      await Promise.race([job, new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); })]);
+      clearTimeout(timer);
+    },
+
     /** Espera a que terminen las lecturas en curso, sin empezar ninguna (tests y cierre). */
     async idle() {
       while (capturing.size) await Promise.allSettled([...capturing.values()]);

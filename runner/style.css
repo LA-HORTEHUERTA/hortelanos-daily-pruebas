@@ -898,7 +898,19 @@ kbd {
     2px 2px 0 #183070, -2px -2px 0 #183070, 2px -2px 0 #183070, -2px 2px 0 #183070;
 }
 
+.card-modal-preview {
+  display: flex;
+  justify-content: center;
+  align-self: stretch;
+}
+
+/* La vista previa encoge si no cabe (móvil estrecho o bajo), sin deformarse: manda sobre el
+   tamaño en línea de 270×480. El PNG no cambia. */
 .card-modal-canvas {
+  width: auto !important;
+  height: auto !important;
+  max-width: min(270px, 100%);
+  max-height: max(240px, calc(100vh - 270px));
   display: block;
   image-rendering: pixelated;
   box-shadow: 0 0 0 2px #101820;
@@ -950,9 +962,25 @@ kbd {
 }
 
 /* Con COMPARTIR a la vista, es el botón principal y GUARDAR PNG pasa a secundario. */
-#card-modal-share:not([hidden]) + #card-modal-save:not(:hover, :focus-visible) {
+#card-modal-share:not([hidden]) ~ #card-modal-save:not(:hover, :focus-visible) {
   background: #384870;
   color: #f8f8f8;
+}
+
+/* Poca altura y apaisado: la tarjeta a la izquierda y los botones a la derecha, todo a la vista. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .card-modal[open] .card-modal-window {
+    display: grid;
+    grid-template-columns: auto 200px;
+    grid-template-rows: 1fr auto auto auto 1fr;
+    justify-items: center;
+    column-gap: 18px;
+  }
+  .card-modal-preview { grid-column: 1; grid-row: 1 / -1; }
+  .card-modal-title { grid-column: 2; grid-row: 2; }
+  .card-modal-status { grid-column: 2; grid-row: 3; text-align: center; }
+  .card-modal-actions { grid-column: 2; grid-row: 4; flex-direction: column; align-self: stretch; }
+  .card-modal-canvas { max-height: max(240px, calc(100vh - 80px)); }
 }
 
 /* Pantallas táctiles --------------------------------------------------------

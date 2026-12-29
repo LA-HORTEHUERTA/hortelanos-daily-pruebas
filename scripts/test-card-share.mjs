@@ -1,7 +1,7 @@
 // Compartir la tarjeta: disponible, no disponible, cancelado y con error; y el texto sin variantes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shareText, prepareShare, pressShare, SHARE_FAILED, SHARE_URL } from '../runner/card-share.js';
+import { shareText, prepareShare, pressShare, SHARE_FAILED, SHARE_URL, canCopyImage, pressCopy, COPY_DONE, COPY_FAILED } from '../runner/card-share.js';
 
 let ok = 0;
 async function test(name, fn) { await fn(); ok += 1; console.log(`  ok  ${name}`); }
@@ -75,6 +75,68 @@ await test('error: ofrece guardar y lleva el foco a GUARDAR PNG', async () => {
     assert.equal(u.calls.focus, 1);
     assert.equal(u.button.disabled, false);
   }
+});
+
+// Copiar imagen: un portapapeles de mentira con lo justo.
+function clip({ supports = () => true, write = async () => {}, secure = true } = {}) {
+  const items = [];
+  class Item { constructor(data) { this.data = data; items.push(this); } }
+  if (supports) Item.supports = supports;
+  return { items, env: { isSecureContext: secure, ClipboardItem: Item, navigator: { clipboard: { write } } } };
+}
+
+await test('copiar, disponible: contexto seguro, write, ClipboardItem y PNG admitido', () => {
+  assert.equal(canCopyImage(clip().env), true);
+  assert.equal(canCopyImage(clip({ supports: null }).env), true, 'sin ClipboardItem.supports también vale');
+});
+await test('copiar, no disponible: sin botón', () => {
+  assert.equal(canCopyImage({}), false);
+  assert.equal(canCopyImage(clip({ secure: false }).env), false);
+  assert.equal(canCopyImage(clip({ supports: (t) => t !== 'image/png' }).env), false);
+  assert.equal(canCopyImage(clip({ supports: () => { throw new TypeError(); } }).env), false);
+  assert.equal(canCopyImage({ ...clip().env, ClipboardItem: undefined }), false);
+  assert.equal(canCopyImage({ ...clip().env, navigator: { clipboard: {} } }), false);
+  assert.equal(canCopyImage({ ...clip().env, navigator: {} }), false);
+});
+await test('copiar: el ClipboardItem se crea en la pulsación, con la imagen como promesa', async () => {
+  const written = [];
+  const { env, items } = clip({ write: async (list) => { written.push(await list[0].data['image/png']); } });
+  let deliver;
+  const slow = { toBlob: (cb, type) => { deliver = () => cb(new Blob(['png'], { type })); } };
+  const u = ui();
+  const pressed = pressCopy({ canvas: slow, ...u }, env);
+  assert.equal(items.length, 1, 'sin esperar a nada');
+  assert.ok(items[0].data['image/png'] instanceof Promise);
+  assert.equal(u.button.disabled, true);
+  assert.equal(await pressCopy({ canvas: slow, ...u }, env), null, 'no se copia dos veces a la vez');
+  deliver();
+  assert.equal(await pressed, 'copied');
+  assert.equal(written[0].type, 'image/png');
+  assert.equal(u.status.textContent, COPY_DONE);
+  assert.equal(COPY_DONE, 'Imagen copiada.');
+  assert.equal(u.calls.focus, 0);
+  assert.equal(u.button.disabled, false);
+});
+await test('copiar, fallo: avisa y lleva el foco a GUARDAR PNG', async () => {
+  const cases = [
+    { canvas, env: clip({ write: async () => { throw named('NotAllowedError'); } }).env },
+    { canvas: { toBlob: (cb) => cb(null) }, env: clip({ write: async (l) => { await l[0].data['image/png']; } }).env },
+    { canvas: { toBlob: () => { throw named('SecurityError'); } }, env: clip({ write: async (l) => { await l[0].data['image/png']; } }).env },
+    { canvas, env: { ...clip().env, ClipboardItem: class { constructor() { throw new TypeError(); } } } },
+  ];
+  for (const c of cases) {
+    const u = ui();
+    assert.equal(await pressCopy({ canvas: c.canvas, ...u }, c.env), 'failed');
+    assert.equal(u.status.textContent, COPY_FAILED);
+    assert.match(COPY_FAILED, /GUARDAR PNG/);
+    assert.equal(u.calls.focus, 1);
+    assert.equal(u.button.disabled, false);
+  }
+});
+await test('copiar: el botón está en las dos ventanas', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(read('runner/index.html'), /id="card-modal-copy"[^>]*hidden>Copiar imagen</);
+  for (const f of ['runner/app.js', 'shell/hall-of-fame-ui.js']) assert.match(read(f), /canCopyImage\(\)[\s\S]*pressCopy\(/, f);
 });
 
 console.log(`card-share: ${ok} ok`);
