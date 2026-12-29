@@ -86,10 +86,12 @@ export function createHistoryRecorder({
         // ROM que el launcher no conoce: se avisa en consola en vez de dejar turnos y rival en
         // null en silencio (rom-coverage.js; nunca lanza).
         warnRomCoverage(reader, syms, manifest?.name || manifest?.id || '', undefined, manifest);
+        if (!syms) symbolsPromise = null; // no se da por perdido: la próxima lectura los vuelve a pedir
         return syms;
       })
       .catch((err) => {
         console.warn('Historial: sin símbolos para leer el equipo', err);
+        symbolsPromise = null;
         return null;
       });
     return symbolsPromise;
@@ -218,6 +220,17 @@ export function createHistoryRecorder({
   }
 
   return {
+    /**
+     * Pide los símbolos antes de jugar, para no esperar por ellos con el combate ya empezado.
+     * Nunca lanza, y a los `timeoutMs` deja seguir (se usarán en cuanto lleguen).
+     */
+    async prepare({ timeoutMs = 5000 } = {}) {
+      if (!enabled || !reader) return;
+      let timer;
+      await Promise.race([symbols(), new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); })]);
+      clearTimeout(timer);
+    },
+
     /** Carga el historial (local + disco) y migra el último día de stats. Antes de settleAbandonedGame. */
     async ready(stats) {
       try {

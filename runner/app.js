@@ -4,6 +4,7 @@ import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
 import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
+import { createPlayGate } from './play-gate.js';
 import { POLL_MS, SPEED_CONFIG, createSpeedControl, createSpeedWatchdog, loadSpeed, saveSpeed } from './game-speed.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
@@ -144,6 +145,24 @@ let simulating = false; // victoria simulada (dev/simulate.js): no publicar en e
 let volume = 25;
 let lastVolume = DEFAULT_VOLUME; // último volumen con sonido (para reactivarlo tras silenciar)
 let starting = false;
+
+// Mientras se genera un equipo pasado no se puede empezar una partida (runner/play-gate.js).
+let fightReady = false;
+const playGate = createPlayGate({ onChange: showPlayGate });
+
+function showPlayGate() {
+  const closed = playGate.closed;
+  ui.play.disabled = closed;
+  ui.play.dataset.i18n = closed ? 'runner.preparing' : 'runner.play'; // para el cambio de idioma
+  ui.play.textContent = closed ? t('runner.preparing') : t('runner.play');
+  ui.retry.disabled = closed;
+  ui.archiveFight.disabled = closed || !fightReady;
+}
+
+function setFightReady(ready) {
+  fightReady = ready;
+  showPlayGate();
+}
 let titleDate = null;
 let PHASE;
 let RESULT;
@@ -579,7 +598,7 @@ setInterval(() => {
 }, 1000);
 
 async function startRun() {
-  if (starting) return;
+  if (starting || playGate.closed) return;
   if (touchQuery.matches) exitGuard.arm({ force: true }); // gesto del usuario: la entrada de historial no se salta
   starting = true;
   try {
@@ -589,6 +608,7 @@ async function startRun() {
     setState('loading');
     ui.loadingText.textContent = t('runner.loadingDownload');
     ui.loadingDetail.textContent = '';
+    const symbolsReady = practiceSeed ? null : historyRecorder?.prepare();
     const files = await loadGameFiles(packBase, manifest.rom.path, (loaded, total) => {
       ui.meter.style.width = total ? `${Math.min(100, (loaded / total) * 100)}%` : '50%';
       ui.loadingDetail.textContent = total
@@ -616,6 +636,7 @@ async function startRun() {
         mode: runMode,
       });
 
+    await symbolsReady; // con tope: el historial los necesita en cuanto empieza el combate
     ui.loadingText.textContent = t('runner.loadingEmulator');
     ui.loadingDetail.textContent = '';
     ui.meter.style.width = '100%';
@@ -1000,14 +1021,14 @@ async function showArchivePreview() {
   const requestId = ++archiveRequest;
   if (!date) {
     archiveSeed = null;
-    ui.archiveFight.disabled = true;
+    setFightReady(false);
     ui.archiveTeam.hidden = true;
     ui.archiveStatus.hidden = false;
     ui.archiveStatus.textContent = t('runner.pickDate');
     return;
   }
 
-  ui.archiveFight.disabled = true;
+  setFightReady(false);
   ui.archiveStatus.hidden = false;
   const played = readHistory();
   if (isFromPreviousRom(date, { history: played, manifest, since: archiveSince })) {
@@ -1026,7 +1047,7 @@ async function showArchivePreview() {
   const cached = peekArchiveParty(archiveSeed);
   if (cached) {
     renderArchiveTeam(cached);
-    ui.archiveFight.disabled = false;
+    setFightReady(true);
     ui.archiveStatus.textContent = statusText;
     return;
   }
@@ -1035,10 +1056,10 @@ async function showArchivePreview() {
   ui.archiveStatus.textContent = t('runner.generating');
   ui.archivePreview.disabled = true;
   try {
-    const party = await loadArchiveParty(archiveSeed);
+    const party = await playGate.during(() => loadArchiveParty(archiveSeed));
     if (requestId !== archiveRequest) return;
     renderArchiveTeam(party);
-    ui.archiveFight.disabled = false;
+    setFightReady(true);
     ui.archiveStatus.textContent = statusText;
   } catch (err) {
     if (requestId !== archiveRequest) return;
@@ -1061,7 +1082,7 @@ async function showArchivePreview() {
       shiny: false,
     }));
     renderArchiveTeam(speciesOnly);
-    ui.archiveFight.disabled = false;
+    setFightReady(true);
     ui.archiveStatus.textContent = t('runner.summaryFailed', { error: err?.message || err });
   } finally {
     if (requestId === archiveRequest) ui.archivePreview.disabled = false;
@@ -1069,7 +1090,7 @@ async function showArchivePreview() {
 }
 
 function fightArchiveTeam() {
-  if (!archiveSeed || starting || !offersArchive(selectedMode)) return;
+  if (!archiveSeed || starting || playGate.closed || !offersArchive(selectedMode)) return;
   practiceSeed = archiveSeed;
   const url = new URL(location.href);
   url.searchParams.set('seed', String(practiceSeed));
@@ -1082,7 +1103,17 @@ function fightArchiveTeam() {
 // they must travel with the ROM: packs declare their own in manifest.archive.symbols.
 // runner/archive/<game>/symbols.json is only a fallback for packs that predate it
 // (it matches the ROM bundled with the launcher).
-async function findArchiveSymbols() {
+// Una sola descarga para el archivo y para el historial; si falla, se vuelve a pedir la próxima vez.
+let archiveSymbols = null;
+function findArchiveSymbols() {
+  archiveSymbols ??= fetchArchiveSymbols().then((found) => {
+    if (!found) archiveSymbols = null;
+    return found;
+  });
+  return archiveSymbols;
+}
+
+async function fetchArchiveSymbols() {
   const candidates = [];
   if (manifest?.archive?.symbols) candidates.push(new URL(manifest.archive.symbols, packBase));
   if (!isExpansionGame()) candidates.push(new URL(`./archive/${gameId}/symbols.json`, import.meta.url));
@@ -1439,7 +1470,7 @@ async function boot() {
   showVolume();
   showFullscreen();
   ui.fullscreen.hidden = !canFullscreen();
-  await initArchive();
+  await playGate.during(initArchive);
 
   window.hortelano = {
     get emulator() { return emu; },
