@@ -31,7 +31,7 @@ const runnerBase = new URL('../runner/', import.meta.url);
 const spriteUrl = (path) => new URL(path, runnerBase).href;
 
 const ui = {
-  open: $('hof-open'),
+  openers: document.querySelectorAll('[data-hof-view]'), // los cuatro botones de «Tu progreso»
   modal: $('hof-modal'),
   close: $('hof-close'),
   tabs: $('hof-tabs'),
@@ -681,7 +681,8 @@ async function prefetchV2Names(catalog, data) {
   } catch { /* se verán con las tablas legadas o con «#id» */ }
 }
 
-async function open() {
+async function open(view) {
+  state.view = view;
   const seq = ++openSeq;
   const catalog = getCatalog();
   const keys = gamesFromCatalog(catalog);
@@ -725,9 +726,9 @@ export function initHallOfFame({ catalog }) {
   for (const b of ui.views?.querySelectorAll('.hof-view') ?? []) {
     b.addEventListener('click', () => { state.view = b.dataset.view; state.entry = null; render(); });
   }
-  if (!ui.open || !ui.modal) return;
+  if (!ui.openers.length || !ui.modal) return;
   getCatalog = catalog;
-  ui.open.addEventListener('click', () => void open());
+  for (const b of ui.openers) b.addEventListener('click', () => void open(b.dataset.hofView));
   ui.close.addEventListener('click', () => ui.modal.close());
   // «Atrás»/Escape con el panel abierto cierra solo el panel, no toda la ventana.
   ui.modal.addEventListener('cancel', (e) => { if (closeSheet()) e.preventDefault(); });

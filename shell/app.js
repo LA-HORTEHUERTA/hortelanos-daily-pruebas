@@ -45,6 +45,8 @@ import {
   isInstalled,
 } from './install-notice.js';
 import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
+import { createDailyCard, noticesFor } from './daily-card.js';
+import { initWorldVideo } from './world-video.js';
 import { initFeedback, feedbackOpen } from './feedback-ui.js';
 import { applyI18n, formatDate, lang, t, tData } from '../shared/i18n.js';
 import { mountLangSwitch } from '../shared/lang-switch.js';
@@ -52,13 +54,6 @@ import { mountLangSwitch } from '../shared/lang-switch.js';
 window.__hortelanoShellReady = true;
 
 applyI18n();
-// Texto suelto delante de un botón («¿Un fallo o una idea? <button>»): solo se cambia ese trozo.
-for (const node of document.querySelectorAll('[data-i18n-lead]')) node.firstChild.textContent = `${t(node.dataset.i18nLead)} `;
-// Elementos cuyo marcado no se toca (lo comprueba test-beta-notice): la clave la lleva su contenedor.
-for (const node of document.querySelectorAll('[data-i18n-in]')) {
-  const [name, key] = node.dataset.i18nIn.split(':');
-  node.querySelector(`.${name}`).textContent = t(key);
-}
 // Cambiar de idioma recarga: se vuelve al menú, sin la intro, con el mismo daily elegido.
 const langSwitch = mountLangSwitch(document.getElementById('lang-switch'), {
   beforeReload: () => {
@@ -95,9 +90,6 @@ const helpFab = document.getElementById('help-fab');
 const helpModal = document.getElementById('help-modal');
 const helpModalClose = document.getElementById('help-modal-close');
 const bootHint = document.querySelector('.boot-hint');
-const displayName = document.getElementById('display-name');
-const displayBoss = document.getElementById('display-boss');
-const displayBlurb = document.getElementById('display-blurb');
 const displayMeta = document.getElementById('display-meta');
 const displayRepo = document.getElementById('display-repo');
 const igStatus = document.getElementById('ig-status');
@@ -145,6 +137,8 @@ const LINES = [
   'Cartridge bus ......... SCAN',
   'Loading catalog.json ..',
 ];
+
+const dailyCard = createDailyCard({ fallbackSprite: (game) => { const spr = spriteFor(game); return spr.fallback || spr.animated; } });
 
 let games = [];
 let catalogReady = false;
@@ -373,6 +367,8 @@ function showMenu() {
   if (helpFab) helpFab.hidden = false;
   shell.dataset.screen = 'menu';
   renderList();
+  void dailyCard.refreshProgress(games);
+  dailyCard.preload(games);
   maybeShowInstallNotice();
   if (isDesktop()) {
     syncUpdatesOnOpen().catch((err) => {
@@ -748,7 +744,21 @@ rankingTabs.forEach((tab) => {
     rankingTab = next;
     void refreshShellRanking();
   });
+  // Con el foco en las pestañas, las flechas cambian de pestaña y no de entrenador.
+  tab.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const other = [...rankingTabs].find((x) => x !== tab);
+    other.focus();
+    other.click();
+  });
 });
+
+// Al volver al menú puede haber otro intento gastado, o ser ya otro día.
+for (const type of ['focus', 'pageshow']) {
+  window.addEventListener(type, () => { if (games.length) void dailyCard.refreshProgress(games); });
+}
 
 window.addEventListener('focus', () => {
   // Non-Gold boards can appear while the app is open (the Worker starts announcing the ROM).
@@ -757,22 +767,15 @@ window.addEventListener('focus', () => {
 
 function renderDisplay() {
   const game = games[selected];
-  if (!game || !displayName) return;
-  const spr = spriteFor(game);
+  if (!game) return;
   const upd = contentUpdates.find((u) => u.gameId === game.id && u.updateAvailable);
-  const updLabel = upd ? ` · update ${upd.remoteVersion || '?'}` : '';
   const fromGh = isGithubPack(game);
   const repoUrl = repoUrlFor(game);
-  displayName.textContent = game.name;
-  displayBoss.textContent = `VS ${bossName(game) || '?'}`;
-  displayBlurb.textContent = tData(`shell.blurb.${game.id}`, game.blurb || '');
-  if (game.playable) {
-    displayMeta.textContent = fromGh
-      ? `GitHub · content ${game.contentVersion}${updLabel}`
-      : `protocol ${game.protocolId} · content ${game.contentVersion}${updLabel}`;
-  } else {
-    displayMeta.textContent = `${playerText(game.reason) || t('shell.noDisponible')}${updLabel}`;
-  }
+  dailyCard.paint(game, noticesFor(game, { reason: playerText(game.reason), update: upd ? upd.remoteVersion || '?' : '' }));
+  // Lo técnico, pequeño, en el pie.
+  displayMeta.textContent = fromGh
+    ? `GitHub · content ${game.contentVersion}`
+    : `protocol ${game.protocolId} · content ${game.contentVersion}`;
   displayMeta.classList.toggle('from-github', fromGh);
 
   if (displayRepo) {
@@ -1363,8 +1366,14 @@ function onKey(event) {
   if (!games.length) return;
   // El diálogo de importar/deshacer gestiona sus teclas (Esc lo cierra el propio <dialog>).
   if (progressModalOpen() || hallOfFameOpen() || feedbackOpen()) return;
+  // Igual con «Ver más» y la ficha del jugador.
+  if (document.querySelector('.ranking-modal[open], .player-modal[open]')) return;
   // Don't steal U / arrows / Enter while editing Instagram (or any field).
   if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
+  // Con un botón o un enlace enfocado, Intro lo pulsa; las flechas sueltan el foco y vuelven al selector.
+  const control = document.activeElement?.closest('button, a[href]');
+  if (control && event.key === 'Enter') return;
+  if (control && event.key.startsWith('Arrow')) control.blur();
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
     event.preventDefault();
     selected = (selected + 1) % games.length;
@@ -1515,6 +1524,8 @@ if (skipBoot) {
   bootLog.textContent = 'Loading catalog.json ..\n';
 }
 
+initWorldVideo(document.querySelector('.world-loop'));
+
 initHallOfFame({ catalog: () => (catalogReady ? games : []) });
 
 initFeedback({ version: () => desktopInfo?.launcherVersion ?? catalogVersion });
@@ -1522,6 +1533,7 @@ initFeedback({ version: () => desktopInfo?.launcherVersion ?? catalogVersion });
 initProgressPanel({
   catalog: () => (catalogReady ? games : []),
   launcherVersion: () => desktopInfo?.launcherVersion ?? null,
+  onChange: () => void dailyCard.refreshProgress(games),
 });
 
 loadCatalogFromFetch()
@@ -1535,7 +1547,10 @@ loadCatalogFromFetch()
         if (!enriched?.games?.length) return;
         games = enriched.games;
         restoreSelectedIndex();
-        if (shell.dataset.screen === 'menu') renderList();
+        if (shell.dataset.screen === 'menu') {
+          renderList();
+          void dailyCard.refreshProgress(games);
+        }
       })
       .catch(() => {});
 

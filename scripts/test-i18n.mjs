@@ -16,8 +16,8 @@ const list = (dir) => readdirSync(fileURLToPath(new URL(dir, ROOT)), { withFileT
 const args = process.argv.slice(2);
 const only = args.includes('--solo') ? args[args.indexOf('--solo') + 1].split(',') : null;
 
-// Claves que se montan en ejecución (p. ej. `shell.blurb.${id}`): aquí su principio.
-const DYNAMIC_PREFIXES = ['shell.blurb.', 'shell.boss.', 'rival.boss.', 'rival.variant.', 'rival.title.', 'logros.variant.', 'runner.boss.', 'runner.stevenArchive.'];
+// Claves que se montan en ejecución (p. ej. `rival.boss.${id}`): aquí su principio.
+const DYNAMIC_PREFIXES = ['shell.boss.', 'rival.boss.', 'rival.variant.', 'rival.title.', 'logros.variant.', 'runner.boss.', 'runner.stevenArchive.'];
 
 // La configuración regional va por locale()/formatDate de shared/i18n.js: un 'es-ES' cuenta como español.
 // Datos, no textos de la interfaz (o los traduce runner/names-es.js).
