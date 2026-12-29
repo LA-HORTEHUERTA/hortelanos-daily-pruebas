@@ -135,6 +135,24 @@ try {
   await p.goto(`${BASE}/shell/`, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
   for (let i = 0; i < 40; i++) { if (await p.evaluate(() => document.getElementById('boot')?.hidden === false || !document.getElementById('menu')?.hidden).catch(() => false)) break; await wait(300); }
   check('O5 SIN CONEXIÓN el lanzador (ya visitado) también carga', await p.evaluate(() => Boolean(document.getElementById('shell'))).catch(() => false));
+  // La tarjeta de cada daily, aunque nunca se haya elegido: entrenador, sala, medalla y fuente de números.
+  const offlineCards = await p.evaluate(async () => {
+    const until = async (fn) => { for (let i = 0; i < 50; i += 1) { if (fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+    const loads = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = src; });
+    const scene = document.getElementById('display-scene');
+    await until(() => document.querySelectorAll('.trainer-slot').length);
+    const out = [];
+    for (const slot of document.querySelectorAll('.trainer-slot')) {
+      const before = scene.firstElementChild;
+      if (out.length) slot.click();
+      const trainer = await until(() => scene.firstElementChild && (!out.length || scene.firstElementChild !== before));
+      const room = scene.style.backgroundImage.match(/url\("(.+)"\)/)?.[1];
+      out.push(trainer && Boolean(room) && await loads(room));
+    }
+    const font = await document.fonts.load('16px "Hortelano Numeros"', '0123').then((f) => f.length === 1, () => false);
+    return { out, medal: await loads(new URL('assets/medalla.png', location.href).href), font };
+  }).catch((e) => String(e));
+  check('O6 SIN CONEXIÓN las cuatro tarjetas, la medalla y los números', offlineCards.out?.length === 4 && offlineCards.out.every(Boolean) && offlineCards.medal && offlineCards.font, JSON.stringify(offlineCards));
   await p.close(); await ctx.close();
   await ctl('offline=0');
 
