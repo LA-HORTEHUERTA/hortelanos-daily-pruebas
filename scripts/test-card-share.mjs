@@ -18,9 +18,9 @@ await test('texto: rival y daily con su nombre base, y el enlace', () => {
   assert.equal(details.text, `He ganado a Red en el Daily Red. ¿Puedes tú?\n${SHARE_URL}`);
   assert.equal(SHARE_URL, 'https://elhortelanoo.github.io/hortelanos-daily/');
 });
-await test('texto: en modo llorón lo dice; en daily no cambia', () => {
+await test('texto: en Modo Chill lo dice; en daily no cambia', () => {
   const win = { boss: 'STEVEN', name: 'Daily Steven' };
-  assert.equal(shareText({ ...win, mode: 'lloron' }), `He ganado a Steven en el modo llorón del Daily Steven. ¿Puedes tú?\n${SHARE_URL}`);
+  assert.equal(shareText({ ...win, mode: 'lloron' }), `He ganado a Steven en el Modo Chill del Daily Steven. ¿Puedes tú?\n${SHARE_URL}`);
   assert.equal(shareText({ ...win, mode: 'daily' }), `He ganado a Steven en el Daily Steven. ¿Puedes tú?\n${SHARE_URL}`);
   assert.equal(shareText(win), shareText({ ...win, mode: 'daily' }));
   // La tarjeta del combate pasa el modo de la victoria (el Hall of Fame solo tiene victorias de daily).

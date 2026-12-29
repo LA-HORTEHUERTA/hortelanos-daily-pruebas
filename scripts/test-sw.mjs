@@ -122,6 +122,19 @@ await test('páginas: con red siempre lo último; sin red, la copia; sin copia, 
   assert.ok(r.error, 'sin red y sin copia falla como siempre');
 });
 
+await test('iconos de la pantalla de inicio: con red siempre el nuevo, y sustituye a la copia vieja', async () => {
+  for (const name of ['icon-192', 'icon-512', 'icon-512-maskable', 'apple-touch-icon']) {
+    const w = makeWorker();
+    const rel = `icons/${name}.png`;
+    w.setFile(rel, 'viejo');
+    await w.run(u(rel));
+    w.setFile(rel, 'nuevo');
+    assert.equal(await (await w.run(u(rel))).res.text(), 'nuevo');
+    w.net.online = false;
+    assert.equal(await (await w.run(u(rel))).res.text(), 'nuevo', 'la copia guardada también es la nueva');
+  }
+});
+
 await test('páginas: un error HTTP no se guarda ni sustituye a la copia buena', async () => {
   const w = makeWorker();
   w.setFile('shell/app.js', 'bueno');

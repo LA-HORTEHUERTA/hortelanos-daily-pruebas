@@ -1,7 +1,7 @@
 export default {
   months: 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC',
   turns: ({ turns, standing, total }) => `${turns} ${turns === 1 ? 'TURN' : 'TURNS'} · ${standing}/${total} STANDING`,
-  crybaby: 'CRYBABY MODE',
+  crybaby: 'CHILL MODE',
   day: 'DAY {n}',
   victory: 'VICTORY',
   versus: 'VICTORY OVER {boss}',
@@ -10,7 +10,7 @@ export default {
   imageError: "Couldn't create the image",
   shareFailed: "Couldn't share it. You can still keep it with SAVE PNG.",
   shareText: 'I beat {boss} in {where}. Think you can?',
-  shareCrybaby: 'Crybaby mode on {name}',
+  shareCrybaby: 'Chill mode on {name}',
   copyDone: 'Image copied.',
   copyFailed: "Couldn't copy it. You can still keep it with SAVE PNG.",
   make: 'SHARE CARD',

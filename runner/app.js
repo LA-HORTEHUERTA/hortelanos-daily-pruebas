@@ -8,6 +8,7 @@ import { createPlayGate } from './play-gate.js';
 import { POLL_MS, SPEED_CONFIG, createSpeedControl, createSpeedWatchdog, loadSpeed, saveSpeed } from './game-speed.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
 import { onFirstFrame } from './first-frame.js';
+import { createOrderTip } from './order-tip.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
 import { OFFLINE_NOTE, showOfflineNote } from './offline-note.js';
 import { downloadedKey, formatMegabytes, measureDownload, needsDownloadNote } from './download-size.js';
@@ -280,22 +281,32 @@ function uncover() {
   delete app.dataset.cover;
 }
 
-function coverUntilDrawn(canvas) {
+/** `after`: cuando ya se ve el juego. */
+function coverUntilDrawn(canvas, after) {
   uncover();
   try {
     app.dataset.cover = 'on';
     const stopLooking = onFirstFrame(canvas, () => {
       app.dataset.cover = 'out'; // fundido corto (CSS)
-      const timer = setTimeout(uncover, 300);
+      const timer = setTimeout(() => { uncover(); after(); }, 300);
       stopCover = () => clearTimeout(timer);
     });
     if (app.dataset.cover === 'on') stopCover = stopLooking;
-  } catch { uncover(); } // solo es la portada: el juego ya está en marcha
+  } catch { uncover(); after(); } // solo es la portada: el juego ya está en marcha
+}
+
+// «¿Quién sale primero?» (runner/order-tip.js). Si algo falla, se quita: el juego no puede quedarse sin mando.
+const orderTip = createOrderTip({ box: $('order-tip'), ok: $('order-tip-ok'), never: $('order-tip-never') });
+$('order-tip-start').textContent = touchQuery.matches ? 'START' : 'Enter';
+
+function showOrderTip() {
+  try { orderTip.show(); } catch (err) { console.warn('Aviso no disponible', err); orderTip.cancel(); }
 }
 
 function setState(state) {
   app.dataset.state = state;
   if (state !== 'playing') uncover();
+  if (state !== 'playing') orderTip.cancel();
   const playing = state === 'playing';
   // Cambiar de idioma recarga: con una partida en marcha (o cargando) sería abandonarla.
   langSwitch.setDisabled(playing || state === 'loading');
@@ -794,7 +805,8 @@ async function startRun() {
     startPoll();
     applySpeed(speedChoice === 'x2');
     setState('playing');
-    coverUntilDrawn(canvas);
+    if (!practiceSeed) orderTip.prepare(runDate);
+    coverUntilDrawn(canvas, showOrderTip);
     applyVolume();
     showVolume();
     startSlowWatch();
@@ -1452,6 +1464,7 @@ for (const button of document.querySelectorAll('[data-button]')) {
   };
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
+    if (orderTip.takes(button.dataset.button)) return;
     button.setPointerCapture(event.pointerId);
     button.classList.add('is-down');
     emu?.pressDown(button.dataset.button);
@@ -1485,11 +1498,12 @@ function directionAt(event) {
 
 dpad.addEventListener('pointerdown', (event) => {
   event.preventDefault();
+  if (orderTip.takes('dpad')) return;
   dpad.setPointerCapture(event.pointerId);
   setDirection(directionAt(event));
 });
 dpad.addEventListener('pointermove', (event) => {
-  if (dpad.hasPointerCapture(event.pointerId)) setDirection(directionAt(event));
+  if (dpad.hasPointerCapture(event.pointerId) && !orderTip.takes('dpad')) setDirection(directionAt(event));
 });
 dpad.addEventListener('pointerup', () => setDirection(null));
 dpad.addEventListener('pointercancel', () => setDirection(null));

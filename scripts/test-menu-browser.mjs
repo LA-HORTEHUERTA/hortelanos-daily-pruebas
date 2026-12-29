@@ -258,7 +258,7 @@ try {
       assert.deepEqual(cards.map((c) => [c.attempt, c.streak]), lang === 'es'
         ? [['sin jugar', '🔥 365 días'], ['ya jugado', '🔥 1 día'], ['sin jugar', ''], ['ganado ✓', '🔥 8 días']]
         : [['not played', '🔥 365 days'], ['played', '🔥 1 day'], ['not played', ''], ['won ✓', '🔥 8 days']]);
-      const [one, two, third, fourth, cry] = lang === 'es' ? ['Individual', 'Doble', '3.ª gen', '4.ª gen', 'Llorón'] : ['Single', 'Double', 'Gen 3', 'Gen 4', 'Crybaby'];
+      const [one, two, third, fourth, cry] = lang === 'es' ? ['Individual', 'Doble', '3.ª gen', '4.ª gen', 'Chill'] : ['Single', 'Double', 'Gen 3', 'Gen 4', 'Chill'];
       assert.deepEqual(cards.map((c) => c.tags), [[one, third, cry], [one, third, cry], [two, third, cry], [one, fourth, cry]]);
       const same = await page.evaluate((p) => Object.entries(p).every(([id, s]) => localStorage.getItem(`hortelano:${id}:stats`) === JSON.stringify(s) && !localStorage.getItem(`hortelano:${id}:history`)), PROGRESS);
       assert.ok(same, 'el menú ha escrito en el progreso guardado');
@@ -337,7 +337,7 @@ try {
       const fresh = { id: 'dailynuevo', name: 'Daily Nuevo', playable: false };
       return [colorFor(fresh), tagsFor(fresh), noticesFor(fresh, { reason: 'Sin ROM local' }), noticesFor({ playable: true }, { update: '0.3.1' }), tagsFor({ ...fresh, manifest: { engine: { gen: 5 } } }), tagsFor({ ...fresh, manifest: { modes: ['daily', 'lloron'] } })];
     });
-    assert.deepEqual(out, ['#5cff8a', [], { blocked: 'Sin ROM local', update: '' }, { blocked: '', update: 'Actualización 0.3.1 disponible' }, ['5.ª gen'], ['Llorón']]);
+    assert.deepEqual(out, ['#5cff8a', [], { blocked: 'Sin ROM local', update: '' }, { blocked: '', update: 'Actualización 0.3.1 disponible' }, ['5.ª gen'], ['Chill']]);
   });
 
   const phone = SIZES[1];

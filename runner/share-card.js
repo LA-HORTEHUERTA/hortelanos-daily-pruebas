@@ -258,7 +258,7 @@ export function cardDate(date) {
 
 /** Nombre del archivo PNG. */
 export function cardFileName(gameId, date, mode = 'daily') {
-  return `hortelanos-daily-${gameId}-${date}${mode === 'lloron' ? '-lloron' : ''}.png`;
+  return `hortelanos-daily-${gameId}-${date}${mode === 'lloron' ? '-chill' : ''}.png`;
 }
 
 /**
@@ -299,7 +299,7 @@ export function cardModel(entry, { game, instagram = null, final = null }) {
   if (!entry?.team?.length) return null;
   const lloron = entry.mode === 'lloron';
   const battle = battleLine({ final, team: entry.team });
-  // Modo llorón: el cartel lo dice. La tarjeta de daily no cambia.
+  // Modo Chill (id interno «lloron»): el cartel lo dice. La tarjeta de daily no cambia.
   const banner = lloron
     ? t('tarjeta.crybaby')
     : (Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? t('tarjeta.day', { n: entry.dayNumber }) : t('tarjeta.victory'));
