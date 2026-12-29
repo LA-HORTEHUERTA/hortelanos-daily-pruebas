@@ -25,6 +25,7 @@
 import { bossName, variantInfo, variantLabel, visibleVariantIds } from './rival-variant.js';
 import { t as tr, tData } from '../shared/i18n.js';
 import { rivalStampView } from './rival-stamp.js';
+import { withSeedRivals } from './rival-seed.js';
 import { dexFor, streaksFor } from './daily-dex.js';
 import { dailyOnly } from './history.js';
 import { teamView } from './history-view.js';
@@ -183,7 +184,8 @@ function perfectWeekDate(ctx, g) {
  */
 export function buildContext(games, histories, { today = localToday() } = {}) {
   const perGame = games.map((g) => {
-    const history = dailyOnly(histories?.[g.id] ?? null); // los logros solo cuentan el daily
+    // Los logros solo cuentan el daily. En Steven, el compañero que falte sale de la semilla.
+    const history = withSeedRivals(dailyOnly(histories?.[g.id] ?? null), g.id);
     const days = history?.days ?? {};
     const dates = Object.keys(days).sort();
     const wonDates = dates.filter((d) => days[d].result === 'won');

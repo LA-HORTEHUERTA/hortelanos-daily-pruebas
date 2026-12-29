@@ -2,7 +2,7 @@
   "name": "hortelanos-daily",
   "version": "3.2.1",
   "private": true,
-  "description": "Hortelano's Daily \u2014 launcher de play-daily (Gold, Red, \u2026)",
+  "description": "Hortelano's Daily — launcher de play-daily (Gold, Red, …)",
   "type": "module",
   "scripts": {
     "serve": "node scripts/serve.mjs",
@@ -14,7 +14,7 @@
     "verify": "scripts/verify-protocol.sh games/dailygold && scripts/verify-protocol.sh games/dailyred && scripts/verify-protocol.sh games/dailysteven && scripts/verify-protocol.sh games/dailycintia",
     "test:protocols": "node scripts/test-protocols.mjs",
     "test:stats": "node scripts/test-daily-stats.mjs",
-    "test:history": "node scripts/test-daily-history.mjs && node scripts/test-history-store.mjs && node scripts/test-history-team.mjs && node scripts/test-history-recorder.mjs && node scripts/test-modes-ui.mjs && node scripts/test-battle-end.mjs && node scripts/test-rival-variant.mjs && node scripts/test-front-sprites.mjs && node scripts/test-sprite-variants.mjs && node scripts/test-hall-of-fame.mjs && node scripts/test-rival-stamp.mjs && node scripts/test-dex-achievements.mjs && node scripts/test-card-trigger.mjs && node scripts/test-dev-hooks.mjs && node scripts/test-names-es.mjs && node scripts/test-progress-transfer.mjs && node scripts/test-pending-view.mjs && node scripts/test-rom-coverage.mjs && node scripts/test-check-rom-coverage.mjs && node scripts/test-achievements.mjs && node scripts/test-achievements-33.mjs && node scripts/test-achievement-view.mjs",
+    "test:history": "node scripts/test-daily-history.mjs && node scripts/test-history-store.mjs && node scripts/test-history-team.mjs && node scripts/test-history-recorder.mjs && node scripts/test-modes-ui.mjs && node scripts/test-battle-end.mjs && node scripts/test-rival-variant.mjs && node scripts/test-rival-seed.mjs && node scripts/test-front-sprites.mjs && node scripts/test-sprite-variants.mjs && node scripts/test-hall-of-fame.mjs && node scripts/test-rival-stamp.mjs && node scripts/test-dex-achievements.mjs && node scripts/test-card-trigger.mjs && node scripts/test-dev-hooks.mjs && node scripts/test-names-es.mjs && node scripts/test-progress-transfer.mjs && node scripts/test-pending-view.mjs && node scripts/test-rom-coverage.mjs && node scripts/test-check-rom-coverage.mjs && node scripts/test-achievements.mjs && node scripts/test-achievements-33.mjs && node scripts/test-achievement-view.mjs",
     "test:ranking-seed": "node scripts/test-ranking-seed.mjs",
     "test:countdown": "node scripts/test-countdown-guard.mjs",
     "test:exit": "node scripts/test-exit-guard.mjs",
@@ -50,11 +50,12 @@
     "updater:set": "node scripts/updater-owner.mjs set",
     "test:updater-owner": "node scripts/test-updater-owner.mjs",
     "publish-pack": "node scripts/publish-pack.mjs",
-    "test:web": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:personal-stats && npm run test:countdown && npm run test:slow && npm run test:speed && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:beta && npm run test:share && npm run test:feedback && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:updater-owner && npm run test:publish-pack && npm run test:pack-install && npm run test:catalog-v2 && npm run test:names-disk && npm run test:pack-v2 && npm run test:pack-v2-reader && npm run test:legacy-frozen && npm run test:history-legacy && npm run test:mixed-history && npm run test:rival-teams && npm run test:i18n && npm run check:web-files",
-    "test": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:personal-stats && npm run test:countdown && npm run test:slow && npm run test:speed && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:beta && npm run test:share && npm run test:feedback && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:rust && npm run test:updater-owner && npm run test:publish-pack && npm run test:pack-install && npm run test:catalog-v2 && npm run test:names-disk && npm run test:pack-v2 && npm run test:pack-v2-reader && npm run test:legacy-frozen && npm run test:history-legacy && npm run test:mixed-history && npm run test:rival-teams && npm run test:i18n && npm run verify",
+    "test:web": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:personal-stats && npm run test:countdown && npm run test:slow && npm run test:speed && npm run test:play-gate && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:beta && npm run test:share && npm run test:feedback && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:updater-owner && npm run test:publish-pack && npm run test:pack-install && npm run test:catalog-v2 && npm run test:names-disk && npm run test:pack-v2 && npm run test:pack-v2-reader && npm run test:legacy-frozen && npm run test:history-legacy && npm run test:mixed-history && npm run test:rival-teams && npm run test:i18n && npm run check:web-files",
+    "test": "npm run test:stats && npm run test:history && npm run test:protocols && npm run test:ranking-seed && npm run test:streaks && npm run test:personal-stats && npm run test:countdown && npm run test:slow && npm run test:speed && npm run test:play-gate && npm run test:exit && npm run test:device && npm run test:pad && npm run test:sound && npm run test:install && npm run test:beta && npm run test:share && npm run test:feedback && npm run test:sw && npm run test:offline && npm run test:ranking-cache && npm run test:rust && npm run test:updater-owner && npm run test:publish-pack && npm run test:pack-install && npm run test:catalog-v2 && npm run test:names-disk && npm run test:pack-v2 && npm run test:pack-v2-reader && npm run test:legacy-frozen && npm run test:history-legacy && npm run test:mixed-history && npm run test:rival-teams && npm run test:i18n && npm run verify",
     "test:rival-teams": "node scripts/test-rival-teams.mjs",
     "test:i18n": "node scripts/test-i18n.mjs && node scripts/test-names-en.mjs",
-    "test:personal-stats": "node scripts/test-personal-stats.mjs"
+    "test:personal-stats": "node scripts/test-personal-stats.mjs",
+    "test:play-gate": "node scripts/test-play-gate.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.8.4"

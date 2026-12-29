@@ -19,6 +19,7 @@ export default {
   statDayStreak: 'Racha diaria',
   modeGroup: 'Modo de juego',
   play: 'Jugar',
+  preparing: 'Preparando…',
   shareCard: 'Tarjeta para compartir',
   practiceNote: 'Partida de práctica: no se guardan los resultados.',
   loadingDownload: 'Descargando el juego',

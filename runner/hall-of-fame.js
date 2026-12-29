@@ -10,14 +10,15 @@
 //   (racha de días): los que se guardaron en el día al registrar la victoria. Un día que no
 //   los tiene (guardado antes) da null: la tarjeta pone «VICTORIA» y no pone racha.
 //
-// - rival: qué dibuja el sello (runner/rival-stamp.js), o null: Red y Gold no tienen variantes y los
-//   días guardados antes de la fase A no traen el dato; salen sin sello.
+// - rival: qué dibuja el sello (runner/rival-stamp.js), o null: Red y Gold no tienen variantes y un
+//   día sin el dato sale sin sello (en Steven se sabe por la semilla: runner/rival-seed.js).
 //
 // Las victorias anteriores al historial están en los contadores pero no tienen equipo:
 // `withoutTeam` las cuenta para avisarlo en pantalla.
 
 import { teamView } from './history-view.js';
 import { rivalStampView } from './rival-stamp.js';
+import { withSeedRivals } from './rival-seed.js';
 import { dailyOnly, daysOf, historySince, normalizeFinal } from './history.js';
 import { MODE_DAILY, normalizeMode } from './game-mode.js';
 import { coverageWarnings } from './rom-coverage.js';
@@ -33,7 +34,8 @@ export function hallOfFame(allHistory, manifest, stats = null, { mode = MODE_DAI
   // Solo el daily: lloron no entra en el Hall of Fame. Con `mode` distinto se piden las victorias de
   // ese modo (solo para la tarjeta de compartir): sin número de día, racha ni primera victoria.
   const m = normalizeMode(mode);
-  const history = m === MODE_DAILY ? dailyOnly(allHistory) : (allHistory ? { ...allHistory, days: daysOf(allHistory, m) } : allHistory);
+  const ofMode = m === MODE_DAILY ? dailyOnly(allHistory) : (allHistory ? { ...allHistory, days: daysOf(allHistory, m) } : allHistory);
+  const history = withSeedRivals(ofMode, manifest?.id);
   const dates = Object.keys(history?.days ?? {}).sort();
   const wins = dates.filter((d) => history.days[d].result === 'won');
   const fromFirstBattle = dates.length > 0 && history.days[dates[0]].dayNumber === 1;

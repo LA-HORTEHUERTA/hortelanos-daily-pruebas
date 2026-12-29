@@ -19,6 +19,7 @@ export default {
   statDayStreak: 'Day streak',
   modeGroup: 'Game mode',
   play: 'Play',
+  preparing: 'Getting ready…',
   shareCard: 'Share card',
   practiceNote: 'Practice game: results aren\'t saved.',
   loadingDownload: 'Downloading the game',
