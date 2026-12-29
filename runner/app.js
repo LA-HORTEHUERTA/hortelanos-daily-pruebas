@@ -577,6 +577,7 @@ async function startRun() {
     setState('loading');
     ui.loadingText.textContent = 'Descargando el juego';
     ui.loadingDetail.textContent = '';
+    const symbolsReady = practiceSeed ? null : historyRecorder?.prepare();
     const files = await loadGameFiles(packBase, manifest.rom.path, (loaded, total) => {
       ui.meter.style.width = total ? `${Math.min(100, (loaded / total) * 100)}%` : '50%';
       ui.loadingDetail.textContent = total
@@ -604,6 +605,7 @@ async function startRun() {
         mode: runMode,
       });
 
+    await symbolsReady; // con tope: el historial los necesita en cuanto empieza el combate
     ui.loadingText.textContent = 'Iniciando el emulador';
     ui.loadingDetail.textContent = '';
     ui.meter.style.width = '100%';
@@ -1067,7 +1069,17 @@ function fightArchiveTeam() {
 // they must travel with the ROM: packs declare their own in manifest.archive.symbols.
 // runner/archive/<game>/symbols.json is only a fallback for packs that predate it
 // (it matches the ROM bundled with the launcher).
-async function findArchiveSymbols() {
+// Una sola descarga para el archivo y para el historial; si falla, se vuelve a pedir la próxima vez.
+let archiveSymbols = null;
+function findArchiveSymbols() {
+  archiveSymbols ??= fetchArchiveSymbols().then((found) => {
+    if (!found) archiveSymbols = null;
+    return found;
+  });
+  return archiveSymbols;
+}
+
+async function fetchArchiveSymbols() {
   const candidates = [];
   if (manifest?.archive?.symbols) candidates.push(new URL(manifest.archive.symbols, packBase));
   if (!isExpansionGame()) candidates.push(new URL(`./archive/${gameId}/symbols.json`, import.meta.url));
