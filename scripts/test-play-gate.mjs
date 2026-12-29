@@ -1,0 +1,61 @@
+// «Jugar» bloqueado mientras se genera un equipo pasado (runner/play-gate.js).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createPlayGate, MAX_WAIT_MS } from '../runner/play-gate.js';
+
+const deferred = () => { let resolve; let reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+const setup = () => {
+  const changes = []; const timers = new Map(); let id = 0;
+  const gate = createPlayGate({
+    onChange: (closed) => changes.push(closed),
+    schedule: (fn, ms) => { assert.equal(ms, MAX_WAIT_MS); timers.set(++id, fn); return id; },
+    cancel: (n) => timers.delete(n),
+  });
+  return { gate, changes, timers };
+};
+
+{ // se cierra en el acto, devuelve el resultado y se abre al acabar
+  const { gate, changes, timers } = setup();
+  const job = deferred();
+  const run = gate.during(() => job.promise);
+  assert.equal(gate.closed, true);
+  job.resolve('equipo');
+  assert.equal(await run, 'equipo');
+  assert.equal(gate.closed, false);
+  assert.deepEqual(changes, [true, false]);
+  assert.equal(timers.size, 0);
+}
+{ // si la generación falla también se abre, y el error llega a quien la pidió
+  const { gate } = setup();
+  await assert.rejects(gate.during(async () => { throw new Error('sin red'); }), /sin red/);
+  assert.equal(gate.closed, false);
+}
+{ // dos a la vez (cambiar de fecha a medias): no se abre hasta que acaban las dos
+  const { gate, changes } = setup();
+  const a = deferred(); const b = deferred();
+  const runs = [gate.during(() => a.promise), gate.during(() => b.promise)];
+  a.resolve(); await runs[0];
+  assert.equal(gate.closed, true);
+  b.resolve(); await runs[1];
+  assert.equal(gate.closed, false);
+  assert.deepEqual(changes, [true, false]);
+}
+{ // colgada: el tope la abre, y si acaba después no descuenta dos veces
+  const { gate, timers } = setup();
+  const slow = deferred(); const other = deferred();
+  const first = gate.during(() => slow.promise);
+  [...timers.values()][0]();
+  assert.equal(gate.closed, false);
+  const second = gate.during(() => other.promise);
+  slow.resolve(); await first;
+  assert.equal(gate.closed, true);
+  other.resolve(); await second;
+  assert.equal(gate.closed, false);
+}
+{ // la app lo usa en las dos entradas a una partida y en la única que genera equipos
+  const app = readFileSync(new URL('../runner/app.js', import.meta.url), 'utf8');
+  assert.match(app, /async function startRun\(\) \{\s*if \(starting \|\| playGate\.closed\) return;/);
+  assert.match(app, /playGate\.during\(\(\) => loadArchiveParty\(/);
+  assert.equal(app.match(/loadArchiveParty\(/g).length, 1);
+}
+console.log('play-gate: ok');

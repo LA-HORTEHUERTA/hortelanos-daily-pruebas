@@ -272,7 +272,7 @@ a { color: inherit; text-underline-offset: 3px; }
 
 /* Móviles de 320 px: el rival se quedaría en nada. */
 @container (max-height: 230px) {
-  .card-title:has(.played:not([hidden])) .red-sprite { display: none; }
+  .card-title .red-sprite { display: none; }
 }
 
 /* Snow on the title card: the page's one piece of ambient motion. */
