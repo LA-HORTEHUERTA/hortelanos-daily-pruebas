@@ -40,6 +40,12 @@
     </div>
 
     <section class="console" id="console" aria-label="Juego">
+      <!-- Dentro de la consola para que también se vea en pantalla completa. -->
+      <div class="slow-note speed-note" id="speed-note" role="status" hidden>
+        <p>Este dispositivo no llega a x2: sigues a velocidad normal</p>
+        <button class="slow-note-close" id="speed-note-close" type="button" aria-label="Cerrar aviso">✕</button>
+      </div>
+
       <div class="stage">
         <div class="toolbar" role="group" aria-label="Controles de pantalla">
           <div class="sound-control">
@@ -59,6 +65,7 @@
               <output class="volume-value" id="volume-value" for="volume">25</output>
             </div>
           </div>
+          <button class="icon-button speed-button" id="speed" type="button" aria-label="Velocidad doble" aria-pressed="false" title="Velocidad doble">x1</button>
           <button class="icon-button" id="fullscreen" type="button" aria-label="Pantalla completa" disabled>
             <svg class="icon icon-fs-enter" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>

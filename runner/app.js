@@ -4,6 +4,7 @@ import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
 import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
+import { POLL_MS, SPEED_CONFIG, createSpeedControl, createSpeedWatchdog, loadSpeed, saveSpeed } from './game-speed.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
 import { OFFLINE_NOTE, showOfflineNote } from './offline-note.js';
@@ -56,6 +57,8 @@ const ui = {
   modePicker: $('mode-picker'),
   retry: $('retry'),
   sound: $('sound'),
+  speed: $('speed'),
+  speedNote: $('speed-note'),
   soundControl: document.querySelector('.sound-control'),
   volumePanel: $('volume-panel'),
   volume: $('volume'),
@@ -202,6 +205,7 @@ let slowFrame = 0;
 function slowWatchTick(now) {
   slowFrame = requestAnimationFrame(slowWatchTick);
   if (document.hidden) return;
+  if (speedControl.fast) { slowMonitor.reset(); return; } // a x2 los fotogramas de la página no sirven de medida
   if (slowMonitor.tick(now)) {
     stopSlowWatch();
     if (session.get(SLOW_NOTE_KEY)) return;
@@ -225,8 +229,65 @@ onClick($('slow-note-close'), () => { $('slow-note').hidden = true; });
 document.addEventListener('visibilitychange', () => slowMonitor.reset());
 document.addEventListener('fullscreenchange', () => slowMonitor.reset());
 
+// Botón x2: la elección se guarda y se aplica a cada partida. Si el dispositivo no llega, se
+// vuelve a x1 solo en esa partida, sin tocar lo guardado.
+let speedChoice = loadSpeed();
+let speedTimer = null;
+const speedControl = createSpeedControl();
+const speedWatchdog = createSpeedWatchdog();
+
+function speedWatchTick() {
+  // En pausa, con el diálogo de salir o con la pestaña oculta no se mide.
+  if (!emu || document.hidden || $('exit-dialog').open || emu.getStatus?.() === 'paused') {
+    speedWatchdog.reset();
+    return;
+  }
+  let frames;
+  try { frames = emu.getEmscriptenModule().Browser?.mainLoop?.currentFrameNumber; } catch { return; }
+  if (!speedWatchdog.sample(frames, performance.now())) return;
+  applySpeed(false);
+  ui.speedNote.hidden = false;
+}
+
+// Pinta el botón: la velocidad de la partida en marcha o, sin partida, la elegida.
+function showSpeed() {
+  const fast = emu ? speedControl.fast : speedChoice === 'x2';
+  ui.speed.textContent = fast ? 'x2' : 'x1';
+  ui.speed.setAttribute('aria-pressed', String(fast));
+}
+
+function startPoll() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(watchGame, speedControl.fast ? POLL_MS.x2 : POLL_MS.x1);
+}
+
+function applySpeed(fast) {
+  speedControl.set(fast);
+  clearInterval(speedTimer);
+  speedTimer = null;
+  speedWatchdog.reset();
+  slowMonitor.reset();
+  if (speedControl.fast) speedTimer = setInterval(speedWatchTick, 250);
+  if (emu && pollTimer) startPoll(); // con la partida ya cerrándose no se reanuda el sondeo
+  showSpeed();
+}
+
+onClick(ui.speed, () => {
+  speedChoice = ui.speed.getAttribute('aria-pressed') === 'true' ? 'x1' : 'x2';
+  saveSpeed(speedChoice);
+  ui.speedNote.hidden = true;
+  if (emu) applySpeed(speedChoice === 'x2');
+  else showSpeed();
+});
+onClick($('speed-note-close'), () => { ui.speedNote.hidden = true; });
+document.addEventListener('visibilitychange', () => speedWatchdog.reset());
+showSpeed();
+
 function stopEmulator() {
   stopSlowWatch();
+  clearInterval(speedTimer);
+  speedTimer = null;
+  speedControl.detach();
   clearInterval(pollTimer);
   pollTimer = null;
   readGame = null;
@@ -234,6 +295,7 @@ function stopEmulator() {
     try { emu.exit(); } catch (err) { console.warn('Emulator exit failed', err); }
     emu = null;
   }
+  showSpeed();
   for (const ctx of audioContexts.splice(0)) ctx.close().catch(() => {});
   volumeGains.length = 0;
 }
@@ -502,6 +564,7 @@ async function startRun() {
   try {
     checkBrowser();
     stopEmulator();
+    ui.speedNote.hidden = true;
     setState('loading');
     ui.loadingText.textContent = 'Descargando el juego';
     ui.loadingDetail.textContent = '';
@@ -559,6 +622,7 @@ async function startRun() {
         input_player1_down: 'down',
         input_player1_left: 'left',
         input_player1_right: 'right',
+        ...SPEED_CONFIG,
       },
     });
 
@@ -567,7 +631,9 @@ async function startRun() {
     modeWarned = false;
     otherModeStarted = false;
     otherModeRecorded = false;
-    pollTimer = setInterval(watchGame, 500);
+    speedControl.attach(emu);
+    startPoll();
+    applySpeed(speedChoice === 'x2');
     setState('playing');
     applyVolume();
     showVolume();
