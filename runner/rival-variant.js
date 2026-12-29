@@ -18,7 +18,7 @@
 // Si el equipo leído no coincide exactamente con una sola variante (ROM desconocida,
 // lectura a medias), no hay variante: nunca se adivina.
 
-import { boxMonIdentity, MON_BYTES } from './mon-identity.js';
+import { MON_BYTES, partyIdentities } from './mon-identity.js';
 import { RIVAL_VARIANTS_BY_ROM, OPPONENT_PARTIES_BY_READER } from './legacy/rival-variants.js';
 import { isPackV2, packForGame, packForRom, packOpponentParties, packRivalVariants } from './pack-v2.js';
 
@@ -79,19 +79,29 @@ export function matchVariant(species, variants) {
   return hits.length === 1 ? hits[0].id : null;
 }
 
-/** Especies de los equipos rivales en la RAM (solo Pokémon con la suma de control correcta). */
+const sameMon = (a, b) => a.species === b.species && a.personality === b.personality && a.otId === b.otId;
+
+/**
+ * ¿Está el segundo equipo repetido al final del primero? En el combate doble de STEVEN, al acabar la
+ * presentación la ROM copia los 3 del compañero a los huecos 3-5 de STEVEN (HoL_MergeOpponentTeams)
+ * y no borra los originales: 3+3 pasa a leerse 6+3 durante el resto del combate.
+ */
+function merged([first, second]) {
+  if (first?.length !== PARTY_SIZE || !second?.length) return false;
+  const tail = first.slice(-second.length);
+  return second.every((mon, i) => sameMon(mon, tail[i]));
+}
+
+/** Especies de los equipos rivales en la RAM (solo Pokémon con la suma de control correcta), cada una una vez. */
 export function rivalSpecies(mem, layout) {
-  const out = [];
+  const parties = [];
   for (const base of layout.parties) {
     let bytes;
     try { bytes = mem.read(base, PARTY_BYTES); } catch { return null; }
     if (!bytes || bytes.length < PARTY_BYTES) return null;
-    for (let i = 0; i < PARTY_SIZE; i++) {
-      const id = boxMonIdentity(bytes.subarray(i * MON_BYTES, (i + 1) * MON_BYTES));
-      if (id) out.push(id.species);
-    }
+    parties.push(partyIdentities(bytes, PARTY_SIZE).filter(Boolean));
   }
-  return out;
+  return (merged(parties) ? parties.slice(0, 1) : parties).flat().map((mon) => mon.species);
 }
 
 /** `{ v }` de la variante leída, o null. */
