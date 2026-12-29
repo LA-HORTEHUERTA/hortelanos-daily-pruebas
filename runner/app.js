@@ -288,6 +288,7 @@ function stopEmulator() {
   clearInterval(speedTimer);
   speedTimer = null;
   speedControl.detach();
+  ui.speedNote.hidden = true; // habla de la partida que se cierra
   clearInterval(pollTimer);
   pollTimer = null;
   readGame = null;
@@ -1241,6 +1242,8 @@ onClick(ui.cardSave, async () => {
 });
 
 window.addEventListener('keydown', (event) => {
+  // Espacio sobre un botón (x2, sonido, pantalla completa) lo pulsa, como Intro.
+  if (event.key === ' ' && event.target.closest?.('button')) return;
   if (app.dataset.state === 'playing' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
     event.preventDefault();
   }
