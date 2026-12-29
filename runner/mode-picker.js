@@ -4,12 +4,13 @@
 
 import { MODE_DAILY, MODE_INFO } from './game-mode.js';
 import { STATUS } from './mode-state.js';
+import { t } from '../shared/i18n.js';
 
 const STATE_TEXT = {
-  [STATUS.FREE]: 'Disponible',
-  [STATUS.IN_PROGRESS]: 'En curso',
-  [STATUS.WON]: 'Ganado',
-  [STATUS.LOST]: 'Perdido',
+  [STATUS.FREE]: t('runner.statusFree'),
+  [STATUS.IN_PROGRESS]: t('runner.statusPending'),
+  [STATUS.WON]: t('runner.statusWon'),
+  [STATUS.LOST]: t('runner.statusLost'),
 };
 
 /**

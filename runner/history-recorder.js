@@ -51,7 +51,7 @@ function withTimeout(promise, ms) {
   let timer;
   return Promise.race([
     promise,
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`sin respuesta en ${ms} ms`)), ms); }),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`sin respuesta en ${ms} ms`)), ms); }), // i18n-ok: error interno, solo consola
   ]).finally(() => clearTimeout(timer));
 }
 
@@ -86,10 +86,12 @@ export function createHistoryRecorder({
         // ROM que el launcher no conoce: se avisa en consola en vez de dejar turnos y rival en
         // null en silencio (rom-coverage.js; nunca lanza).
         warnRomCoverage(reader, syms, manifest?.name || manifest?.id || '', undefined, manifest);
+        if (!syms) symbolsPromise = null; // no se da por perdido: la próxima lectura los vuelve a pedir
         return syms;
       })
       .catch((err) => {
         console.warn('Historial: sin símbolos para leer el equipo', err);
+        symbolsPromise = null;
         return null;
       });
     return symbolsPromise;
@@ -218,6 +220,17 @@ export function createHistoryRecorder({
   }
 
   return {
+    /**
+     * Pide los símbolos antes de jugar, para no esperar por ellos con el combate ya empezado.
+     * Nunca lanza, y a los `timeoutMs` deja seguir (se usarán en cuanto lleguen).
+     */
+    async prepare({ timeoutMs = 5000 } = {}) {
+      if (!enabled || !reader) return;
+      let timer;
+      await Promise.race([symbols(), new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); })]);
+      clearTimeout(timer);
+    },
+
     /** Carga el historial (local + disco) y migra el último día de stats. Antes de settleAbandonedGame. */
     async ready(stats) {
       try {
@@ -301,6 +314,15 @@ export function createHistoryRecorder({
       } finally {
         clearTimeout(timer);
       }
+    },
+
+    /** Espera (con tope) a la lectura en curso del final de ese día, para que la tarjeta salga con él. */
+    async finalSettled(date, mode = MODE_DAILY, { timeoutMs = 1500 } = {}) {
+      const job = capturing.get(`final:${slot(date, normalizeMode(mode))}`);
+      if (!job) return;
+      let timer;
+      await Promise.race([job, new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); })]);
+      clearTimeout(timer);
     },
 
     /** Espera a que terminen las lecturas en curso, sin empezar ninguna (tests y cierre). */

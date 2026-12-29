@@ -1,8 +1,9 @@
 import { hasProtocolAdapter } from './protocols/index.js';
+import { t } from '../shared/i18n.js';
 
 async function loadCatalog() {
   const response = await fetch(new URL('../catalog/catalog.json', import.meta.url));
-  if (!response.ok) throw new Error('No se pudo cargar el catálogo del lanzador.');
+  if (!response.ok) throw new Error(t('runner.noCatalog'));
   return response.json();
 }
 
@@ -15,7 +16,7 @@ export async function getCatalogGame(gameId) {
 
 export async function getLauncherVersion() {
   const { launcher } = await loadCatalog();
-  if (!launcher?.version) throw new Error('El catálogo no declara la versión del lanzador.');
+  if (!launcher?.version) throw new Error(t('runner.noLauncherVersion'));
   return launcher.version;
 }
 
@@ -39,13 +40,13 @@ export function compareSemver(a, b) {
  */
 export function checkGameCompat(manifest, launcherVersion) {
   if (!manifest?.protocolId) {
-    return { ok: false, code: 'no-protocol', message: 'El pack no declara protocolId.' };
+    return { ok: false, code: 'no-protocol', message: t('runner.noProtocolId') };
   }
   if (!hasProtocolAdapter(manifest.protocolId)) {
     return {
       ok: false,
       code: 'unknown-protocol',
-      message: `Este juego usa el protocolo «${manifest.protocolId}», que este launcher no entiende. Actualiza Hortelano's Daily.`,
+      message: t('runner.unknownProtocol', { protocol: manifest.protocolId }),
     };
   }
   const min = manifest.compat?.minLauncherVersion;
@@ -53,15 +54,14 @@ export function checkGameCompat(manifest, launcherVersion) {
     return {
       ok: false,
       code: 'launcher-too-old',
-      message: `Este pack pide Hortelano's Daily ≥ ${min} (tienes ${launcherVersion}). Actualiza el launcher.`,
+      message: t('runner.launcherTooOld', { min, version: launcherVersion }),
     };
   }
   if (manifest.status === 'awaiting-content-pack') {
     return {
       ok: false,
       code: 'no-content',
-      message: manifest.notes
-        || 'Sin ROM local. Descárgala con U o publícala desde el repo del juego vía GitHub Releases.',
+      message: manifest.notes || t('runner.noRom'),
     };
   }
   return { ok: true };

@@ -2,6 +2,8 @@
 // la ROM). El launcher pide el modo en padding[0] de la configuración (injectConfig) y la ROM
 // escribe el que ha usado en el offset 22 del bloque de estado.
 
+import { t } from '../shared/i18n.js';
+
 export const MODE_DAILY = 'daily';
 export const MODE_LLORON = 'lloron';
 export const DEFAULT_MODE = MODE_DAILY;
@@ -50,12 +52,12 @@ export function modesFor(manifest) {
 /** Texto de cada modo en la pantalla de elegir modo. */
 export const MODE_INFO = {
   [MODE_DAILY]: {
-    label: 'Modo daily',
-    blurb: 'El combate de siempre: un intento al día.',
+    label: t('runner.modeDaily'),
+    blurb: t('runner.modeDailyBlurb'),
   },
   [MODE_LLORON]: {
-    label: 'Modo llorón',
-    blurb: 'El llorón facilita el equipo del jugador. Mismo rival.',
+    label: t('runner.modeLloron'),
+    blurb: t('runner.modeLloronBlurb'),
   },
 };
 

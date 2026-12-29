@@ -7,6 +7,7 @@ import {
   cached,
   invalidateRanking,
 } from './ranking-cache.js';
+import { t } from './i18n.js';
 
 const DEFAULT_TIMEOUT_MS = 8000;
 const HEALTH_TIMEOUT_MS = 1200;
@@ -192,17 +193,18 @@ export async function uploadAvatar(dataUrl) {
   return { ok: true };
 }
 
+// El servidor manda un código: el texto se pone aquí, en el idioma de la página.
 const IDENTITY_ERRORS = {
-  rename_limit: 'Solo puedes cambiar de @ 2 veces al día. Prueba mañana.',
-  handle_released: 'Ese @ está bloqueado y no se puede usar. Si crees que es un error, avísanos por Instagram para que quede constancia.',
-  instagram_taken: 'Ese @ ya lo usa otra persona. Si es tuyo de verdad, avísanos por Instagram para que quede constancia.',
-  invalid_instagram: 'Handle inválido (letras, números, . y _).',
-  rate_limited: 'Demasiados intentos; espera un minuto.',
-  invalid_image: 'Esa imagen no es válida. Prueba con un JPG o PNG.',
-  image_too_large: 'La imagen es demasiado grande.',
-  identity_required: 'Registra primero tu @ para poder subir la foto.',
-  network: 'Sin conexión con el servidor.',
-  timeout: 'El servidor no respondió a tiempo.',
+  rename_limit: 'ranking.errRenameLimit',
+  handle_released: 'ranking.errReleased',
+  instagram_taken: 'ranking.errTaken',
+  invalid_instagram: 'ranking.errInvalidHandle',
+  rate_limited: 'ranking.rateLimited',
+  invalid_image: 'ranking.errInvalidImage',
+  image_too_large: 'ranking.errImageTooLarge',
+  identity_required: 'ranking.errIdentityRequired',
+  network: 'ranking.errNetwork',
+  timeout: 'ranking.errTimeout',
 };
 
 /** Who to write to when a player's @ is blocked. `ig.me/m/<user>` opens a direct message. */
@@ -217,9 +219,9 @@ export function identityErrorNeedsContact(error) {
   return error === 'handle_released' || error === 'instagram_taken';
 }
 
-/** Spanish message for a failed `setIdentity` / `submitWin` error code. */
+/** Message (page language) for a failed `setIdentity` / `submitWin` error code. */
 export function identityErrorMessage(error) {
-  return IDENTITY_ERRORS[error] || 'No se pudo registrar en el servidor. Reintenta.';
+  return t(IDENTITY_ERRORS[error] ?? 'ranking.errOther');
 }
 
 /**

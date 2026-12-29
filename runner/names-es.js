@@ -9,20 +9,80 @@
 //        mientras el historial no lo guarde (paso 8), por juego y versión del pack;
 //   3. el `names-es.json` del pack v2 actual del juego.
 // Si un id no está en la tabla se usa el nombre guardado; si tampoco hay, null. No se inventa.
+// Con la página en inglés, encima van los nombres ingleses (ver más abajo).
 // Ver docs/names-es.md.
 
 import { EXPANSION_NAMES_ES, GEN3_NAMES_ES } from './legacy/names-es-data.js';
 import { SAME_TEXT_AS } from './legacy/names-same-text.js';
 import { packForGame, packForRom } from './pack-v2.js';
 import { knownNames } from './names-cache.js';
+import { lang } from '../shared/i18n.js';
+import { NAMES_EN } from './names-en-data.js';
+import { speciesKey } from './species-id.js';
+import { itemKey } from './item-id.js';
+import { NATURES as NATURES_ES } from './steven-archive.js';
+import { NATURES as NATURES_EN } from './party-decode.js';
 
 const isTable = (t) => Boolean(t) && typeof t === 'object' && t.species && t.moves && t.items;
+
+// --- Inglés -----------------------------------------------------------------------------------
+// La misma tabla con encima los nombres ingleses (runner/names-en-data.js, numeración de la
+// expansión). Lo que no tenga nombre inglés se queda en español.
+const KINDS = ['species', 'moves', 'items'];
+// Rojo Fuego numera distinto Hoenn y los objetos; 252-276 son huecos (los Unown antiguos).
+const GEN3_ID = {
+  species: (id) => (id >= 252 && id <= 276 ? null : speciesKey('gen3-party', id)),
+  moves: (id) => id,
+  items: (id) => itemKey('gen3-party', id),
+};
+const englishCache = new WeakMap();
+
+function english(table, reader) {
+  if (!table) return table;
+  if (englishCache.has(table)) return englishCache.get(table);
+  const out = { ...table };
+  for (const kind of KINDS) {
+    if (reader !== 'gen3-party') { out[kind] = { ...table[kind], ...NAMES_EN[kind] }; continue; }
+    out[kind] = { ...table[kind] };
+    for (const id of Object.keys(table[kind])) {
+      const name = NAMES_EN[kind][GEN3_ID[kind](Number(id))];
+      if (name) out[kind][id] = name;
+    }
+  }
+  englishCache.set(table, out);
+  return out;
+}
+
+const STAT_LABELS_EN = ['HP', 'Attack', 'Defense', 'Speed', 'Sp. Atk', 'Sp. Def'];
+
+/**
+ * Ficha del archivo de equipos leída de una ROM de la expansión, en el idioma de la página. La ROM
+ * da el texto en español: en inglés se cambia por id (y la habilidad, por su texto). Solo para
+ * pintarla: la ficha leída es la que se guarda en la caché.
+ */
+export function summaryInLang(mon) {
+  if (lang() !== 'en') return mon;
+  return {
+    ...mon,
+    name: NAMES_EN.species[mon.species] ?? mon.name,
+    nature: NATURES_EN[NATURES_ES.indexOf(mon.nature)] ?? mon.nature,
+    ability: NAMES_EN.abilities[mon.ability] ?? mon.ability,
+    heldItem: NAMES_EN.items[mon.heldItemId] ?? mon.heldItem,
+    statLabels: STAT_LABELS_EN,
+    moves: mon.moves.map((m) => ({ ...m, name: NAMES_EN.moves[m.id] ?? m.name })),
+  };
+}
 
 /**
  * Tabla de nombres para un equipo, o null si no hay ninguna para esa ROM.
  * `pack`: la referencia que guardó el día (`day.pack`, solo en días de un pack v2).
  */
-export function namesTableFor({ reader, game = null, content = null, romSha256 = null, pack = null } = {}) {
+export function namesTableFor(query = {}) {
+  const table = spanishTableFor(query);
+  return lang() === 'en' ? english(table, query.reader) : table;
+}
+
+function spanishTableFor({ reader, game = null, content = null, romSha256 = null, pack = null } = {}) {
   // 1. Pack v2: la tabla de esa versión (por hash) o la del pack v2 con esa ROM.
   const v2 = knownNames(pack?.namesHash) ?? packForRom(romSha256)?.names ?? null;
   if (isTable(v2)) return v2;

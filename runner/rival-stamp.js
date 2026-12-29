@@ -1,6 +1,7 @@
 // Sello de la variante del rival (fase B): contra qué equipo de CINTIA o con qué compañero de
-// STEVEN se ganó un día. Se dibuja en la tarjeta (arriba a la derecha, girado y desgastado como el
-// sello del logo) y en miniatura en cada entrada del Hall of Fame.
+// STEVEN se ganó un día. Se dibuja en miniatura en cada entrada del Hall of Fame y, el de CINTIA,
+// también en la tarjeta (arriba a la derecha, girado y desgastado); en la de STEVEN el compañero va
+// como sprite en la cabecera (share-card.js).
 //
 // - Modelo (`rivalStampView`): puro, sale de `day.rival` + `day.rom` (fase A) y de la tabla de
 //   `rival-variant.js`. Un día sin dato, un juego sin variantes o una ROM que no se conoce dan
@@ -10,7 +11,7 @@
 //   papel con borde, a escala entera.
 // - Dibujo (`renderSeal`): necesita un documento con canvas.
 
-import { variantInfo } from './rival-variant.js';
+import { variantInfo, variantLabel } from './rival-variant.js';
 import { frontSpritePath } from './front-sprites.js';
 import { packAssetUrl, packForGame, packForRom } from './pack-v2.js';
 import { trainerStampPic } from './trainer-pics.js';
@@ -59,7 +60,7 @@ export function rivalStampView(day, manifest) {
     }
   }
   // `onCard`: false en las variantes reservadas (`hideOnCard`): salen en el Hall of Fame, nunca en la tarjeta que se comparte.
-  return parts.length ? { id, label: info.label, parts, onCard: !info.hideOnCard } : null;
+  return parts.length ? { id, label: variantLabel(id, info.label), parts, onCard: !info.hideOnCard } : null;
 }
 
 const OUTLINE_MAX = 56; // contorno: casi negro (ningún canal pasa de este valor)
@@ -214,7 +215,7 @@ export async function renderSeal(doc, view, resolveUrl) {
   const images = await loadSealImages(doc, view, resolveUrl);
   const px = images ? sealPixels(images) : null;
   if (!px) {
-    if (images) console.warn(`Sello del rival: ${view.id} no cabe en la placa`);
+    if (images) console.warn(`Sello del rival: ${view.id} no cabe en la placa`); // i18n-ok: consola
     return null;
   }
   const c = canvasOf(doc, px.width, px.height);

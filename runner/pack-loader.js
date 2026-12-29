@@ -37,7 +37,7 @@ export async function loadPackV2({ manifest, packBase, fetchFn = globalThis.fetc
 
   let symbols = null;
   if (manifest.archive?.symbols) {
-    try { symbols = JSON.parse(new TextDecoder().decode(await getBytes(fetchFn, at(manifest.archive.symbols)))); } catch (err) { warn('sin símbolos', err); }
+    try { symbols = JSON.parse(new TextDecoder().decode(await getBytes(fetchFn, at(manifest.archive.symbols)))); } catch (err) { warn('sin símbolos', err); } // i18n-ok: consola
   }
 
   let names = null;
@@ -50,7 +50,7 @@ export async function loadPackV2({ manifest, packBase, fetchFn = globalThis.fetc
       names = table;
       namesHash = await sha256Hex(bytes);
       rememberNames(namesHash, table, bytes);
-    } catch (err) { warn('sin nombres', err); names = null; namesHash = null; }
+    } catch (err) { warn('sin nombres', err); names = null; namesHash = null; } // i18n-ok: consola
   }
 
   const ui = {};
@@ -58,9 +58,9 @@ export async function loadPackV2({ manifest, packBase, fetchFn = globalThis.fetc
   if (typeof manifest.ui?.hofRoom === 'string') {
     try {
       const size = pngSize(await getBytes(fetchFn, at(manifest.ui.hofRoom)));
-      if (!size) throw new Error('la sala del Hall of Fame no es un PNG');
+      if (!size) throw new Error('la sala del Hall of Fame no es un PNG'); // i18n-ok: consola
       ui.hofRoom = { path: at(manifest.ui.hofRoom).href, ...size };
-    } catch (err) { warn('sin sala del Hall of Fame (fondo liso)', err); }
+    } catch (err) { warn('sin sala del Hall of Fame (fondo liso)', err); } // i18n-ok: consola
   }
 
   return registerPack({ manifest, symbols, names, namesHash, ui, baseUrl: base });

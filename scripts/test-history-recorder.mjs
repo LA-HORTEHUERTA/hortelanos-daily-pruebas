@@ -459,5 +459,34 @@ await test('los cuatro juegos guardan en claves distintas', async () => {
   }
 }
 
+await test('finalSettled: espera la lectura del final, pero no para siempre', async () => {
+  const manifest = repoManifests[0];
+  let release;
+  const recorder = createHistoryRecorder({
+    manifest,
+    getEmulator: () => emulator,
+    seedFor: (date) => daily.dailySeed(date),
+    loadSymbols: async () => ({ gPlayerParty: 0x02000000, romSha256: ROM }),
+    readTeam: async () => TEAM,
+    snapshotMemory: () => new Promise((resolve) => { release = () => resolve({ read: (_, n) => new Uint8Array(n) }); }),
+    retries: 0,
+  });
+  const emulator = {};
+  daily.configureDaily({ statsKey: manifest.client.statsKey, seedPrefix: manifest.client.seedPrefix, onBattleStarted: recorder.onBattleStarted, onRecorded: recorder.onRecorded });
+  const loaded = daily.loadStats();
+  await recorder.ready(loaded);
+  await recorder.finalSettled(DATE); // sin nada en curso, no espera
+  daily.recordResult(daily.settleAbandonedGame(loaded), DATE, true);
+  let settled = false;
+  const waiting = recorder.finalSettled(DATE).then(() => { settled = true; });
+  await new Promise((r) => { setTimeout(r, 20); });
+  assert.equal(settled, false, 'aún leyendo');
+  await recorder.finalSettled(DATE, 'daily', { timeoutMs: 5 }); // con tope
+  assert.equal(settled, false);
+  release();
+  await waiting;
+  await recorder.idle();
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

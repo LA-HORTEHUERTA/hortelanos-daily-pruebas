@@ -2432,6 +2432,7 @@ body {
 
 .hof-views {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 0 16px 8px;
 }
@@ -2479,6 +2480,86 @@ body {
   letter-spacing: 0.04em;
   color: var(--hof-muted);
   text-align: center;
+}
+
+/* Estadísticas: cifras y listas; el texto pequeño con la fuente normal (la pixel confunde cifras). */
+.hof-pstats-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hof-pstats-title,
+.hof-pstats-sub,
+.hof-pstats-empty {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--hof-light);
+  background: var(--hof-ink);
+  box-shadow: 0 0 0 2px var(--hof-dark);
+}
+
+.hof-pstats-title {
+  font: 700 14px/1.2 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--hof-yellow);
+}
+
+.hof-pstats-sub {
+  font: 700 12px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.hof-pstats-empty {
+  font: 400 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.hof-pstats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.hof-pstats .hof-stat-value,
+.hof-pstats .hof-stat-label {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.hof-pstats-mons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hof-pstats-mon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px 8px;
+  text-align: center;
+  font: 700 12px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--hof-text);
+  background: var(--hof-paper);
+  box-shadow: 0 0 0 2px var(--hof-dark), inset 0 0 0 1px var(--hof-light);
+}
+
+.hof-pstats-count {
+  color: var(--hof-blue);
+}
+
+.hof-modal[data-view='stats'] .hof-note {
+  display: none;
+}
+
+/* Las cuatro vistas en el móvil vertical: dos y dos. */
+@media (max-width: 520px) {
+  .hof-views {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .hof-dex-summary {
@@ -2964,6 +3045,7 @@ body {
 }
 
 .hof-share-preview {
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2978,8 +3060,10 @@ body {
 }
 
 .hof-card-canvas {
+  max-width: 100%;
+  height: auto !important; /* en móviles estrechos encoge sin deformarse */
   display: block;
-  image-rendering: pixelated;
+  image-rendering: auto; /* el logo va sin pixelar; a 1/4 exacto el resto sigue nítido */
   box-shadow: 0 0 0 2px var(--hof-ink);
 }
 
@@ -3253,3 +3337,59 @@ body {
   .ach-sheet-level { padding: 6px 8px; font: 400 13px/1.3 var(--font); color: var(--hof-muted); background: var(--hof-ink); box-shadow: 0 0 0 1px var(--hof-dark); }
   .ach-sheet-level-done { color: var(--hof-light); box-shadow: 0 0 0 1px var(--hof-yellow); }
 }
+
+/* ——— Selector de idioma (shared/lang-switch.js): arriba a la derecha, sin tapar nada. ——— */
+.lang-anchor {
+  --lang-line: #1a4d32;
+  --lang-bg: rgba(8, 22, 16, 0.92);
+  --lang-text: #fff8e7;
+  --lang-on: var(--green);
+  --lang-on-text: #06140e;
+  --lang-focus: var(--amber);
+  flex: none;
+  align-self: stretch;
+}
+.lang-anchor .lang-note { color: #fff8e7; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.shell[data-screen="boot"] .lang-anchor { display: none; }
+
+/* Con ratón va en su propia fila, encima del menú (no flota). Se aparta de la leyenda de teclas y del
+   botón «i», que sí son fijos; la barra de actualización, a la izquierda, no llega hasta aquí. */
+@media (pointer: fine) {
+  .lang-anchor { margin-bottom: auto; }
+  .lang-anchor .lang-switch { flex-direction: column-reverse; align-items: flex-end; gap: 4px; }
+  .lang-anchor .lang-note { max-width: 150px; }
+  .menu-help:not([hidden]) ~ .shell .lang-anchor { padding-right: 190px; }
+  .update-bar { max-width: min(420px, calc(100vw - 370px)); }
+}
+@media (pointer: fine) and (max-width: 720px) {
+  .menu-help:not([hidden]) ~ .shell .lang-anchor { padding-right: 52px; }
+  .update-bar { max-width: calc(100vw - 240px); }
+}
+
+/* Táctil: en los dos huecos a los lados del logo (aviso a la izquierda, selector a la derecha), sin
+   empujar el selector de daily ni «Jugar». */
+@media (pointer: coarse) {
+  .lang-anchor {
+    position: relative;
+    z-index: 3;
+    height: 0;
+    width: min(100%, 520px);
+    align-self: center;
+  }
+  .lang-anchor .lang-switch {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .lang-anchor .lang-note { max-width: 106px; font-size: 10px; line-height: 1.2; text-align: left; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .lang-anchor { width: min(100%, 760px); }
+  .lang-anchor .lang-note { max-width: 200px; }
+}
+
+/* «Achievements» no cabe en su pestaña a 320 px con el margen normal. */
+html[lang="en"] .hof-view { padding-inline: 6px; }

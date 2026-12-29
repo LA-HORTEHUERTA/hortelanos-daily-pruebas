@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const { hallOfFame } = await import('../runner/hall-of-fame.js');
 const { normalizeHistory } = await import('../runner/history.js');
-const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, SERIES_HANDLE, FOOT_W, FOOT_X, fitHandle, fitText, headerTextBox, headerLines, cardLayout, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
+const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAMP, SERIES_HANDLE, FOOT_W, FOOT_X, footPlateW, fitHandle, fitText, headerTextBox, headerLines, cardLayout, darkenColor, stampPixels, wearNoise } = await import('../runner/share-card.js');
 const { hofRoomFor, HOF_ROOMS, ROOM_SCALE } = await import('../runner/hof-backgrounds.js');
 const { trainerPicFor } = await import('../runner/trainer-pics.js');
 const { existsSync } = await import('node:fs');
@@ -195,12 +195,11 @@ for (const manifest of games) {
     }
   });
 
-  await test(`[${g}] la tarjeta lleva entrenador, sala (si la hay) y sello con desgaste fijo por fecha`, () => {
+  await test(`[${g}] la tarjeta lleva entrenador, sala (si la hay) y el logo original`, () => {
     const model = cardModel({ date: '2026-12-12', firstWin: true, streak: 3, dayNumber: 5, team: [{ species: 'X', level: 50, sprite: null }] }, { game: { id: g, name: g, boss: 'B' } });
     assert.equal(model.trainer, trainerPicFor(g));
     assert.deepEqual(model.room, hofRoomFor(g));
-    assert.equal(model.stamp.path, STAMP.path);
-    assert.equal(model.stamp.seed, 20261212);
+    assert.deepEqual(model.stamp, STAMP);
   });
 }
 
@@ -237,13 +236,24 @@ await test('oscurecido de la sala: colores de 5 bits y siempre más cerca del az
   }
 });
 
-await test('sello: el logo reducido está en el repo, con pocos colores', () => {
+await test('pegatina: es el logo del menú, con transparencia y resolución de sobra para no ampliarlo', () => {
   assert.ok(runnerFile(STAMP.path));
+  const menu = /class="brand-logo" src="([^"]+)"/.exec(readFileSync(new URL('../shell/index.html', import.meta.url), 'utf8'))?.[1];
+  assert.equal(STAMP.path, `../shell/${menu}`);
   const info = pngInfo(STAMP.path);
-  assert.ok(info.width <= 80 && info.height <= 80, `${info.width}×${info.height}`);
+  assert.equal(info.colorType, 6, 'RGBA');
+  assert.ok(info.height >= STAMP.height * CARD_SCALE * 2, `${info.height} px para ${STAMP.height * CARD_SCALE}`);
 });
 
-await test('sello: sin giro ni desgaste es el mismo dibujo; el desgaste quita píxeles, es fijo por fecha y no añade colores', () => {
+await test('pegatina: se pega al final, ya a 1080×1920, y el suavizado es solo suyo', () => {
+  const src = readFileSync(new URL('../runner/share-card.js', import.meta.url), 'utf8');
+  const draw = src.slice(src.indexOf('export async function renderShareCard'));
+  assert.ok(draw.indexOf('drawSticker(octx') > draw.indexOf('octx.drawImage(low'), 'después de ampliar');
+  assert.match(draw, /octx\.imageSmoothingEnabled = false/);
+  assert.ok(!draw.includes('imageSmoothingEnabled = true'));
+});
+
+await test('sello del rival: sin giro ni desgaste es el mismo dibujo; el desgaste quita píxeles, es fijo por fecha y no añade colores', () => {
   const w = 20; const h = 20;
   const data = new Uint8ClampedArray(w * h * 4);
   for (let i = 0; i < w * h; i += 1) { data.set(i % 3 ? [248, 208, 48, 255] : [16, 24, 32, 255], i * 4); }
@@ -281,12 +291,19 @@ await test('el @ del jugador cabe a la izquierda del sello: grande si cabe, si n
   const mid = fitHandle('@JUGADOR_PRUEBA', FOOT_W);
   assert.deepEqual([mid.text, mid.scale], ['@JUGADOR_PRUEBA', 1]);
   const longest = fitHandle(`@${'W'.repeat(30)}`, FOOT_W);
-  assert.equal(longest.scale, 1);
-  assert.ok(textWidth(longest.text) <= FOOT_W, 'el de 30 caracteres no se sale');
+  assert.deepEqual([longest.text, longest.scale], [`@${'W'.repeat(30)}`, 1], 'el de 30 caracteres sale entero');
   const L = cardLayout(pngInfo(STAMP.path));
-  assert.ok(FOOT_X + FOOT_W / 2 + 6 <= L.stampLeft + 4, 'el pie no llega al sello');
+  for (const ch of 'abcdefghijklmnopqrstuvwxyz0123456789._') {
+    const h = fitHandle(`@${ch.repeat(30)}`, FOOT_W);
+    assert.equal(h.text.length, 31, `«${ch}» ×30 sin cortar`);
+    const w = footPlateW(h);
+    assert.ok(textWidth(h.text) * h.scale < w, 'dentro del panel');
+    assert.ok(Math.round(FOOT_X - w / 2) >= 0 && FOOT_X + w / 2 + 1 <= L.stampLeft, 'el panel ni se sale ni llega al logo');
+  }
+  assert.equal(footPlateW(mid), FOOT_W + 12, 'con un @ normal el panel no cambia');
   assert.ok(L.stampTop > L.lastPlateBottom, `el sello (y ${L.stampTop}) no tapa el nombre del sexto Pokémon (hasta y ${L.lastPlateBottom})`);
-  assert.ok(L.stampBottom <= CARD_H, 'el sello cabe en la tarjeta');
+  assert.ok(L.stampRight <= CARD_W, 'el logo cabe en la tarjeta');
+  assert.ok(L.stampBottom <= L.seriesY + 2, `el logo (hasta y ${L.stampBottom}) no tapa la firma (sus letras empiezan 2 px bajo y ${L.seriesY})`);
   assert.ok(L.seriesY + 9 <= CARD_H, 'la firma cabe debajo');
   assert.ok(FOOT_X - FOOT_W / 2 - 6 >= 0, 'ni se sale por la izquierda');
 });
@@ -351,6 +368,66 @@ await test('la pantalla del Hall of Fame pasa los errores de lectura a los aviso
   assert.match(src, /readWarnings\(/);
   const html = readFileSync(new URL('../shell/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="hof-warning"/);
+});
+
+// Turnos y Pokémon en pie de la tarjeta.
+const { battleLine, footerLayout } = await import('../runner/share-card.js');
+const { winFinal } = await import('../runner/hall-of-fame.js');
+const { textWidth, fontText } = await import('../runner/pixel-font.js');
+const full = (alive = 6, n = 6) => Array.from({ length: n }, (_, i) => ({ hp: i < alive ? 50 : 0, max: 300 }));
+
+for (const manifest of games) {
+  const g = manifest.id;
+  await test(`[${g}] los turnos y los PS del día llegan a la tarjeta, también en modo llorón`, () => {
+    const final = { turns: 12, hp: full(5) };
+    const won = day('won', '2026-12-12', team(), { final });
+    const h = normalizeHistory(hist(g, { '2026-12-11': day('won', '2026-12-11'), '2026-12-12': won, '2026-12-12#lloron': won }), g);
+    const game = { id: g, name: g };
+    for (const mode of ['daily', 'lloron']) {
+      const [entry] = hallOfFame(h, manifest, null, { mode }).entries;
+      assert.deepEqual(winFinal(h, entry.date, entry.mode), final, mode);
+      assert.equal(cardModel(entry, { game, final: winFinal(h, entry.date, entry.mode) }).battle, '12 TURNOS · 5/6 EN PIE', mode);
+    }
+    const [, old] = hallOfFame(h, manifest, null).entries;
+    assert.equal(winFinal(h, old.date, old.mode), null);
+    assert.ok(!('battle' in cardModel(old, { game, final: null })), 'sin datos, el modelo es el de siempre');
+  });
+}
+
+await test('línea de la tarjeta: solo con los dos datos; en pie, con los PS de todo el equipo', () => {
+  const six = team();
+  assert.equal(battleLine({ final: { turns: 12, hp: full() }, team: six }), '12 TURNOS · 6/6 EN PIE');
+  assert.equal(battleLine({ final: { turns: 1, hp: full(2, 3) }, team: team([6, 9, 3]) }), '1 TURNO · 2/3 EN PIE');
+  assert.equal(battleLine({ final: { turns: 12, hp: null }, team: six }), null);
+  assert.equal(battleLine({ final: { turns: null, hp: full() }, team: six }), null);
+  const gap = full(); gap[3] = null;
+  assert.equal(battleLine({ final: { turns: 7, hp: gap }, team: six }), null);
+  assert.equal(battleLine({ final: { turns: null, hp: gap }, team: six }), null);
+  assert.equal(battleLine({ final: { turns: 7, hp: full(4, 4) }, team: six }), null, 'faltan Pokémon: no se cuenta');
+  assert.equal(battleLine({ final: null, team: six }), null);
+  assert.equal(battleLine({ team: six }), null);
+  for (const f of ['runner/app.js', 'shell/hall-of-fame-ui.js']) {
+    assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /final: winFinal\(/, f);
+  }
+});
+
+await test('pie: sin datos queda como siempre; con ellos no pisa la ventana, la marca ni el sello', () => {
+  const { winY, winH, stampLeft } = cardLayout();
+  const windowBottom = winY + winH;
+  for (const instagram of [null, '@alguien']) {
+    for (const streak of [null, 'RACHA DE DÍAS: 365']) {
+      const plain = footerLayout({ instagram, streak, battle: null });
+      const content = (instagram ? 20 : 0) + (streak ? 9 : 0);
+      assert.deepEqual(plain, { y: windowBottom + 10, plateTop: windowBottom + 6, plateH: content + 8, empty: !content });
+      const f = footerLayout({ instagram, streak, battle: '255 TURNOS · 6/6 EN PIE' });
+      assert.ok(f.plateTop >= windowBottom + 2, 'bajo la ventana');
+      assert.ok(f.plateTop + f.plateH <= CARD_H - 15, 'encima de la marca');
+      assert.ok(f.y + content + 9 <= f.plateTop + f.plateH, 'las líneas, dentro del panel');
+    }
+  }
+  const widest = '255 TURNOS · 6/6 EN PIE';
+  assert.ok(textWidth(widest) <= FOOT_W && FOOT_X + FOOT_W / 2 + 6 < stampLeft);
+  assert.ok(!fontText(widest).includes('?'), 'todos los signos tienen glifo');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

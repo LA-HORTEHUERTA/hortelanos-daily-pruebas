@@ -1,0 +1,30 @@
+{
+  "nota": "Compañero de STEVEN leído de la RAM jugando cada ROM publicada (29/12/2026): [pack, modo, fecha, variante]. No sale de la regla: sirve para comprobarla.",
+  "dias": [
+    ["0.1.11", "daily", "2026-11-30", "aura"],
+    ["0.1.11", "daily", "2026-12-01", "blasco"],
+    ["0.1.11", "daily", "2026-12-02", "blasco"],
+    ["0.1.11", "daily", "2026-12-06", "aura"],
+    ["0.1.12", "daily", "2026-12-16", "aura"],
+    ["0.1.12", "daily", "2026-12-17", "blasco"],
+    ["0.1.12", "daily", "2026-12-18", "aura"],
+    ["0.1.12", "daily", "2026-12-19", "blasco"],
+    ["0.1.13", "daily", "2026-12-20", "aura"],
+    ["0.1.13", "daily", "2026-12-21", "blasco"],
+    ["0.1.13", "daily", "2026-12-22", "blasco"],
+    ["0.1.13", "daily", "2026-12-24", "aura"],
+    ["0.1.13", "lloron", "2026-12-20", "aura"],
+    ["0.1.13", "lloron", "2026-12-21", "blasco"],
+    ["0.1.13", "lloron", "2026-12-22", "blasco"],
+    ["0.1.13", "lloron", "2026-12-23", "blasco"],
+    ["0.1.13", "lloron", "2026-12-24", "aura"],
+    ["0.1.14", "daily", "2026-12-24", "aura"],
+    ["0.1.14", "daily", "2026-12-25", "blasco"],
+    ["0.1.14", "daily", "2026-12-26", "blasco"],
+    ["0.1.14", "daily", "2026-12-31", "blasco"],
+    ["0.1.14", "lloron", "2026-12-24", "aura"],
+    ["0.1.14", "lloron", "2026-12-25", "blasco"],
+    ["0.1.14", "lloron", "2026-12-28", "blasco"],
+    ["0.1.14", "lloron", "2026-12-31", "blasco"]
+  ]
+}

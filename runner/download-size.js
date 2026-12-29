@@ -1,6 +1,8 @@
 // Peso de la primera descarga (ROM + núcleo del emulador), para enseñarlo antes de bajarla.
 // Solo lógica: las peticiones las hace runner/app.js con las URLs de game-files.js.
 
+import { lang } from '../shared/i18n.js';
+
 export const downloadedKey = (gameId) => `hortelano:${gameId}:downloaded`;
 
 /** Suma los tamaños; si alguno no se conoce (o no es válido) devuelve null: mejor no decir nada que inventarlo. */
@@ -12,7 +14,8 @@ export function totalBytes(sizes) {
 
 /** 6 886 123 → «6,6 MB» (mismo MB de 1048576 bytes que la pantalla de carga). */
 export function formatMegabytes(bytes) {
-  return `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`;
+  const n = (bytes / 1048576).toFixed(1);
+  return `${lang() === 'es' ? n.replace('.', ',') : n} MB`;
 }
 
 /** El aviso solo sale en táctil y mientras no se haya descargado ya ese pack en este dispositivo. */

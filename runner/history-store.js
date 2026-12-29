@@ -73,7 +73,7 @@ function safeNormalize(raw, where) {
   } catch (err) {
     if (!(err instanceof HistoryError)) throw err;
     blocked ??= err;
-    console.warn(`Historial (${where}) no se toca: ${err.message}`);
+    console.warn(`Historial (${where}) no se toca: ${err.message}`); // i18n-ok: consola
     return null;
   }
 }
@@ -91,8 +91,8 @@ function saveLocal(history) {
   } catch (err) {
     if (!localStale) {
       console.error(
-        `Historial: no se pudo guardar en localStorage (${activeKey}); ¿está lleno? `
-        + 'Esta sesión sigue con la copia en memoria y la de disco.',
+        `Historial: no se pudo guardar en localStorage (${activeKey}); ¿está lleno? ` // i18n-ok: consola
+        + 'Esta sesión sigue con la copia en memoria y la de disco.', // i18n-ok: consola
         err,
       );
     }
@@ -144,9 +144,9 @@ export async function hydrateHistoryFromDisk() {
       // Pendiente (docs/PLAN-HISTORIAL.md): hoy stats.rs no aparta el archivo dañado, así
       // que la copia de disco no se actualizará mientras siga así.
       console.error(
-        `Historial: el archivo app_data/stats/${diskFileName()} está dañado. `
-        + 'La copia en disco del historial NO se actualizará hasta que se arregle o se aparte ese archivo; '
-        + 'el historial sigue guardándose en localStorage.',
+        `Historial: el archivo app_data/stats/${diskFileName()} está dañado. ` // i18n-ok: consola
+        + 'La copia en disco del historial NO se actualizará hasta que se arregle o se aparte ese archivo; ' // i18n-ok: consola
+        + 'el historial sigue guardándose en localStorage.', // i18n-ok: consola
         err,
       );
     } else {

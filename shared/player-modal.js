@@ -1,5 +1,6 @@
 import { autoFitText } from './fit-text.js';
 import { createBadges } from './badges.js';
+import { locale, t } from './i18n.js';
 import { avatarUrl, fetchPlayer, formatInstagram, normalizeInstagram } from './ranking-client.js';
 import { isDesktop, openExternalUrl } from '../shell/desktop.js';
 
@@ -39,13 +40,13 @@ export function openInstagramProfile(handle) {
 function formatDay(isoDay) {
   const d = new Date(`${isoDay}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return isoDay;
-  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function formatShortDay(isoDay) {
   const d = new Date(`${isoDay}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return isoDay;
-  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 function hueFor(handle) {
@@ -106,7 +107,7 @@ function historyRow(item) {
   rom.textContent = gameLabel(item.game_id);
   const ok = document.createElement('span');
   ok.className = 'player-history-ok';
-  ok.setAttribute('aria-label', 'Victoria');
+  ok.setAttribute('aria-label', t('ranking.win'));
   ok.textContent = '✓';
   li.append(day, rom, ok);
   return li;
@@ -115,7 +116,7 @@ function historyRow(item) {
 function brokenRow(brokenOn) {
   const li = document.createElement('li');
   li.className = 'player-history-break';
-  li.textContent = `racha rota: ${formatShortDay(brokenOn)}`;
+  li.textContent = t('ranking.streakBroken', { day: formatShortDay(brokenOn) });
   return li;
 }
 
@@ -130,7 +131,7 @@ function renderHistory(listEl, moreBtn, history) {
     });
     const hidden = history.length - rows.length;
     moreBtn.hidden = hidden <= 0;
-    moreBtn.textContent = `Ver más (${hidden})`;
+    moreBtn.textContent = t('ranking.more', { n: hidden });
   };
   moreBtn.onclick = () => render(history.length);
   render(HISTORY_PREVIEW);
@@ -147,11 +148,12 @@ function ensureModal() {
     <div class="help-modal-card player-modal-card">
       <header class="help-modal-head">
         <h2 id="player-modal-title"></h2>
-        <button type="button" class="help-modal-close" aria-label="Cerrar">×</button>
+        <button type="button" class="help-modal-close" >×</button>
       </header>
       <div class="player-modal-body"></div>
     </div>
   `;
+  dialog.querySelector('.help-modal-close')?.setAttribute('aria-label', t('ranking.close'));
   document.body.appendChild(dialog);
   dialog.querySelector('.help-modal-close')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
@@ -181,7 +183,7 @@ export async function openPlayerModal(handle, { gameId = '' } = {}) {
   autoFitText(title, { minPx: 7 });
   const body = dialog.querySelector('.player-modal-body');
   title.textContent = formatInstagram(clean);
-  showMessage(body, 'Cargando…');
+  showMessage(body, t('ranking.loading'));
   if (!dialog.open) dialog.showModal();
 
   const result = await fetchPlayer(clean, gameId);
@@ -189,7 +191,7 @@ export async function openPlayerModal(handle, { gameId = '' } = {}) {
   if (!result.ok) {
     showMessage(
       body,
-      result.status === 404 ? 'Este jugador aún no tiene victorias.' : 'No se pudo cargar el perfil.',
+      t(result.status === 404 ? 'ranking.noProfileWins' : 'ranking.profileFailed'),
     );
     return;
   }
@@ -201,7 +203,7 @@ export async function openPlayerModal(handle, { gameId = '' } = {}) {
   hero.className = 'player-hero';
   const rank = document.createElement('p');
   rank.className = 'player-rank';
-  rank.textContent = `🏆 #${p.rank} en el ranking`;
+  rank.textContent = t('ranking.rank', { rank: p.rank });
   hero.append(createAvatar(clean, { photo: true, size: 'lg' }), rank);
   const heroBadges = createBadges(p.badges, { className: 'player-badges player-badges-lg' });
   if (heroBadges) hero.appendChild(heroBadges);
@@ -215,14 +217,14 @@ export async function openPlayerModal(handle, { gameId = '' } = {}) {
   const stats = document.createElement('div');
   stats.className = 'player-stats';
   stats.append(
-    statCard(String(p.wins), p.wins === 1 ? 'victoria' : 'victorias'),
-    statCard(`🔥 ${p.current_streak}`, 'racha actual'),
-    statCard(`🔥 ${p.best_streak}`, 'mejor racha'),
+    statCard(String(p.wins), t('ranking.statWins', { n: p.wins })),
+    statCard(`🔥 ${p.current_streak}`, t('ranking.currentStreak')),
+    statCard(`🔥 ${p.best_streak}`, t('ranking.bestStreak')),
   );
 
   const heading = document.createElement('h3');
   heading.className = 'player-history-title';
-  heading.textContent = 'Historial';
+  heading.textContent = t('ranking.history');
   const list = document.createElement('ul');
   list.className = 'player-history';
   const more = document.createElement('button');
@@ -233,7 +235,7 @@ export async function openPlayerModal(handle, { gameId = '' } = {}) {
   const ig = document.createElement('button');
   ig.type = 'button';
   ig.className = 'player-ig-link';
-  ig.textContent = 'Abrir en Instagram ↗';
+  ig.textContent = t('ranking.openInstagram');
   ig.addEventListener('click', () => void openInstagramProfile(clean));
 
   body.append(hero, stats, heading, list, more, ig);

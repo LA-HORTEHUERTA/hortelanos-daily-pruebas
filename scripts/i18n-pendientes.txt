@@ -1,0 +1,2 @@
+# Archivos con textos en español todavía sin pasar a t(). Al terminar uno, borra su línea.
+# Comprueba antes con: node scripts/test-i18n.mjs --todo --solo <archivo>
