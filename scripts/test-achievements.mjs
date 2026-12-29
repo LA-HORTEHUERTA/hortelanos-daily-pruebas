@@ -379,7 +379,7 @@ await test('evaluateAll: un oculto no conseguido no se devuelve; conseguido, sí
 });
 
 await test('tabla: familias únicas y definiciones bien formadas, con niveles incluidos', () => {
-  assert.deepEqual(ACHIEVEMENTS.map((d) => d.family), [...LEGACY, 'wins', 'winsIn', 'firstWin', 'winStreak', 'playDays', 'playStreak', 'anyWinStreak', 'fullHouse', 'weekTour', 'perfectWeek', 'dex', 'loyal', 'variants', 'allVariants', 'allFirstTry', 'noLoss', 'lastStand', 'early', 'nightOwl', 'dateXmas', 'dateTuesday13', 'meta']);
+  assert.deepEqual(ACHIEVEMENTS.map((d) => d.family), [...LEGACY, 'wins', 'winsIn', 'firstWin', 'winStreak', 'playDays', 'playStreak', 'anyWinStreak', 'fullHouse', 'weekTour', 'perfectWeek', 'dex', 'loyal', 'variants', 'allVariants', 'allFirstTry', 'noLoss', 'lastStand', 'early', 'nightOwl', 'dateXmas', 'dateTuesday13', 'fullHouseStreak', 'untouched', 'dateNye', 'dateNewYear', 'shinyWin', 'noLossStreak', 'noLossAll', 'itemsWon', 'movesWon', 'monthWins', 'variantLoyal', 'everyWeekday', 'anniversary', 'meta']);
   for (const d of ACHIEVEMENTS) {
     assert.equal(typeof d.name, 'function', d.family);
     assert.equal(typeof d.desc, 'function', d.family);
@@ -409,7 +409,7 @@ await test('tabla: familias únicas y definiciones bien formadas, con niveles in
     tiered.since = '2026-12-04';
     assert.deepEqual(evaluateAll(buildContext(catalog, hs)).filter((e) => e.family === 'winsTest' && e.done).map((e) => e.n), [3], '«since»: lo anterior no vale');
   } finally { ACHIEVEMENTS.pop(); }
-  assert.equal(ACHIEVEMENTS.length, 25);
+  assert.equal(ACHIEVEMENTS.length, 38);
 });
 
 await test('achievementsFor y evaluateAll dan lo mismo en fechas y claves', () => {
@@ -1153,7 +1153,7 @@ await test('B) la entrada de noLoss y lastStand lleva since en todos los niveles
   const mine = all.filter((e) => e.family === 'noLoss' || e.family === 'lastStand');
   assert.equal(mine.length, catalog.length * 4);
   for (const e of mine) assert.equal(e.since, '2026-12-13', e.key);
-  assert.ok(all.filter((e) => !['noLoss', 'lastStand'].includes(e.family)).every((e) => e.since === undefined));
+  assert.ok(all.filter((e) => !['noLoss', 'lastStand', 'noLossStreak', 'noLossAll'].includes(e.family)).every((e) => e.since === undefined));
   assert.equal(ent(all, `noLoss:${g0.id}:20`).tier, 'gold');
   assert.equal(ent(all, `lastStand:${g0.id}`).progress, undefined);
 });
