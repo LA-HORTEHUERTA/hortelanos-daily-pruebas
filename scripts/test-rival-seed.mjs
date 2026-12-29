@@ -119,7 +119,7 @@ await test('nada de lo que guarda, exporta o fusiona usa el dato calculado', () 
 });
 
 await test('los símbolos se piden antes de jugar: una vez, con tope, y si fallan se vuelven a pedir', async () => {
-  const manifest = { id: 'dailysteven', client: { statsKey: 'x' }, archive: { format: 'steven-expansion-v1' } };
+  const manifest = { id: 'dailysteven', protocolId: 'dailymax-conf-v1+status-v1', client: { statsKey: 'x' }, archive: { format: 'steven-expansion-v1' } };
   const warn = console.warn; console.warn = () => {};
   try {
     let calls = 0; let answer = async () => { throw new TypeError('sin red'); };
