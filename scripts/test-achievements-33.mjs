@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-const { ACHIEVEMENTS, achievementsFor, buildContext, evaluateAll, FINAL_SINCE } = await import('../runner/achievements.js');
-const { stampsView, newAchievements, noticeText, ACHIEVEMENT_ICONS } = await import('../runner/achievement-view.js');
+const { ACHIEVEMENTS, ACHIEVEMENTS_33, ALL_ACHIEVEMENTS, achievementsFor, buildContext, evaluateAll, FINAL_SINCE } = await import('../runner/achievements.js');
+const { stampsView: stampsViewOf, newAchievements, noticeText, ACHIEVEMENT_ICONS, ACHIEVEMENT_ICONS_33 } = await import('../runner/achievement-view.js');
 const { normalizeHistory, HISTORY_VERSION } = await import('../runner/history.js');
 const { teamReaderFor } = await import('../runner/history-team.js');
 const { RIVAL_VARIANTS_BY_ROM } = await import('../runner/legacy/rival-variants.js');
@@ -15,6 +15,9 @@ const { ITEM_NAMES } = await import('../runner/archive-data.js');
 const { itemKey } = await import('../runner/item-id.js');
 const { packRef } = await import('../runner/pack-v2.js');
 const { newPack, oldPack, NAMES_HASH } = await import('./lib-mixed-roms.mjs');
+
+// Todo lo de aquí usa la tabla entera, como la pantalla.
+const stampsView = (list, histories, opts) => stampsViewOf(list, histories, { ...opts, table: ALL_ACHIEVEMENTS });
 
 let passed = 0;
 let failed = 0;
@@ -42,7 +45,7 @@ const won = (...dates) => Object.fromEntries(dates.map((d) => [d, day('won')]));
 const run = (start, n, make = () => day('won')) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(start, i), make(i)]));
 const everyone = (list, days) => Object.fromEntries(list.map((g) => [g.id, days]));
 const hist = (list, byGame) => Object.fromEntries(list.map((g) => [g.id, normalizeHistory({ v: HISTORY_VERSION, game: g.id, days: byGame[g.id] ?? {}, pending: null }, g.id)]));
-const mk = (list, byGame) => evaluateAll(buildContext(list, hist(list, byGame), { today: '2040-01-01' }));
+const mk = (list, byGame) => evaluateAll(buildContext(list, hist(list, byGame), { today: '2040-01-01' }), ALL_ACHIEVEMENTS);
 const ent = (all, key) => all.find((e) => e.key === key);
 const done = (all, key) => ent(all, key)?.done ?? false;
 const date = (all, key) => ent(all, key)?.date ?? null;
@@ -267,6 +270,18 @@ test('anniversary: justo n años después del primer día; 29 de febrero; los de
 
 const NEW = ['fullHouseStreak', 'untouched', 'dateNye', 'dateNewYear', 'shinyWin', 'noLossStreak', 'noLossAll', 'itemsWon', 'movesWon', 'monthWins', 'variantLoyal', 'everyWeekday', 'anniversary'];
 
+test('tabla entera: las de siempre, las nuevas y la Vitrina al final; la pantalla usa esa', () => {
+  assert.deepEqual(ACHIEVEMENTS_33.map((d) => d.family), NEW);
+  assert.deepEqual(ALL_ACHIEVEMENTS.map((d) => d.family), [...ACHIEVEMENTS.map((d) => d.family).filter((f) => f !== 'meta'), ...NEW, 'meta']);
+  assert.match(readFileSync(new URL('../shell/hall-of-fame-ui.js', import.meta.url), 'utf8'), /stampsView\([^;]*table: ALL_ACHIEVEMENTS/);
+});
+
+test('iconos: uno por familia nueva y ninguno repetido con los de antes', () => {
+  assert.deepEqual(Object.keys(ACHIEVEMENT_ICONS_33).sort(), [...NEW].sort());
+  const all = [...Object.values(ACHIEVEMENT_ICONS), ...Object.values(ACHIEVEMENT_ICONS_33)];
+  assert.equal(new Set(all).size, all.length);
+});
+
 test('modo llorón: no cuenta para ninguna familia nueva', () => {
   const rich = run('2026-12-20', 30, (i) => ({
     ...hpDay([[100, 100]], { rom: VROM, rival: { v: VISIBLE[0].id } }),
@@ -287,7 +302,7 @@ test('claves: el catálogo y un quinto daily generan las suyas; los textos no tr
   for (const k of ['fullHouseStreak:7', `noLossStreak:${fifth.id}:5`, 'noLossAll', 'itemsWon:50', 'movesWon:200', 'monthWins:100', `everyWeekday:${fifth.id}`]) assert.ok(keys.includes(k), k);
   for (const k of ['date:nye', 'date:newyear', 'shinyWin', `untouched:${g0.id}`, 'anniversary:1']) assert.ok(!keys.includes(k), `${k} oculto`);
   for (const c of view.sections.flatMap((s) => s.cells)) assert.doesNotMatch(`${c.name} ${c.desc}`, /undefined|null|NaN/);
-  for (const f of NEW) assert.ok(existsSync(new URL(`../runner/${ACHIEVEMENT_ICONS[f]}`, import.meta.url)), `icono de ${f}`);
+  for (const f of NEW) assert.ok(existsSync(new URL(`../runner/${ACHIEVEMENT_ICONS_33[f]}`, import.meta.url)), `icono de ${f}`);
 });
 
 // Historiales reales (tests/fixtures), tal cual y con los días con equipo pasados a victoria.
@@ -302,12 +317,9 @@ const fixtures = (asWins) => Object.fromEntries(catalog.map((g) => {
 test('los logros de antes salen igual con la tabla nueva; la Vitrina solo puede adelantarse', () => {
   const rich = hist(catalog, everyone(catalog, run('2026-12-13', 60, FULL)));
   for (const histories of [fixtures(false), fixtures(true), rich]) {
-    const evaluate = () => evaluateAll(buildContext(catalog, histories, { today: '2027-06-01' }));
-    const now = evaluate();
-    const table = [...ACHIEVEMENTS];
-    ACHIEVEMENTS.splice(0, ACHIEVEMENTS.length, ...table.filter((d) => !NEW.includes(d.family)));
-    let before;
-    try { before = evaluate(); } finally { ACHIEVEMENTS.splice(0, ACHIEVEMENTS.length, ...table); }
+    const ctx = () => buildContext(catalog, histories, { today: '2027-06-01' });
+    const now = evaluateAll(ctx(), ALL_ACHIEVEMENTS);
+    const before = evaluateAll(ctx());
     const old = now.filter((e) => !NEW.includes(e.family));
     assert.deepEqual(old.filter((e) => e.family !== 'meta'), before.filter((e) => e.family !== 'meta'));
     for (const m of before.filter((e) => e.family === 'meta')) {

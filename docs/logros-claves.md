@@ -42,7 +42,7 @@ Hasta la 3.2: 25 familias y 116 claves.
 
 ## Familias nuevas (3.3.0, pendiente de aprobar por Javier)
 
-Van en la tabla antes de `meta`, con las mismas reglas. Ninguna clave de la lista anterior cambia; `meta` cuenta también estas, así que su fecha puede adelantarse (nunca perderse).
+Van en `ACHIEVEMENTS_33` (`runner/achievements.js`), con las mismas reglas; la pantalla usa `ALL_ACHIEVEMENTS`, que las pone antes de `meta`. Ninguna clave de la lista anterior cambia; `meta` cuenta también estas, así que su fecha puede adelantarse (nunca perderse).
 
 | # | Familia | Nombre | Ámbito | Niveles (umbral) | Oculto | Desde | Icono | Claves emitidas |
 |---|---|---|---|---|---|---|---|---|

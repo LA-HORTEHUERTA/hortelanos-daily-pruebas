@@ -17,7 +17,8 @@
 //   buildContext(games, histories, { today })  precalcula una vez lo que comparten los logros.
 //   ACHIEVEMENTS                               definiciones { family, scope, tiers?, hidden?, since?,
 //                                              subjects?, key, evaluate, progress?, extra? }.
-//   evaluateAll(ctx)                           lista plana y estable, sin los ocultos no conseguidos.
+//   ACHIEVEMENTS_33, ALL_ACHIEVEMENTS          las de la 3.3.0 y la tabla entera (la de la pantalla).
+//   evaluateAll(ctx, tabla?)                   lista plana y estable, sin los ocultos no conseguidos.
 //   achievementsFor(games, histories)          la forma que consume la pantalla (hall-of-fame-ui.js).
 // Nada de ids de daily en el código: todo sale de `games`.
 
@@ -677,6 +678,21 @@ export const ACHIEVEMENTS = [
     evaluate: (ctx) => firstWinDateWhere(ctx, (d) => d.slice(8, 10) === '13' && weekdayOf(d) === 2),
   },
   {
+    family: 'meta',
+    scope: 'global',
+    afterAll: true,
+    tiers: [{ n: 10, tier: 'bronze' }, { n: 25, tier: 'silver' }, { n: 50, tier: 'gold' }, { n: 100, tier: 'master', hidden: true }],
+    key: (_, t) => `meta:${t.n}`,
+    name: () => 'Vitrina',
+    desc: (_, t) => `Consigue ${t.n} logros. Ya no te caben en la estantería.`,
+    evaluate: (ctx, _, t, prior) => dateAtCount(metaDates(prior), t.n),
+    progress: (ctx, _, t, prior) => metaDates(prior).length,
+  },
+];
+
+/** Familias de la 3.3.0: mismo formato que las de arriba. */
+export const ACHIEVEMENTS_33 = [
+  {
     family: 'fullHouseStreak',
     scope: 'global',
     tiers: [{ n: 2, tier: 'bronze' }, { n: 3, tier: 'silver' }, { n: 7, tier: 'gold' }],
@@ -816,25 +832,24 @@ export const ACHIEVEMENTS = [
       return ctx.playedDates.includes(date) ? date : null;
     },
   },
-  {
-    family: 'meta',
-    scope: 'global',
-    afterAll: true,
-    tiers: [{ n: 10, tier: 'bronze' }, { n: 25, tier: 'silver' }, { n: 50, tier: 'gold' }, { n: 100, tier: 'master', hidden: true }],
-    key: (_, t) => `meta:${t.n}`,
-    name: () => 'Vitrina',
-    desc: (_, t) => `Consigue ${t.n} logros. Ya no te caben en la estantería.`,
-    evaluate: (ctx, _, t, prior) => dateAtCount(metaDates(prior), t.n),
-    progress: (ctx, _, t, prior) => metaDates(prior).length,
-  },
 ];
 
 /**
- * Evalúa toda la tabla. Una entrada por logro (y por nivel, si tiene):
+ * La tabla entera, la que usa la pantalla: las de siempre, las de la 3.3.0 y, al final, las que
+ * cuentan a las demás («Vitrina»). ACHIEVEMENTS sigue siendo la que comprueba el banco del historial.
+ */
+export const ALL_ACHIEVEMENTS = [
+  ...ACHIEVEMENTS.filter((d) => !d.afterAll),
+  ...ACHIEVEMENTS_33,
+  ...ACHIEVEMENTS.filter((d) => d.afterAll),
+];
+
+/**
+ * Evalúa una tabla (sin decir cuál, la de siempre). Una entrada por logro (y por nivel, si tiene):
  * { key, family, scope, gameId?, tier?, n?, hidden, done, date, since?, progress?, total?, ...extra }.
  * Los ocultos no conseguidos no se devuelven (ni se cuentan).
  */
-export function evaluateAll(ctx) {
+export function evaluateAll(ctx, table = ACHIEVEMENTS) {
   const evalDef = (def, prior) => {
     const out = [];
     const subjects = def.scope === 'game' ? ctx.games
@@ -860,9 +875,9 @@ export function evaluateAll(ctx) {
     return out;
   };
   // Primero las definiciones normales; las `afterAll` ven sus entradas. La salida sigue el orden de la tabla.
-  const slots = ACHIEVEMENTS.map((def) => (def.afterAll ? null : evalDef(def, [])));
+  const slots = table.map((def) => (def.afterAll ? null : evalDef(def, [])));
   const prior = slots.flat().filter(Boolean);
-  return ACHIEVEMENTS.flatMap((def, i) => slots[i] ?? evalDef(def, prior));
+  return table.flatMap((def, i) => slots[i] ?? evalDef(def, prior));
 }
 
 /**
