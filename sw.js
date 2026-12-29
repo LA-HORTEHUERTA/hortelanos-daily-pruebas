@@ -28,7 +28,7 @@ const CORE_FILES = ['runner/vendor/mgba_libretro.js', 'runner/vendor/mgba_libret
 // Fondo y números de la pantalla de juego: se guardan al instalar, también los de los dailies que aún no se
 // han abierto. Van en la caché de páginas y se renuevan como todo lo demás («red primero»).
 const CAMP_FILES = [
-  'runner/campamento.js', 'runner/first-frame.js', 'runner/vendor/jersey10-numeros.woff2',
+  'runner/campamento.js', 'runner/first-frame.js', 'runner/order-tip.js', 'runner/vendor/jersey10-numeros.woff2',
   ...['escena', 'frente', 'atlas', 'espada', 'rival-cintia', 'rival-red', 'rival-gold', 'rival-steven'].map((n) => `runner/campamento/${n}.png`),
 ];
 

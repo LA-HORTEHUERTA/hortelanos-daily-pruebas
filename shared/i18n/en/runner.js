@@ -10,6 +10,12 @@ export default {
   modeLloronShort: 'You get an easier team.',
   slowNote: 'Running slow? Turn off battery saver and open this page in Chrome or Safari',
   closeNotice: 'Close notice',
+  orderTitle: 'Who goes first?',
+  orderText: 'You can reorder your team before the battle.',
+  orderPokemon: 'POKéMON', // como en el menú de la ROM, que está en español
+  orderSwitch: 'CAMBIAR',
+  orderOk: 'Got it',
+  orderNever: 'Don\'t show again',
   gameRegion: 'Game',
   speedNote: 'This device can\'t keep up with x2: back to normal speed',
   screenControls: 'Screen controls',
