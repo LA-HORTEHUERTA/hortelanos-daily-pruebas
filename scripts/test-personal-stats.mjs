@@ -43,16 +43,27 @@ test('rachas: la de victorias actual sale de los contadores y el modo llorón no
   assert.equal(g.wins, 5);
   assert.equal(g.winStreak, 2);
   assert.equal(g.bestWinStreak, 3);
-  assert.equal(g.bestDayStreak, 4);
+  assert.equal(g.bestWinSince, '2026-12-01');
   assert.equal(g.turns, null);
   assert.deepEqual(g.mons.map((x) => [x.id, x.wins]), [[6, 5]]);
 });
 
-test('la racha de días jugados no sale si dejaría contar derrotas', () => {
-  const days = { '2026-12-08': day('lost'), '2026-12-09': day('lost'), '2026-12-10': day('won') };
-  const m = model(game('a', days));
-  assert.equal(m.games[0].bestDayStreak, 0);
-  assert.doesNotMatch(texts(m, 'a'), /DÍAS JUGADOS/);
+test('la racha de días jugados no sale nunca: junto a la de victorias dejaría contar derrotas', () => {
+  // 21 victorias en los contadores y 1 en los 10 días del historial.
+  const days = {};
+  for (let i = 1; i <= 10; i += 1) days[`2026-12-${String(i).padStart(2, '0')}`] = day(i === 6 ? 'won' : 'lost');
+  const m = model(game('a', days, { wins: 21, losses: 30, lastPlayed: today, dayStreak: 10, winStreak: 0 }));
+  assert.ok(!Object.keys(m.games[0]).some((k) => /day/i.test(k)));
+  assert.doesNotMatch(texts(m, 'a'), /JUGAD|"value":"10"/);
+});
+
+test('una racha en marcha anterior al historial: sin «desde el», y «entre todos» no se queda corto', () => {
+  const days = { '2026-12-08': day('won'), '2026-12-09': day('won'), '2026-12-10': day('won') };
+  const m = model(game('a', days, { wins: 12, lastPlayed: today, winStreak: 12, dayStreak: 12 }));
+  assert.equal(m.games[0].bestWinStreak, 12);
+  assert.equal(m.games[0].bestWinSince, null);
+  assert.equal(m.total.bestWinDays, 12);
+  assert.match(texts(m, 'a'), /"MEJOR RACHA DE VICTORIAS"/);
 });
 
 test('turnos: media con coma, de cuántas victorias y la mejor marca con su primera fecha', () => {

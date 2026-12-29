@@ -5,8 +5,7 @@
 // - Victorias: las de los contadores si hay más que en el historial (las anteriores a él).
 // - Rachas, turnos y Pokémon: desde el historial (la racha actual, de los contadores, como la
 //   pantalla del daily).
-// - La mejor racha de días jugados solo sale si no pasa del número de victorias: si no, al lado de
-//   ellas dejaría ver derrotas (sigue estando en la Pokédex).
+// - La racha de días jugados no está: al lado de la de victorias dejaría contar derrotas.
 
 import { dexFor, streaksFor, withPendingDay } from './daily-dex.js';
 import { streakReachDates } from './achievements.js';
@@ -45,7 +44,8 @@ function gameStats(game, today) {
     wins,
     winStreak: now,
     bestWinStreak: Math.max(streaks.bestWin, now),
-    bestDayStreak: streaks.bestDay <= wins ? streaks.bestDay : 0,
+    // La racha en marcha pudo empezar antes que el historial: entonces no lleva «desde el…».
+    bestWinSince: now > streaks.bestWin ? null : streaks.since,
     turns: marks.length ? {
       average: marks.reduce((sum, m) => sum + m.turns, 0) / marks.length,
       count: marks.length,
@@ -83,7 +83,8 @@ export function personalStats(games, { today }) {
     since: sinces[0] ?? null,
     total: {
       wins: per.reduce((sum, g) => sum + g.wins, 0),
-      bestWinDays: streakReachDates([...new Set(per.flatMap((g) => g.wonDates))].sort()).length,
+      // Nunca menos que la de un solo daily, que puede venir de los contadores.
+      bestWinDays: Math.max(streakReachDates([...new Set(per.flatMap((g) => g.wonDates))].sort()).length, ...per.map((g) => g.bestWinStreak)),
       bestTurns: fewest(marks),
       mons: top(mergeMons(per.flatMap((g) => g.mons))),
     },
@@ -123,11 +124,10 @@ export function statsBlocks(model, { gameId = null, date = (d) => d } = {}) {
     blocks.push({ id: g.id, title, empty: `Aún no hay victorias en ${g.name}. ¡A por la primera!` });
     return blocks;
   }
-  const since = g.since ? ` (DESDE EL ${date(g.since)})` : '';
+  const since = g.bestWinSince ? ` (DESDE EL ${date(g.bestWinSince)})` : '';
   const tiles = [tile(g.wins, 'VICTORIAS')];
   if (g.winStreak) tiles.push(tile(g.winStreak, 'VICTORIAS SEGUIDAS'));
   if (g.bestWinStreak) tiles.push(tile(g.bestWinStreak, `MEJOR RACHA DE VICTORIAS${since}`));
-  if (g.bestDayStreak) tiles.push(tile(g.bestDayStreak, `MEJOR RACHA DE DÍAS JUGADOS${since}`));
   if (g.turns) {
     tiles.push(tile(formatAverage(g.turns.average), `TURNOS DE MEDIA · EN ${times(g.turns.count).toUpperCase()}`));
     tiles.push(tile(g.turns.best.turns, `MEJOR MARCA EN TURNOS · ${date(g.turns.best.date)}`));
