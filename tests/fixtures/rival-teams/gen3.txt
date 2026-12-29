@@ -1,6 +1,5 @@
 Gyarados (M) @ Lum Berry
 Ability: Intimidate
-Shiny: Yes
 EVs: 4 HP / 252 Atk / 252 Spe
 Serious Nature
 - Dragon Dance

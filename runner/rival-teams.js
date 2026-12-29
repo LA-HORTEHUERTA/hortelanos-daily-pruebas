@@ -41,7 +41,6 @@ export function showdownPaste(team) {
       `${mon.species.en}${mon.gender ? ` (${mon.gender})` : ''}${mon.item ? ` @ ${mon.item.en}` : ''}`,
       `Ability: ${mon.ability.en}`,
       mon.level !== 100 && `Level: ${mon.level}`,
-      mon.shiny && 'Shiny: Yes',
       evs.length && `EVs: ${evs.join(' / ')}`,
       `${mon.nature.en} Nature`,
       ivs.length && `IVs: ${ivs.join(' / ')}`,
@@ -90,7 +89,7 @@ function monCard(doc, mon, spriteSet) {
     gender.setAttribute('aria-label', mon.gender === 'M' ? t('rival.male') : t('rival.female'));
     name.append(gender);
   }
-  title.append(name, element(doc, 'p', 'rival-level', `${t('rival.level', { n: mon.level })}${mon.shiny ? t('rival.shiny') : ''}`));
+  title.append(name, element(doc, 'p', 'rival-level', t('rival.level', { n: mon.level })));
   head.append(title);
 
   const facts = element(doc, 'dl', 'rival-facts');

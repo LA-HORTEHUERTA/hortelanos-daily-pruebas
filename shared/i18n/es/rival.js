@@ -22,7 +22,6 @@ export default {
   male: ' macho',
   female: ' hembra',
   level: 'Nv. {n}',
-  shiny: ' · ★ Variocolor',
   item: 'Objeto',
   ability: 'Habilidad',
   nature: 'Naturaleza',

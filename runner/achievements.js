@@ -767,7 +767,7 @@ export const ACHIEVEMENTS_33 = [
   {
     family: 'itemsWon',
     scope: 'global',
-    tiers: [{ n: 10, tier: 'bronze' }, { n: 25, tier: 'silver' }, { n: 50, tier: 'gold' }],
+    tiers: [{ n: 15, tier: 'bronze' }, { n: 30, tier: 'silver' }, { n: 40, tier: 'gold' }],
     key: (_, t) => `itemsWon:${t.n}`,
     name: () => tr('logros.itemsWon.name'),
     desc: (_, t) => tr('logros.itemsWon.desc', { n: t.n }),
@@ -777,7 +777,7 @@ export const ACHIEVEMENTS_33 = [
   {
     family: 'movesWon',
     scope: 'global',
-    tiers: [{ n: 50, tier: 'bronze' }, { n: 100, tier: 'silver' }, { n: 200, tier: 'gold' }],
+    tiers: [{ n: 100, tier: 'bronze' }, { n: 200, tier: 'silver' }, { n: 300, tier: 'gold' }],
     key: (_, t) => `movesWon:${t.n}`,
     name: () => tr('logros.movesWon.name'),
     desc: (_, t) => tr('logros.movesWon.desc', { n: t.n }),
@@ -787,7 +787,7 @@ export const ACHIEVEMENTS_33 = [
   {
     family: 'monthWins',
     scope: 'global',
-    tiers: [{ n: 15, tier: 'bronze' }, { n: 40, tier: 'silver' }, { n: 100, tier: 'gold' }],
+    tiers: [{ n: 15, tier: 'bronze' }, { n: 40, tier: 'silver' }, { n: 75, tier: 'gold' }],
     key: (_, t) => `monthWins:${t.n}`,
     name: () => tr('logros.monthWins.name'),
     desc: (_, t) => tr('logros.monthWins.desc', { n: t.n }),

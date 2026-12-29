@@ -22,7 +22,6 @@ export default {
   male: ' male',
   female: ' female',
   level: 'Lv. {n}',
-  shiny: ' · ★ Shiny',
   item: 'Held Item',
   ability: 'Ability',
   nature: 'Nature',

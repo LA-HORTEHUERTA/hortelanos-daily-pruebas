@@ -103,6 +103,11 @@ for (const game of Object.values(RIVAL_TEAMS)) {
   for (const team of game.teams) assert.ok(!showdownPaste(team).includes('==='), team.id);
 }
 
+// --- El variocolor no sale: ni en los datos, ni en el paste, ni en pantalla ---------------------
+assert.ok(!keys(RIVAL_TEAMS).includes('shiny'), 'los datos no llevan shiny');
+for (const team of Object.values(RIVAL_TEAMS).flatMap((g) => g.teams)) assert.doesNotMatch(showdownPaste(team), /shiny/i, team.id);
+assert.doesNotMatch(read('runner/rival-teams.js'), /shiny|variocolor/i);
+
 // --- Juego sin datos: no se enseña nada -------------------------------------------------------
 for (const id of ['otro', 'constructor', '__proto__', null]) {
   assert.equal(rivalTeamsFor(id), null);
