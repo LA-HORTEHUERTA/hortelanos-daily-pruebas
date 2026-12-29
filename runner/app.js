@@ -4,6 +4,7 @@ import { countdownReady } from './countdown-guard.js';
 import { battleInProgress, createExitGuard } from './exit-guard.js';
 import { createHaptics, directionPressed } from './pad-feel.js';
 import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleMute } from './sound-toggle.js';
+import { createPlayGate } from './play-gate.js';
 import { POLL_MS, SPEED_CONFIG, createSpeedControl, createSpeedWatchdog, loadSpeed, saveSpeed } from './game-speed.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
@@ -139,6 +140,23 @@ let simulating = false; // victoria simulada (dev/simulate.js): no publicar en e
 let volume = 25;
 let lastVolume = DEFAULT_VOLUME; // último volumen con sonido (para reactivarlo tras silenciar)
 let starting = false;
+
+// Mientras se genera un equipo pasado no se puede empezar una partida (runner/play-gate.js).
+let fightReady = false;
+const playGate = createPlayGate({ onChange: showPlayGate });
+
+function showPlayGate() {
+  const closed = playGate.closed;
+  ui.play.disabled = closed;
+  ui.play.textContent = closed ? 'Preparando…' : 'Jugar';
+  ui.retry.disabled = closed;
+  ui.archiveFight.disabled = closed || !fightReady;
+}
+
+function setFightReady(ready) {
+  fightReady = ready;
+  showPlayGate();
+}
 let titleDate = null;
 let PHASE;
 let RESULT;
@@ -567,7 +585,7 @@ setInterval(() => {
 }, 1000);
 
 async function startRun() {
-  if (starting) return;
+  if (starting || playGate.closed) return;
   if (touchQuery.matches) exitGuard.arm({ force: true }); // gesto del usuario: la entrada de historial no se salta
   starting = true;
   try {
@@ -986,14 +1004,14 @@ async function showArchivePreview() {
   const requestId = ++archiveRequest;
   if (!date) {
     archiveSeed = null;
-    ui.archiveFight.disabled = true;
+    setFightReady(false);
     ui.archiveTeam.hidden = true;
     ui.archiveStatus.hidden = false;
     ui.archiveStatus.textContent = 'Elige una fecha hasta ayer. El equipo de hoy solo está en el emulador.';
     return;
   }
 
-  ui.archiveFight.disabled = true;
+  setFightReady(false);
   ui.archiveStatus.hidden = false;
   const played = readHistory();
   if (isFromPreviousRom(date, { history: played, manifest, since: archiveSince })) {
@@ -1012,7 +1030,7 @@ async function showArchivePreview() {
   const cached = peekArchiveParty(archiveSeed);
   if (cached) {
     renderArchiveTeam(cached);
-    ui.archiveFight.disabled = false;
+    setFightReady(true);
     ui.archiveStatus.textContent = statusText;
     return;
   }
@@ -1021,10 +1039,10 @@ async function showArchivePreview() {
   ui.archiveStatus.textContent = 'Generando el equipo en la ROM…';
   ui.archivePreview.disabled = true;
   try {
-    const party = await loadArchiveParty(archiveSeed);
+    const party = await playGate.during(() => loadArchiveParty(archiveSeed));
     if (requestId !== archiveRequest) return;
     renderArchiveTeam(party);
-    ui.archiveFight.disabled = false;
+    setFightReady(true);
     ui.archiveStatus.textContent = statusText;
   } catch (err) {
     if (requestId !== archiveRequest) return;
@@ -1048,7 +1066,7 @@ async function showArchivePreview() {
       shiny: false,
     }));
     renderArchiveTeam(speciesOnly);
-    ui.archiveFight.disabled = false;
+    setFightReady(true);
     ui.archiveStatus.textContent = `No se pudo leer el summary completo (${err?.message || err}). Mostrando especies.`;
   } finally {
     if (requestId === archiveRequest) ui.archivePreview.disabled = false;
@@ -1056,7 +1074,7 @@ async function showArchivePreview() {
 }
 
 function fightArchiveTeam() {
-  if (!archiveSeed || starting || !offersArchive(selectedMode)) return;
+  if (!archiveSeed || starting || playGate.closed || !offersArchive(selectedMode)) return;
   practiceSeed = archiveSeed;
   const url = new URL(location.href);
   url.searchParams.set('seed', String(practiceSeed));
@@ -1436,7 +1454,7 @@ async function boot() {
   showVolume();
   showFullscreen();
   ui.fullscreen.hidden = !canFullscreen();
-  await initArchive();
+  await playGate.during(initArchive);
 
   window.hortelano = {
     get emulator() { return emu; },

@@ -159,6 +159,9 @@ a { color: inherit; text-underline-offset: 3px; }
   position: relative;
   height: 28cqh;
   width: auto;
+  flex: 0 1 auto; /* si no cabe todo, encoge el rival: los textos y los botones se ven enteros */
+  min-height: 0;
+  object-fit: contain;
   image-rendering: pixelated;
   filter: drop-shadow(0 1cqh 0 rgba(0, 0, 0, 0.35));
 }
@@ -258,6 +261,18 @@ a { color: inherit; text-underline-offset: 3px; }
   font-size: max(12px, 3.8cqh);
   color: #b9c8d5;
   font-variant-numeric: tabular-nums;
+}
+
+/* Pantalla de juego baja (móvil en vertical): menos aire y, con el día ya jugado, sin la explicación
+   de los modos, para que quepa el botón de la tarjeta. */
+@container (max-height: 330px) {
+  .card-title { gap: 2.5cqh; padding: 3cqh; }
+  .card-title:has(.played:not([hidden])) .mode-blurb { display: none; }
+}
+
+/* Móviles de 320 px: el rival se quedaría en nada. */
+@container (max-height: 230px) {
+  .card-title .red-sprite { display: none; }
 }
 
 /* Snow on the title card: the page's one piece of ambient motion. */
