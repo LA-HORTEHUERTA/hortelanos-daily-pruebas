@@ -71,6 +71,14 @@ export function bannerRect(text) {
   return { left, top: 12, right: left + w, bottom: 12 + h };
 }
 
+/**
+ * Cuánto sube el cartel cuando es tan ancho («MODO LLORÓN») que sus letras quedan encima del
+ * entrenador, para que la cabeza no las pise. El resto de la tarjeta no se mueve.
+ */
+export function bannerLift(text) {
+  return bannerRect(text).left + BANNER_PAD / 2 < 66 ? 8 : 0;
+}
+
 /** ¿Cabe el sello a la derecha del cartel, sin tocarlo? (con 2 px de aire) */
 export function rivalSealFits(bannerText) {
   return rivalSealBox().left >= bannerRect(bannerText).right + 2;
@@ -531,7 +539,7 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
 
   // Cabecera: cartel, juego, contra quién y fecha.
   let y = 12;
-  y += banner(ctx, model.banner, W / 2, y) + 6;
+  y += banner(ctx, model.banner, W / 2, y - (trainer ? bannerLift(model.banner) : 0)) + 6;
   const headTop = y - 4;
   const headH = GLYPH_H * 4 + 14;
   if (plates || trainer) plate(ctx, 30, headTop, W - 60, headH);

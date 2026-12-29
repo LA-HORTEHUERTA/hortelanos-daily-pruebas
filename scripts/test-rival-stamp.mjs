@@ -256,6 +256,20 @@ await test('STEVEN con compañero: mismo margen y mismos pies que STEVEN, y el t
   }
 });
 
+await test('el cartel sube solo si sus letras caen encima del entrenador, y la cabeza no las pisa', () => {
+  for (const text of ['DÍA 1', 'DÍA 27', 'DÍA 9999', 'DAY 9999', 'VICTORIA', 'VICTORY']) assert.equal(C.bannerLift(text), 0, text);
+  const headBottom = C.cardLayout().winY - 4; // borde inferior del panel de la cabecera, donde pisan
+  for (const text of ['MODO LLORÓN', 'CRYBABY MODE']) {
+    const lift = C.bannerLift(text);
+    assert.ok(lift > 0 && C.bannerRect(text).top - lift >= 0, `${text}: sube sin salirse`);
+    for (const id of ['dailyred', 'dailygold', 'dailysteven', 'dailycintia']) {
+      const box = S.opaqueBox(readPng(`sprites/trainers/${id}.png`));
+      const lettersBottom = C.bannerRect(text).bottom - 7 - lift; // con su sombra y su contorno
+      assert.ok(headBottom - 64 + box.y > lettersBottom, `${text}: ${id} no pisa las letras`);
+    }
+  }
+});
+
 await test('variante reservada `ev`: sello de Arceus solo en el Hall of Fame; las demás siguen saliendo en la tarjeta', () => {
   const ev = S.rivalStampView(dayWith(CINTIA, 'ev'), cintia);
   assert.ok(ev, 'ev tiene sello');
