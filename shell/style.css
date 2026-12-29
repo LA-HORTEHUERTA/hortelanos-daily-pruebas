@@ -61,6 +61,23 @@ body {
   object-position: center center;
   filter: saturate(1.12) contrast(1.06) brightness(1.02);
   image-rendering: auto;
+  /* Invisible hasta que corre de verdad (shell/world-video.js). Con opacity y no con visibility: Safari
+     no arranca solo un vídeo que no está «visible». */
+  opacity: 0;
+}
+
+.world-loop.is-playing { opacity: 1; }
+
+/* El botón de play que pinta Safari cuando bloquea el autoplay. */
+.world-loop::-webkit-media-controls-start-playback-button { display: none; }
+
+/* Móvil en vertical: fondo propio mientras el vídeo no corre (en horizontal y en ordenador, el póster). */
+@media (pointer: coarse) and (orientation: portrait) {
+  .world {
+    background-image: url("assets/bg/menu-vertical.png");
+    background-position: center bottom;
+    image-rendering: pixelated;
+  }
 }
 
 .world-veil {
@@ -984,17 +1001,19 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 18px;
+  gap: 12px;
   width: 100%;
 }
 
+/* Cuatro por fila a cualquier ancho; a partir del quinto, otra fila centrada. */
 .trainer-slot {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: 132px;
+  flex: 0 0 calc((100% - 36px) / 4);
+  min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1026,8 +1045,9 @@ body {
 
 .trainer-slot .sprite-wrap {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: 100%;
+  max-width: 120px;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
   background:
@@ -1062,8 +1082,8 @@ body {
 }
 
 .trainer-slot .sprite {
-  width: 112px;
-  height: 112px;
+  width: 94%;
+  height: 94%;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -1915,17 +1935,7 @@ body {
   .display-copy {
     text-align: center;
   }
-  .trainer-slot {
-    width: 108px;
-  }
-  .trainer-slot .sprite-wrap {
-    width: 96px;
-    height: 96px;
-  }
-  .trainer-slot .sprite {
-    width: 88px;
-    height: 88px;
-  }
+  .trainer-slot .slot-label { font-size: 14px; letter-spacing: 0.04em; }
   .trainer-slot .cursor-ball {
     width: 22px;
     height: 22px;
@@ -2198,13 +2208,83 @@ body {
   text-overflow: clip;
 }
 
-/* Tu progreso: exportar / importar (mismo aspecto que el panel del ranking). */
+/* Tu progreso: los cuatro botones que abren la ventana del Hall of Fame en su vista. */
+.progress-nav { width: 100%; }
+
+.progress-nav-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--amber);
+  text-shadow: 0 2px 0 #000;
+}
+
+.progress-tiles {
+  display: grid;
+  /* A partes iguales, pero ninguna columna más estrecha que su palabra más larga. */
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  gap: 8px;
+}
+
+.progress-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 92px;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.15;
+  color: #fff8e7;
+  cursor: pointer;
+  background: rgba(8, 22, 16, 0.86);
+  border: 2px solid var(--amber);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.progress-tile:hover { background: rgba(24, 58, 38, 0.92); }
+
+.progress-tile:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.progress-tile:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Dibujos de 32×32 y de 16×16, siempre a un múltiplo entero de su tamaño. */
+.progress-tile-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  margin-block: -4px;
+  image-rendering: pixelated;
+}
+
+.progress-tile-icon[width="16"] {
+  width: 48px;
+  height: 48px;
+  margin-block: 4px;
+}
+
+/* Pasar tu progreso: exportar / importar (mismo aspecto que el panel del ranking). */
 .progress-copy {
   margin: 0 0 10px;
   font-size: 12px;
   line-height: 1.35;
   color: rgba(200, 255, 224, 0.75);
 }
+
+/* Si el título y «Guardado en este PC» no caben en una línea, uno debajo del otro. */
+.progress-panel .ranking-head { flex-wrap: wrap; }
+.progress-panel .ranking-head > * { white-space: nowrap; }
 
 .progress-actions {
   margin-bottom: 6px;
@@ -2311,11 +2391,6 @@ body {
 
 /* Hall of Fame (paso 10): pixel art GBA, paleta corta, sin degradados ni brillos.
    Mismos colores que la tarjeta (runner/share-card.js, PAL). */
-.hof-open {
-  width: 100%;
-  margin-bottom: 8px;
-}
-
 .hof-modal {
   --hof-bg: #203050;
   --hof-ink: #101820;
@@ -3171,6 +3246,11 @@ body {
   .trainer-slot .sprite { width: 82%; height: 82%; }
   .trainer-slot .slot-label { font-size: 12px; letter-spacing: 0.04em; }
 
+  .progress-tiles { gap: 6px; }
+  .progress-tile { min-height: 88px; padding: 6px 3px; gap: 4px; font-size: 13px; }
+  .progress-tile-icon,
+  .progress-tile-icon[width="16"] { width: 32px; height: 32px; margin-block: 0; }
+
   .play-btn {
     display: block;
     width: 100%;
@@ -3229,7 +3309,7 @@ body {
   .select-stage {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    grid-template-areas: "display rail" "play rail";
+    grid-template-areas: "display rail" "play rail" "progress progress";
     column-gap: 12px;
     row-gap: 8px;
     align-items: start;
@@ -3237,6 +3317,8 @@ body {
   .select-display { grid-area: display; }
   .trainer-rail { grid-area: rail; align-content: start; }
   .play-btn { grid-area: play; }
+  .progress-nav { grid-area: progress; }
+  .progress-tile { min-height: 72px; }
   .display-kicker { display: none; }
   .trainer-slot { flex: 0 0 calc(50% - 3px); }
   .trainer-slot .cursor { height: 14px; }

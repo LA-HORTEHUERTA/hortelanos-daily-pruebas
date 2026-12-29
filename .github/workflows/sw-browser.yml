@@ -9,6 +9,7 @@ on:
       - scripts/test-sw-browser.mjs
       - scripts/sw-test-server.mjs
       - scripts/test-hof-loading-browser.mjs
+      - scripts/test-menu-browser.mjs
       - .github/workflows/sw-browser.yml
       - .github/workflows/publish-pack.yml
       - shell/**
@@ -31,3 +32,5 @@ jobs:
       - run: CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)" npm run test:sw-browser
       - name: Hall of Fame con carga lenta
         run: CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)" npm run test:hof-browser
+      - name: Menú, fondo y «Tu progreso»
+        run: CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)" npm run test:menu-browser
