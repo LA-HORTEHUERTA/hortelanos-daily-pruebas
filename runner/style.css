@@ -967,6 +967,11 @@ kbd {
   color: #f8f8f8;
 }
 
+/* Encogida, la tarjeta no cae en píxeles enteros: suavizada se lee mejor. */
+@media (max-height: 749px), (max-width: 339px) {
+  .card-modal-canvas { image-rendering: auto; }
+}
+
 /* Poca altura y apaisado: la tarjeta a la izquierda y los botones a la derecha, todo a la vista. */
 @media (orientation: landscape) and (max-height: 600px) {
   .card-modal[open] .card-modal-window {

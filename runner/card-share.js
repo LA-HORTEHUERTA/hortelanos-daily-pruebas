@@ -1,5 +1,6 @@
 // Compartir la tarjeta con el menú del sistema (navigator.share) o copiarla al portapapeles. Aquí
-// no se dibuja nada. Para compartir, el PNG se prepara ANTES de la pulsación, porque el navegador solo abre el menú si se le llama al momento.
+// no se dibuja nada. Para compartir, el PNG se prepara ANTES de la pulsación, porque el navegador solo
+// abre el menú si se le llama al momento.
 // El texto usa siempre el nombre base del rival y del daily (nunca la variante del día).
 
 import { MODE_LLORON } from './game-mode.js';
