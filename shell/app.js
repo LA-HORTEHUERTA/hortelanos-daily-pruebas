@@ -60,7 +60,7 @@ for (const node of document.querySelectorAll('[data-i18n-in]')) {
   node.querySelector(`.${name}`).textContent = t(key);
 }
 // Cambiar de idioma recarga: se vuelve al menú, sin la intro, con el mismo daily elegido.
-mountLangSwitch(document.getElementById('lang-switch'), {
+const langSwitch = mountLangSwitch(document.getElementById('lang-switch'), {
   beforeReload: () => {
     try {
       sessionStorage.setItem(SKIP_BOOT_KEY, '1');
@@ -157,6 +157,11 @@ let desktopInfo = null;
 let catalogVersion = null; // versión del launcher según catalog.json (la que hay en la web)
 let skipRequested = false;
 let updateBusy = false;
+/** Con una instalación en marcha no se cambia de idioma: recargar la lanzaría otra vez. */
+function setUpdateBusy(busy) {
+  updateBusy = busy;
+  langSwitch.setDisabled(busy, 'comun.langLockedUpdate');
+}
 
 /** Changelog accordion: whatever was updated when this session opened starts expanded. */
 const LAST_LAUNCHER_VERSION_KEY = 'hortelano:last-launcher-version';
@@ -1126,7 +1131,7 @@ async function refreshUpdates() {
 /** Instala los packs pendientes y devuelve el aviso de los que no se han podido ('' si todos). */
 async function installPendingPacks(pending) {
   if (!pending.length) return '';
-  updateBusy = true;
+  setUpdateBusy(true);
   if (updateBtn) updateBtn.disabled = true;
   if (updateLauncherBtn) updateLauncherBtn.disabled = true;
   try {
@@ -1142,7 +1147,7 @@ async function installPendingPacks(pending) {
     renderList();
     return failureNotice(failed, (id) => games.find((g) => g.id === id)?.name, (err) => playerText(errorText(err)));
   } finally {
-    updateBusy = false;
+    setUpdateBusy(false);
     if (updateBtn) updateBtn.disabled = false;
     if (updateLauncherBtn) updateLauncherBtn.disabled = false;
   }
@@ -1273,7 +1278,7 @@ function hideLauncherProgress() {
 /** Self-update: download + install + restart. Falls back to the release page if it fails. */
 async function installLauncher() {
   if (!isDesktop() || updateBusy) return;
-  updateBusy = true;
+  setUpdateBusy(true);
   if (updateLauncherBtn) updateLauncherBtn.disabled = true;
   setUpdateStatus(t('shell.actualizandoLauncher', { v: launcherUpdate?.latestVersion || t('shell.ultimaVersion') }));
   menuStatus.textContent = t('shell.descargandoLauncher');
@@ -1294,7 +1299,7 @@ async function installLauncher() {
   } finally {
     stopProgress();
     hideLauncherProgress();
-    updateBusy = false;
+    setUpdateBusy(false);
     if (updateLauncherBtn) updateLauncherBtn.disabled = false;
   }
 }

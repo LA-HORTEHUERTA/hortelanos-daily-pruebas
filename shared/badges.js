@@ -6,7 +6,7 @@ const BADGES = {
   'cintia-event': {
     // Arceus' party-menu icon (pokeemerald-expansion graphics/pokemon/arceus/icon.png, top frame).
     src: new URL('../shell/assets/badges/arceus.png', import.meta.url).href,
-    label: 'Superó el evento especial de Daily Cintia', // i18n-ok: igual en los dos idiomas
+    label: 'Superó el evento especial de Daily Cintia', // i18n-ok: solo en español
   },
 };
 

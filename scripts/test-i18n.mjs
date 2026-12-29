@@ -265,7 +265,8 @@ for (const space of SPACES) {
   for (const [key, value] of Object.entries(DICTS.en[space])) {
     const samples = typeof value !== 'function' ? [value]
       : [0, 1, 2].map((n) => String(value(new Proxy({}, { get: () => n, has: () => true }))));
-    if (samples.some((s) => /[áéíóúüñ¿¡]/i.test(s.replace(ALLOWED_WORDS, '')))) fail(space, `${space}.${key} (en) lleva tildes o signos españoles`);
+    if (samples.some((s) => looksSpanish(s.replace(/El Hortelano/g, '')))) fail(space, `${space}.${key} (en) parece español`);
+    if (samples.some((s) => !s.trim())) fail(space, `${space}.${key} (en) está vacío`);
   }
 }
 

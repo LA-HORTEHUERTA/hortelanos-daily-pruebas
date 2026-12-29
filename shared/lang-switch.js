@@ -8,7 +8,8 @@ const LANG_NAMES = { es: 'Español', en: 'English' }; // i18n-ok: igual en los d
 
 /**
  * Pinta el selector en `root` (vacío en el HTML). `beforeReload` se llama justo antes de cambiar.
- * Devuelve { setDisabled(bool) }: durante una partida no se puede cambiar, porque recarga la página.
+ * Devuelve { setDisabled(bool, clave) }: durante una partida o una instalación no se puede cambiar,
+ * porque recarga la página; `clave` es el texto que dice por qué.
  */
 export function mountLangSwitch(root, { beforeReload } = {}) {
   if (!root) return { setDisabled() {} };
@@ -41,9 +42,9 @@ export function mountLangSwitch(root, { beforeReload } = {}) {
   root.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
   root.replaceChildren(element('p', 'lang-note', t('comun.battleNote')), group);
   return {
-    setDisabled(disabled) {
+    setDisabled(disabled, reason = 'comun.langLocked') {
       for (const button of buttons) button.disabled = disabled;
-      group.title = disabled ? t('comun.langLocked') : '';
+      group.title = disabled ? t(reason) : '';
     },
   };
 }
