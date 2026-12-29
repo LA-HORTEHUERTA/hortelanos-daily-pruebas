@@ -1,0 +1,54 @@
+Gyarados (M) @ Lum Berry
+Ability: Intimidate
+Shiny: Yes
+EVs: 4 HP / 252 Atk / 252 Spe
+Serious Nature
+- Dragon Dance
+- Earthquake
+- Rock Slide
+- Waterfall
+
+Ampharos (M) @ Magnet
+Ability: Static
+EVs: 252 HP / 252 SpA / 6 SpD
+Modest Nature
+- Thunderbolt
+- Ice Punch
+- Thunder Wave
+- Light Screen
+
+Heracross (M) @ Silver Powder
+Ability: Guts
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Swords Dance
+- Megahorn
+- Brick Break
+- Rock Slide
+
+Umbreon (M) @ Leftovers
+Ability: Synchronize
+EVs: 252 HP / 252 Def / 4 SpD
+Careful Nature
+- Wish
+- Protect
+- Toxic
+- Feint Attack
+
+Ho-Oh @ Sharp Beak
+Ability: Pressure
+EVs: 252 HP / 252 Atk / 6 Spe
+Serious Nature
+- Sacred Fire
+- Aerial Ace
+- Earthquake
+- Recover
+
+Typhlosion (M) @ Charcoal
+Ability: Blaze
+EVs: 4 HP / 252 SpA / 252 Spe
+Timid Nature
+- Eruption
+- Fire Blast
+- Thunder Punch
+- Extrasensory

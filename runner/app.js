@@ -33,6 +33,7 @@ import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './arc
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { archiveCacheKey, dropOldArchiveCaches, isFromPreviousRom, previousRomText } from './archive-origin.js';
 import { teamView } from './history-view.js';
+import { mountRivalTeams } from './rival-teams.js';
 import { spindaPixels } from './sprite-variant.js';
 import { LEGACY_EXPANSION_GAMES } from './legacy/games.js';
 import { loadInstagram, loadInstagramDeclined } from '../shared/player-profile.js';
@@ -1338,6 +1339,7 @@ async function boot() {
   document.title = `${manifest.name} · Hortelano's Daily`;
   ui.bossSprite.src = new URL(manifest.client.titleAsset, packBase).href;
   ui.bossSprite.alt = manifest.client.bossLabel;
+  mountRivalTeams($('rival-teams'), gameId, manifest.archive?.spriteSet);
 
   renderTitle();
   setState('title');

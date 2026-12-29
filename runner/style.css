@@ -760,6 +760,80 @@ a { color: inherit; text-underline-offset: 3px; }
   }
 }
 
+/* Equipos posibles del rival ---------------------------------------------- */
+
+.rival-teams {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 2px solid var(--line);
+}
+
+.rival-summary { margin: 0; padding: 8px 0; cursor: pointer; }
+
+.rival-lead {
+  margin: 8px 0 0;
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.rival-title { margin: 24px 0 8px; font: 700 18px/1.2 var(--font-pixel); }
+.rival-group { margin: 16px 0 8px; font: 600 15px/1.2 var(--font-pixel); color: var(--muted); }
+
+.rival-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
+.rival-copy-button { font-size: 15px; padding: 10px 16px; }
+.rival-gen { font-size: 13px; color: var(--muted); }
+.rival-copy-status { flex-basis: 100%; margin: 0; font-size: 14px; }
+.rival-copy-status:empty { display: none; }
+
+.rival-paste {
+  width: 100%;
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  padding: 8px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.rival-mons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rival-mon {
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.rival-mon-head { display: flex; align-items: center; gap: 10px; }
+.rival-sprite { flex: none; width: 64px; height: 64px; image-rendering: pixelated; }
+.rival-name { margin: 0; font: 600 16px/1.25 var(--font-pixel); }
+.rival-level { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+.rival-facts { margin: 8px 0; font-size: 13px; line-height: 1.4; }
+.rival-facts div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; }
+.rival-facts dt { color: var(--muted); }
+.rival-facts dd { margin: 0; }
+
+.rival-moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font: 600 13px/1.35 var(--font-body);
+}
+
 /* Guide (keyboard rail beside the screen) --------------------------------- */
 
 .guide {
@@ -1049,7 +1123,7 @@ kbd {
   .meta { gap: 24px; }
   .pad-pill { min-width: 120px; padding: 16px 18px; font-size: 18px; }
 
-  .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
+  .rival-teams, .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
 
   /* Pantalla completa en vertical: misma disposición, ocupando todo el alto. */
   .console:fullscreen {
@@ -1296,7 +1370,7 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   .pad-pill[data-button="start"] { right: max(20px, calc(env(safe-area-inset-right) + 8px)); }
 
   .slow-note { margin: 0; border-radius: 0; }
-  .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
+  .rival-teams, .archive, .footer { margin-left: var(--gutter); margin-right: var(--gutter); }
 
   /* Pantalla completa en horizontal: anula el ancho y el centrado pensados para escritorio. */
   .console.is-fs {
