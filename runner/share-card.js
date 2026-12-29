@@ -204,19 +204,16 @@ export function cardFileName(gameId, date, mode = 'daily') {
 }
 
 /**
- * «12 TURNOS · 6/6 EN PIE», con la parte que se sepa, o null. Los que siguen en pie solo se cuentan
- * con los PS de todo el equipo leídos.
+ * «12 TURNOS · 6/6 EN PIE», o null si falta alguno de los dos datos. Los que siguen en pie solo se
+ * cuentan con los PS de todo el equipo leídos.
  */
 export function battleLine({ final, team }) {
-  const parts = [];
   const turns = final?.turns;
-  if (Number.isInteger(turns) && turns > 0) parts.push(`${turns} ${turns === 1 ? 'TURNO' : 'TURNOS'}`);
   const hp = final?.hp;
   const total = team?.length ?? 0;
-  if (total && Array.isArray(hp) && hp.length === total && hp.every((m) => Number.isInteger(m?.hp))) {
-    parts.push(`${hp.filter((m) => m.hp > 0).length}/${total} EN PIE`);
-  }
-  return parts.length ? parts.join(' · ') : null;
+  if (!Number.isInteger(turns) || turns <= 0) return null;
+  if (!total || !Array.isArray(hp) || hp.length !== total || !hp.every((m) => Number.isInteger(m?.hp))) return null;
+  return `${turns} ${turns === 1 ? 'TURNO' : 'TURNOS'} · ${hp.filter((m) => m.hp > 0).length}/${total} EN PIE`;
 }
 
 /**

@@ -377,15 +377,16 @@ for (const manifest of games) {
   });
 }
 
-await test('línea de la tarjeta: cada parte solo si se sabe; en pie, solo con los PS de todo el equipo', () => {
+await test('línea de la tarjeta: solo con los dos datos; en pie, con los PS de todo el equipo', () => {
   const six = team();
   assert.equal(battleLine({ final: { turns: 12, hp: full() }, team: six }), '12 TURNOS · 6/6 EN PIE');
-  assert.equal(battleLine({ final: { turns: 1, hp: null }, team: six }), '1 TURNO');
-  assert.equal(battleLine({ final: { turns: null, hp: full(2, 3) }, team: team([6, 9, 3]) }), '2/3 EN PIE');
+  assert.equal(battleLine({ final: { turns: 1, hp: full(2, 3) }, team: team([6, 9, 3]) }), '1 TURNO · 2/3 EN PIE');
+  assert.equal(battleLine({ final: { turns: 12, hp: null }, team: six }), null);
+  assert.equal(battleLine({ final: { turns: null, hp: full() }, team: six }), null);
   const gap = full(); gap[3] = null;
-  assert.equal(battleLine({ final: { turns: 7, hp: gap }, team: six }), '7 TURNOS');
+  assert.equal(battleLine({ final: { turns: 7, hp: gap }, team: six }), null);
   assert.equal(battleLine({ final: { turns: null, hp: gap }, team: six }), null);
-  assert.equal(battleLine({ final: { turns: null, hp: full(4, 4) }, team: six }), null, 'faltan Pokémon: no se cuenta');
+  assert.equal(battleLine({ final: { turns: 7, hp: full(4, 4) }, team: six }), null, 'faltan Pokémon: no se cuenta');
   assert.equal(battleLine({ final: null, team: six }), null);
   assert.equal(battleLine({ team: six }), null);
   for (const f of ['runner/app.js', 'shell/hall-of-fame-ui.js']) {

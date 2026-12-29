@@ -863,6 +863,7 @@ kbd {
   border: 0;
   background: transparent;
   max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
   overflow: auto;
   font-family: var(--font-pixel);
   image-rendering: pixelated;
@@ -911,6 +912,7 @@ kbd {
   height: auto !important;
   max-width: min(270px, 100%);
   max-height: max(240px, calc(100vh - 270px));
+  max-height: max(240px, calc(100dvh - 270px));
   display: block;
   image-rendering: pixelated;
   box-shadow: 0 0 0 2px #101820;
@@ -968,7 +970,7 @@ kbd {
 }
 
 /* Encogida, la tarjeta no cae en píxeles enteros: suavizada se lee mejor. */
-@media (max-height: 749px), (max-width: 339px) {
+@media (max-height: 749px), (max-width: 363px) {
   .card-modal-canvas { image-rendering: auto; }
 }
 
@@ -985,7 +987,10 @@ kbd {
   .card-modal-title { grid-column: 2; grid-row: 2; }
   .card-modal-status { grid-column: 2; grid-row: 3; text-align: center; }
   .card-modal-actions { grid-column: 2; grid-row: 4; flex-direction: column; align-self: stretch; }
-  .card-modal-canvas { max-height: max(240px, calc(100vh - 80px)); }
+  .card-modal-canvas {
+    max-height: max(240px, calc(100vh - 80px));
+    max-height: max(240px, calc(100dvh - 80px));
+  }
 }
 
 /* Pantallas táctiles --------------------------------------------------------

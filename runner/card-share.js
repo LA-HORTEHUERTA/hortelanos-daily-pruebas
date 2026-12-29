@@ -102,11 +102,17 @@ export async function copyCard(canvas, env = globalThis) {
 /** Pulsación de COPIAR IMAGEN: avisa del resultado y, si falla, lleva el foco a GUARDAR PNG. */
 export async function pressCopy({ canvas, button, saveButton, status }, env = globalThis) {
   if (!canvas || button.disabled) return null;
+  const doc = button.ownerDocument;
+  const focused = Boolean(doc) && doc.activeElement === button;
   button.disabled = true;
   status.textContent = '';
   const result = await copyCard(canvas, env);
   button.disabled = false;
-  if (result === 'copied') status.textContent = COPY_DONE;
+  if (result === 'copied') {
+    status.textContent = COPY_DONE;
+    // Al desactivarlo perdió el foco: se le devuelve si nadie lo ha movido.
+    if (focused && doc.activeElement === doc.body) button.focus();
+  }
   else {
     status.textContent = COPY_FAILED;
     saveButton.focus();

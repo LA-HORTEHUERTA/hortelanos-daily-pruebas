@@ -1,6 +1,6 @@
 // Turnos y PS finales de un combate ganado, leídos de la RAM al registrar el resultado.
-// Se guardan en el día de la victoria (history.js, campo `final`) y aún no se usan en la
-// interfaz. Ver docs/PLAN-HISTORIAL.md, sección 12.
+// Se guardan en el día de la victoria (history.js, campo `final`) y salen en la tarjeta
+// (share-card.js). Ver docs/PLAN-HISTORIAL.md, sección 12.
 //
 // - PS: gPlayerParty (símbolo de todos los packs). En el struct Pokemon de 100 bytes, sin cifrar:
 //   nivel en 0x54, PS en 0x56 y PS máximos en 0x58 (igual en pokefirered y en la expansión).
