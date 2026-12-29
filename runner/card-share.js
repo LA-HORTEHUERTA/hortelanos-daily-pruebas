@@ -1,5 +1,6 @@
-// Compartir la tarjeta con el menú del sistema (navigator.share). Aquí no se dibuja nada: el PNG se
-// prepara ANTES de la pulsación, porque el navegador solo abre el menú si se le llama al momento.
+// Compartir la tarjeta con el menú del sistema (navigator.share) o copiarla al portapapeles. Aquí
+// no se dibuja nada. Para compartir, el PNG se prepara ANTES de la pulsación, porque el navegador solo
+// abre el menú si se le llama al momento.
 // El texto usa siempre el nombre base del rival y del daily (nunca la variante del día).
 
 import { MODE_LLORON } from './game-mode.js';
@@ -62,6 +63,58 @@ export async function pressShare({ data, button, saveButton, status }, nav = glo
   button.disabled = false;
   if (result === 'failed') {
     status.textContent = SHARE_FAILED;
+    saveButton.focus();
+  }
+  return result;
+}
+
+export const COPY_DONE = 'Imagen copiada.';
+export const COPY_FAILED = 'No se pudo copiar. Puedes guardarla con GUARDAR PNG.';
+
+/** ¿Se puede copiar un PNG al portapapeles aquí? Solo en contexto seguro. */
+export function canCopyImage(env = globalThis) {
+  const Item = env.ClipboardItem;
+  if (env.isSecureContext !== true || typeof env.navigator?.clipboard?.write !== 'function' || typeof Item !== 'function') return false;
+  try {
+    return typeof Item.supports !== 'function' || Item.supports('image/png');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Copia el canvas como PNG. Hay que llamarla directamente desde la pulsación: Safari exige que el
+ * ClipboardItem se cree en ella, con la imagen como promesa. → 'copied' | 'failed'
+ */
+export async function copyCard(canvas, env = globalThis) {
+  try {
+    const blob = new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo crear la imagen'))), 'image/png');
+    });
+    blob.catch(() => {}); // si falla antes de que nadie la lea, no queda como error suelto
+    await env.navigator.clipboard.write([new env.ClipboardItem({ 'image/png': blob })]);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}
+
+/** Pulsación de COPIAR IMAGEN: avisa del resultado y, si falla, lleva el foco a GUARDAR PNG. */
+export async function pressCopy({ canvas, button, saveButton, status }, env = globalThis) {
+  if (!canvas || button.disabled) return null;
+  const doc = button.ownerDocument;
+  const focused = Boolean(doc) && doc.activeElement === button;
+  button.disabled = true;
+  status.textContent = '';
+  const result = await copyCard(canvas, env);
+  button.disabled = false;
+  if (result === 'copied') {
+    status.textContent = COPY_DONE;
+    // Al desactivarlo perdió el foco: se le devuelve si nadie lo ha movido.
+    if (focused && doc.activeElement === doc.body) button.focus();
+  }
+  else {
+    status.textContent = COPY_FAILED;
     saveButton.focus();
   }
   return result;

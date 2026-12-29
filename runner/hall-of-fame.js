@@ -18,7 +18,7 @@
 
 import { teamView } from './history-view.js';
 import { rivalStampView } from './rival-stamp.js';
-import { dailyOnly, daysOf, historySince } from './history.js';
+import { dailyOnly, daysOf, historySince, normalizeFinal } from './history.js';
 import { MODE_DAILY, normalizeMode } from './game-mode.js';
 import { coverageWarnings } from './rom-coverage.js';
 
@@ -60,6 +60,15 @@ export function hallOfFame(allHistory, manifest, stats = null, { mode = MODE_DAI
     countedWins: statsWins,
     withoutTeam: Math.max(0, statsWins - entries.filter((e) => e.team).length),
   };
+}
+
+/**
+ * Turnos y PS al acabar la victoria de ese día ({ turns, hp }), o null si no se guardaron. Es para
+ * la tarjeta y va aparte de las entradas, que no cambian.
+ */
+export function winFinal(history, date, mode = MODE_DAILY) {
+  const day = daysOf(history, normalizeMode(mode))[date];
+  return day?.result === 'won' ? normalizeFinal(day.final, day.team?.length ?? 0) : null;
 }
 
 /**

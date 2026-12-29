@@ -5,9 +5,9 @@
 
 import { isDesktop, whenDesktopReady, loadPlayerStats, savePlayerStats, errorText, createNamesDiskStore } from './desktop.js';
 import { loadInstagram } from '../shared/player-profile.js';
-import { hallOfFame, readWarnings } from '../runner/hall-of-fame.js';
+import { hallOfFame, readWarnings, winFinal } from '../runner/hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, darkenColor, CARD_W, CARD_H } from '../runner/share-card.js';
-import { prepareShare, pressShare, shareText } from '../runner/card-share.js';
+import { prepareShare, pressShare, shareText, canCopyImage, pressCopy } from '../runner/card-share.js';
 import { hofRoomFor, ROOM_SCALE } from '../runner/hof-backgrounds.js';
 import { trainerPicFor } from '../runner/trainer-pics.js';
 import { renderSeal, SEAL_SIZE } from '../runner/rival-stamp.js';
@@ -213,7 +213,7 @@ function renderDetail(game, entry) {
 }
 
 async function showCard(game, entry, preview, status, button) {
-  const model = cardModel(entry, { game: { id: game.id, name: game.name, boss: boss(game) }, instagram: loadInstagram() });
+  const model = cardModel(entry, { game: { id: game.id, name: game.name, boss: boss(game) }, instagram: loadInstagram(), final: winFinal(state.data[game.id]?.history, entry.date, entry.mode) });
   if (!model) { status.textContent = 'Esta victoria no tiene equipo guardado.'; return; }
   button.disabled = true;
   status.textContent = 'Dibujando…';
@@ -241,6 +241,12 @@ async function showCard(game, entry, preview, status, button) {
       share.addEventListener('click', () => void pressShare({ data, button: share, saveButton: save, status }));
       save.classList.remove('hof-button-primary');
       actions.append(share);
+    }
+    if (canCopyImage()) {
+      const copy = el('button', 'hof-button', 'COPIAR IMAGEN');
+      copy.type = 'button';
+      copy.addEventListener('click', () => void pressCopy({ canvas, button: copy, saveButton: save, status }));
+      actions.append(copy);
     }
     actions.append(save);
     preview.replaceChildren(canvas, actions);

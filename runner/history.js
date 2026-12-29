@@ -9,7 +9,7 @@
 //           dayNumber?, streak?, final? }
 //     final (solo victorias) = { turns: int|null, hp: [{ hp, max }|null]|null }: turnos del
 //     combate y PS de cada Pokémon del equipo (mismo orden que `team`) al ganar, leídos de la RAM
-//     al registrar el resultado (runner/battle-end.js). Aún no se usan en la interfaz.
+//     al registrar el resultado (runner/battle-end.js). Salen en la tarjeta.
 //     dayNumber y streak (paso 10): número de combate del jugador en ese daily (victorias +
 //     derrotas de las stats) y racha de días tras registrar ese día. Se guardan al registrar
 //     el resultado; solo están si se supieron (los días anteriores no los tienen).
