@@ -65,4 +65,31 @@ const setup = () => {
   assert.match(app, /function setState\(state\) \{\s*app\.dataset\.state = state;[^}]*showArchiveLock\(\);/, 'se bloquea y se libera con cada cambio de estado');
   assert.equal(app.match(/archivePreview\.disabled = /g).length, 1, 'el botón solo se toca en un sitio');
 }
+{ // «Luchar» con una partida en marcha: ni el botón ni la función la tocan. Se ejecuta el código de la app.
+  const app = readFileSync(new URL('../runner/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const source = (name) => app.match(new RegExp(`^function ${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, 'm'))[0];
+  const run = (state, { closed = false, fightReady = true } = {}) => {
+    const calls = [];
+    const ui = { archiveDate: {}, archivePreview: {}, archiveFight: {}, archiveLock: {} };
+    const env = {
+      app: { dataset: { state } }, ui, playGate: { closed }, fightReady, previewBusy: false,
+      archiveSeed: 7, starting: false, selectedMode: 'daily', offersArchive: () => true,
+      location: { href: 'http://localhost/runner/?game=x' },
+      history: { replaceState: (a, b, url) => calls.push(`url ${url.search}`) },
+      renderTitle: () => calls.push('renderTitle'), startRun: () => calls.push('startRun'),
+    };
+    const seed = new Function(...Object.keys(env), `let practiceSeed = null;
+      ${['gameRunning', 'showArchiveLock', 'fightArchiveTeam'].map(source).join('\n')}
+      showArchiveLock(); fightArchiveTeam(); return practiceSeed;`)(...Object.values(env));
+    return { calls, seed, disabled: ui.archiveFight.disabled };
+  };
+  for (const state of ['loading', 'playing']) {
+    assert.deepEqual(run(state), { calls: [], seed: null, disabled: true }, state);
+  }
+  // Al terminar vuelve, y entonces sí empieza la práctica.
+  assert.deepEqual(run('title'), { calls: ['url ?game=x&seed=7', 'renderTitle', 'startRun'], seed: 7, disabled: false });
+  assert.equal(run('title', { fightReady: false }).disabled, true, 'sin equipo generado sigue desactivado');
+  assert.deepEqual(run('title', { closed: true }), { calls: [], seed: null, disabled: true });
+  assert.equal(app.match(/archiveFight\.disabled = /g).length, 1, 'el botón solo se toca en un sitio');
+}
 console.log('play-gate: ok');
