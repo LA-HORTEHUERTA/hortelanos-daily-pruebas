@@ -2979,7 +2979,7 @@ body {
 
 .hof-card-canvas {
   display: block;
-  image-rendering: pixelated;
+  image-rendering: auto; /* el logo va sin pixelar; a 1/4 exacto el resto sigue nítido */
   box-shadow: 0 0 0 2px var(--hof-ink);
 }
 

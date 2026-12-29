@@ -1,6 +1,7 @@
 // Sello de la variante del rival (fase B): contra qué equipo de CINTIA o con qué compañero de
-// STEVEN se ganó un día. Se dibuja en la tarjeta (arriba a la derecha, girado y desgastado como el
-// sello del logo) y en miniatura en cada entrada del Hall of Fame.
+// STEVEN se ganó un día. Se dibuja en miniatura en cada entrada del Hall of Fame y, el de CINTIA,
+// también en la tarjeta (arriba a la derecha, girado y desgastado); en la de STEVEN el compañero va
+// como sprite en la cabecera (share-card.js).
 //
 // - Modelo (`rivalStampView`): puro, sale de `day.rival` + `day.rom` (fase A) y de la tabla de
 //   `rival-variant.js`. Un día sin dato, un juego sin variantes o una ROM que no se conoce dan
