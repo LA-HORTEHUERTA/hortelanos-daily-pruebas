@@ -11,6 +11,7 @@ import {
   getDesktopInfo,
   openExternalUrl,
   errorText,
+  playerText,
 } from './desktop.js';
 import { failureNotice, installEach } from './pack-install.js';
 import {
@@ -45,12 +46,19 @@ import {
 } from './install-notice.js';
 import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
 import { initFeedback, feedbackOpen } from './feedback-ui.js';
-import { applyI18n } from '../shared/i18n.js';
+import { applyI18n, formatDate, lang, t, tData } from '../shared/i18n.js';
 import { mountLangSwitch } from '../shared/lang-switch.js';
 
 window.__hortelanoShellReady = true;
 
 applyI18n();
+// Texto suelto delante de un botón («¿Un fallo o una idea? <button>»): solo se cambia ese trozo.
+for (const node of document.querySelectorAll('[data-i18n-lead]')) node.firstChild.textContent = `${t(node.dataset.i18nLead)} `;
+// Elementos cuyo marcado no se toca (lo comprueba test-beta-notice): la clave la lleva su contenedor.
+for (const node of document.querySelectorAll('[data-i18n-in]')) {
+  const [name, key] = node.dataset.i18nIn.split(':');
+  node.querySelector(`.${name}`).textContent = t(key);
+}
 // Cambiar de idioma recarga: se vuelve al menú, sin la intro, con el mismo daily elegido.
 mountLangSwitch(document.getElementById('lang-switch'), {
   beforeReload: () => {
@@ -225,17 +233,17 @@ async function runBoot() {
   }
   await sleep(150);
   bootLog.textContent += 'Press START\n';
-  setBootHint(touchQuery.matches ? 'Toca para continuar' : 'Pulsa Enter o haz clic para continuar');
+  setBootHint(touchQuery.matches ? t('shell.tocaContinuar') : t('shell.pulsaContinuar'));
   await sleep(250);
   showMenu();
 }
 
 async function loadCatalogFromFetch() {
   const res = await fetch('../catalog/catalog.json');
-  if (!res.ok) throw new Error(`No se pudo leer el catálogo (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(t('shell.catalogoHttp', { status: res.status }));
   const catalog = await res.json();
   if (!Array.isArray(catalog.games) || !catalog.games.length) {
-    throw new Error('El catálogo no tiene juegos.');
+    throw new Error(t('shell.catalogoVacio'));
   }
   catalogVersion = catalog.launcher?.version ?? null;
   const enriched = [];
@@ -245,17 +253,17 @@ async function loadCatalogFromFetch() {
     let reason = '';
     try {
       const mRes = await fetch(`../${entry.packPath}/game.manifest.json`);
-      if (!mRes.ok) throw new Error('manifest ausente');
+      if (!mRes.ok) throw new Error(t('shell.manifestAusente'));
       manifest = await mRes.json();
       if (manifest.status === 'awaiting-content-pack') {
-        reason = 'Sin ROM local';
+        reason = t('shell.sinRom');
       } else {
         const romRes = await fetch(`../${entry.packPath}/${manifest.rom.path}`, { method: 'HEAD' });
         playable = romRes.ok;
-        if (!playable) reason = 'Sin ROM local';
+        if (!playable) reason = t('shell.sinRom');
       }
     } catch (err) {
-      reason = errorText(err) || 'pack inválido';
+      reason = errorText(err) || t('shell.packInvalido');
     }
     enriched.push({ ...entry, manifest, playable, reason });
   }
@@ -348,7 +356,7 @@ window.addEventListener('appinstalled', () => { installFlag.set(); hideInstallNo
 
 function showMenu() {
   if (!catalogReady || !games.length) {
-    setBootHint('Cargando cartuchos… espera un momento');
+    setBootHint(t('shell.cargandoCartuchosEspera'));
     return;
   }
   booting = false;
@@ -364,7 +372,7 @@ function showMenu() {
   if (isDesktop()) {
     syncUpdatesOnOpen().catch((err) => {
       console.warn('syncUpdatesOnOpen', err);
-      setUpdateStatus('Desktop · updates no disponibles');
+      setUpdateStatus(t('shell.sinUpdates'));
       if (updateBar) updateBar.hidden = false;
       if (changelogBtn) changelogBtn.hidden = false;
       paintChangelogTriggers(false);
@@ -374,7 +382,7 @@ function showMenu() {
 
 function requestSkip() {
   if (!catalogReady || !games.length) {
-    setBootHint('Cargando cartuchos…');
+    setBootHint(t('shell.cargandoCartuchos'));
     return;
   }
   skipRequested = true;
@@ -386,6 +394,11 @@ function spriteFor(game) {
   const animated = menu.sprite || '';
   const fallback = menu.spriteStatic || '';
   return { animated, fallback, accent: menu.accent || '#5cff8a', mascot: menu.mascot || game.boss || '' };
+}
+
+/** Nombre del rival tal como se enseña (en inglés, el oficial). */
+function bossName(game) {
+  return tData(`shell.boss.${game.id}`, game.boss || spriteFor(game).mascot);
 }
 
 function isGithubPack(game) {
@@ -466,7 +479,7 @@ function openIgOnboard({ mode = 'launch' } = {}) {
   onboardPreview?.reset();
   if (igOnboardSave) {
     igOnboardSave.disabled = false;
-    igOnboardSave.textContent = mode === 'launch' ? 'Guardar y jugar' : 'Guardar';
+    igOnboardSave.textContent = mode === 'launch' ? t('shell.igGuardarJugar') : t('shell.igGuardar');
   }
   setIgOnboardStep('ask');
   return new Promise((resolve) => {
@@ -487,7 +500,7 @@ async function persistInstagram(raw, { statusEl, saveBtn, playLabel = false, pho
     return { ok: false, error: 'invalid' };
   }
   const previous = loadInstagram();
-  if (statusEl) statusEl.textContent = 'Guardando…';
+  if (statusEl) statusEl.textContent = t('shell.guardando');
   if (saveBtn) saveBtn.disabled = true;
   try {
     const identity = await setIdentity({ instagram: handle });
@@ -496,7 +509,7 @@ async function persistInstagram(raw, { statusEl, saveBtn, playLabel = false, pho
         saveInstagram(handle);
         setInstagramDeclined(false);
         showIgSession(handle);
-        if (statusEl) statusEl.textContent = `Guardado local ${formatInstagram(handle)}`;
+        if (statusEl) statusEl.textContent = t('shell.guardadoLocal', { handle: formatInstagram(handle) });
         return { ok: true, handle, localOnly: true };
       }
       const offline = identity.error === 'network' || identity.error === 'timeout';
@@ -505,7 +518,7 @@ async function persistInstagram(raw, { statusEl, saveBtn, playLabel = false, pho
         saveInstagram(handle);
         setInstagramDeclined(false);
         showIgSession(handle);
-        if (statusEl) statusEl.textContent = 'Sin conexión: se registrará cuando ganes.';
+        if (statusEl) statusEl.textContent = t('shell.sinConexion');
         return { ok: true, handle, localOnly: true };
       }
       const current = identity.instagram ? saveInstagram(identity.instagram) : previous;
@@ -513,7 +526,7 @@ async function persistInstagram(raw, { statusEl, saveBtn, playLabel = false, pho
         setStatusText(
           statusEl,
           identity.error === 'rename_limit'
-            ? `${identityErrorMessage('rename_limit')} (te quedan ${identity.renames_left ?? 0})`
+            ? t('shell.quedan', { message: identityErrorMessage('rename_limit'), n: identity.renames_left ?? 0 })
             : identityErrorMessage(identity.error),
           identity.error,
         );
@@ -532,14 +545,14 @@ async function persistInstagram(raw, { statusEl, saveBtn, playLabel = false, pho
       // The photo needs the @ registered first; a failed upload never blocks joining.
       const up = await uploadAvatar(photo);
       if (up.ok) avatarBust = String(Date.now());
-      else photoNote = ' · no se pudo subir la foto';
+      else photoNote = t('shell.fotoNoSubida');
     }
     if (statusEl) {
       statusEl.textContent = (playLabel
-        ? `Listo ${formatInstagram(handle)}`
+        ? t('shell.listo', { handle: formatInstagram(handle) })
         : identity.changed
-          ? `Sesión ${formatInstagram(handle)} · ${left} cambios restantes hoy`
-          : `Sesión ${formatInstagram(handle)}`) + photoNote;
+          ? t('shell.sesionCambios', { handle: formatInstagram(handle), n: left })
+          : t('shell.sesion', { handle: formatInstagram(handle) })) + photoNote;
     }
     showIgSession(handle);
     refreshShellRanking();
@@ -556,7 +569,7 @@ async function changePhoto() {
   try {
     const photo = await pickPhoto();
     if (!photo) return;
-    if (igStatus) igStatus.textContent = 'Subiendo foto…';
+    if (igStatus) igStatus.textContent = t('shell.subiendoFoto');
     const up = await uploadAvatar(photo);
     if (!up.ok) {
       if (igStatus) igStatus.textContent = identityErrorMessage(up.error);
@@ -564,7 +577,7 @@ async function changePhoto() {
     }
     avatarBust = String(Date.now());
     showIgSession(handle);
-    if (igStatus) igStatus.textContent = 'Foto actualizada.';
+    if (igStatus) igStatus.textContent = t('shell.fotoActualizada');
   } catch {
     if (igStatus) igStatus.textContent = identityErrorMessage('invalid_image');
   }
@@ -584,7 +597,7 @@ function openIgEdit() {
 async function confirmIgEdit() {
   const next = normalizeInstagram(igEditInput?.value || '');
   if (next && next === loadInstagram()) {
-    if (igEditStatus) igEditStatus.textContent = 'Ese ya es tu @ actual.';
+    if (igEditStatus) igEditStatus.textContent = t('shell.yaEsTuArroba');
     return;
   }
   const result = await persistInstagram(igEditInput?.value || '', {
@@ -595,14 +608,14 @@ async function confirmIgEdit() {
   if (!result.ok) return;
   if (igEditModal?.open) igEditModal.close();
   if (igStatus) {
-    igStatus.textContent = `Ahora eres ${formatInstagram(result.handle)} · ${result.renamesLeft ?? 0} cambios restantes hoy`;
+    igStatus.textContent = t('shell.ahoraEresCambios', { handle: formatInstagram(result.handle), n: result.renamesLeft ?? 0 });
   }
 }
 
 function finishIgDeclined() {
   setInstagramDeclined(true);
   showIgCta();
-  if (igStatus) igStatus.textContent = 'Puedes unirte al ranking cuando quieras.';
+  if (igStatus) igStatus.textContent = t('shell.unirteCuando');
   closeIgOnboard({ joined: false, skipped: true });
 }
 
@@ -624,7 +637,7 @@ function initPlayerIg() {
   });
   igCtaOpen?.addEventListener('click', () => {
     void openIgOnboard({ mode: 'menu' }).then((result) => {
-      if (result?.joined) syncIgUi(`Sesión ${formatInstagram(loadInstagram())}`);
+      if (result?.joined) syncIgUi(t('shell.sesion', { handle: formatInstagram(loadInstagram()) }));
       else syncIgUi(igStatus?.textContent || '');
     });
   });
@@ -644,7 +657,7 @@ function initPlayerIg() {
       });
       if (!result.ok) return;
       if (igOnboardSave) {
-        igOnboardSave.textContent = igOnboardMode === 'launch' ? 'Entrando…' : 'Guardado';
+        igOnboardSave.textContent = igOnboardMode === 'launch' ? t('shell.entrando') : t('shell.guardado');
       }
       closeIgOnboard({ joined: true, skipped: false, handle: result.handle });
     })();
@@ -683,7 +696,7 @@ function syncRankingTabs() {
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
   });
-  if (rankingTitle) rankingTitle.textContent = rankingTab === 'all' ? 'Más victorias' : 'Han ganado hoy';
+  if (rankingTitle) rankingTitle.textContent = rankingTab === 'all' ? t('shell.masVictorias') : t('shell.hanGanado');
 }
 
 async function renderShellRanking(requestId) {
@@ -698,12 +711,12 @@ async function renderShellRanking(requestId) {
   const isCurrent = () => requestId === rankingRequest;
   if (rankingTab === 'all') {
     await loadAllTimeRankingInto(rankingBoard, rankingStatus, game.id, {
-      modalTitle: `${game.name} · histórico`,
+      modalTitle: t('shell.tituloHistorico', { name: game.name }),
       isCurrent,
     });
   } else {
     await loadRankingInto(rankingBoard, rankingStatus, game.id, localToday(), {
-      modalTitle: `${game.name} · hoy`,
+      modalTitle: t('shell.tituloHoy', { name: game.name }),
       isCurrent,
     });
   }
@@ -746,14 +759,14 @@ function renderDisplay() {
   const fromGh = isGithubPack(game);
   const repoUrl = repoUrlFor(game);
   displayName.textContent = game.name;
-  displayBoss.textContent = `VS ${game.boss || spr.mascot || '?'}`;
-  displayBlurb.textContent = game.blurb || '';
+  displayBoss.textContent = `VS ${bossName(game) || '?'}`;
+  displayBlurb.textContent = tData(`shell.blurb.${game.id}`, game.blurb || '');
   if (game.playable) {
     displayMeta.textContent = fromGh
       ? `GitHub · content ${game.contentVersion}${updLabel}`
       : `protocol ${game.protocolId} · content ${game.contentVersion}${updLabel}`;
   } else {
-    displayMeta.textContent = `${game.reason || 'No disponible'}${updLabel}`;
+    displayMeta.textContent = `${playerText(game.reason) || t('shell.noDisponible')}${updLabel}`;
   }
   displayMeta.classList.toggle('from-github', fromGh);
 
@@ -763,7 +776,7 @@ function renderDisplay() {
       displayRepo.hidden = false;
       displayRepo.href = repoUrl;
       displayRepo.innerHTML = `${GITHUB_ICON_SVG}<span>${repoPath}</span>`;
-      displayRepo.setAttribute('aria-label', `Repo de ${game.name}: ${repoUrl}`);
+      displayRepo.setAttribute('aria-label', t('shell.repoDe', { name: game.name, url: repoUrl }));
     } else {
       displayRepo.hidden = true;
       displayRepo.removeAttribute('href');
@@ -789,7 +802,7 @@ function renderList() {
     const src = spr.animated || spr.fallback;
     const srcStatic = spr.fallback || spr.animated;
     const ghBadge = isGithubPack(game)
-      ? `<span class="pack-gh" title="Content pack de GitHub" aria-label="pack de GitHub">${GITHUB_ICON_SVG}</span>`
+      ? `<span class="pack-gh" title="${t('shell.packGithubTitulo')}" aria-label="${t('shell.packGithub')}">${GITHUB_ICON_SVG}</span>`
       : '';
     li.innerHTML = `
       <span class="cursor" aria-hidden="true">${isSel ? '<img class="cursor-ball" src="assets/sprites/poke-ball.png?v=3" width="28" height="28" alt="">' : ''}</span>
@@ -797,7 +810,7 @@ function renderList() {
         <img class="sprite" src="${src}" data-static="${srcStatic}" alt="">
         ${ghBadge}
       </div>
-      <span class="slot-label">${game.boss || spr.mascot || game.name}</span>
+      <span class="slot-label">${bossName(game) || game.name}</span>
     `;
     const img = li.querySelector('.sprite');
     if (img) {
@@ -828,11 +841,11 @@ async function launchSelected() {
     const upd = contentUpdates.find((u) => u.gameId === game.id && u.downloadUrl);
     if (upd) {
       menuStatus.textContent = touchQuery.matches
-        ? `${game.name}: Sin ROM local.`
-        : `${game.name}: Sin ROM local. Pulsa U para descargar el content pack.`;
+        ? t('shell.sinRomJuego', { name: game.name })
+        : t('shell.sinRomPulsaU', { name: game.name });
       return;
     }
-    menuStatus.textContent = `${game.name}: ${game.reason}. Ver docs/PROTOCOL.md y Releases del repo fuente.`;
+    menuStatus.textContent = t('shell.verProtocolo', { name: game.name, reason: playerText(game.reason) });
     return;
   }
   if (igOnboardModal?.open) return;
@@ -860,7 +873,7 @@ function hasPendingUpdates(pendingContent = pendingContentUpdates()) {
 
 function paintChangelogTriggers(hasUpdate = hasPendingUpdates()) {
   const flag = hasUpdate ? '1' : '0';
-  const label = hasUpdate ? 'Hay novedades' : 'Novedades';
+  const label = hasUpdate ? t('shell.hayNovedades') : t('shell.novedades');
   if (changelogBtn) {
     changelogBtn.hidden = false;
     changelogBtn.dataset.hasUpdate = flag;
@@ -923,7 +936,7 @@ function notesForDisplay(raw) {
 function formatReleaseDate(iso) {
   const date = iso ? new Date(iso) : null;
   if (!date || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+  return formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** One accordion block: title, version and release date in the header, notes inside. */
@@ -972,7 +985,7 @@ function appendChangelogSection(container, { id, title, version, publishedAt, no
     text.textContent = body;
   } else {
     text.className = 'changelog-missing';
-    text.textContent = 'Sin notas en este release.';
+    text.textContent = t('shell.sinNotas');
   }
   section.appendChild(text);
 
@@ -986,9 +999,17 @@ function paintChangelogModal() {
   if (!launcherUpdate && !contentUpdates.length) {
     const p = document.createElement('p');
     p.className = 'changelog-empty';
-    p.textContent = 'Aún no hay notas cargadas. Abre el menú en desktop para consultar GitHub.';
+    p.textContent = t('shell.sinNotasCargadas');
     changelogModalBody.appendChild(p);
     return;
+  }
+
+  // Las notas las escribe quien publica, en español: en inglés se avisa.
+  if (lang() !== 'es') {
+    const p = document.createElement('p');
+    p.className = 'changelog-credits';
+    p.textContent = t('shell.notasIdioma');
+    changelogModalBody.appendChild(p);
   }
 
   if (launcherUpdate) {
@@ -1026,7 +1047,7 @@ function paintChangelogModal() {
   if (credits.length) {
     const p = document.createElement('p');
     p.className = 'changelog-credits';
-    p.textContent = `Créditos: ${credits.join(' · ')}`;
+    p.textContent = t('shell.creditos', { list: credits.join(' · ') });
     changelogModalBody.appendChild(p);
   }
 }
@@ -1049,7 +1070,7 @@ function paintUpdateBar({ pendingContent = pendingContentUpdates(), autoNote = '
   if (autoNote) {
     setUpdateStatus(autoNote);
   } else if (!bits.length) {
-    setUpdateStatus(`Desktop v${desktopInfo?.launcherVersion || launcherUpdate?.currentVersion || '?'} · packs al día`);
+    setUpdateStatus(t('shell.packsAlDia', { v: desktopInfo?.launcherVersion || launcherUpdate?.currentVersion || '?' }));
   } else {
     setUpdateStatus(bits.join(' · '));
   }
@@ -1057,12 +1078,12 @@ function paintUpdateBar({ pendingContent = pendingContentUpdates(), autoNote = '
   if (updateBtn) {
     const showPacks = pendingContent.length > 0;
     updateBtn.hidden = !showPacks;
-    updateBtn.textContent = showPacks ? `Descargar packs (U)` : 'Descargar packs';
+    updateBtn.textContent = showPacks ? t('shell.descargarPacksU') : t('shell.descargarPacks');
   }
   if (updateLauncherBtn) {
     updateLauncherBtn.hidden = !launcherReady;
     if (launcherReady) {
-      updateLauncherBtn.textContent = `Actualizar launcher a ${launcherUpdate.latestVersion} y reiniciar`;
+      updateLauncherBtn.textContent = t('shell.actualizarReiniciar', { v: launcherUpdate.latestVersion });
     }
   }
 
@@ -1073,12 +1094,12 @@ function paintUpdateBar({ pendingContent = pendingContentUpdates(), autoNote = '
 async function refreshUpdates() {
   if (!updateBar) return;
   updateBar.hidden = false;
-  setUpdateStatus('Buscando updates en GitHub…');
+  setUpdateStatus(t('shell.buscandoUpdates'));
   if (updateBtn) updateBtn.hidden = true;
   if (updateLauncherBtn) updateLauncherBtn.hidden = true;
   if (changelogBtn) {
     changelogBtn.hidden = false;
-    changelogBtn.textContent = 'Novedades';
+    changelogBtn.textContent = t('shell.novedades');
   }
 
   // Independent checks: a failing/slow pack check must never block the launcher self-update
@@ -1110,7 +1131,7 @@ async function installPendingPacks(pending) {
   if (updateLauncherBtn) updateLauncherBtn.disabled = true;
   try {
     const { installed, failed } = await installEach(pending, async (item) => {
-      setUpdateStatus(`Descargando ${item.gameId} ${item.remoteVersion || ''}…`.trim());
+      setUpdateStatus(t('shell.descargandoPack', { name: `${item.gameId} ${item.remoteVersion || ''}`.trimEnd() }));
       await installContentPack(item.gameId, item.downloadUrl, item.sha256 || null);
     });
     for (const id of installed) updatedThisSession.add(id);
@@ -1119,7 +1140,7 @@ async function installPendingPacks(pending) {
     games = catalog.games;
     catalogReady = true;
     renderList();
-    return failureNotice(failed, (id) => games.find((g) => g.id === id)?.name, errorText);
+    return failureNotice(failed, (id) => games.find((g) => g.id === id)?.name, (err) => playerText(errorText(err)));
   } finally {
     updateBusy = false;
     if (updateBtn) updateBtn.disabled = false;
@@ -1140,7 +1161,7 @@ async function syncUpdatesOnOpen() {
 
   let packNotice = '';
   if (pendingContent.length) {
-    menuStatus.textContent = 'Actualizando content packs…';
+    menuStatus.textContent = t('shell.actualizandoPacks');
     try {
       packNotice = await installPendingPacks(pendingContent);
       await refreshUpdates();
@@ -1150,16 +1171,16 @@ async function syncUpdatesOnOpen() {
       } else {
         paintUpdateBar({
           autoNote: launcherUpdate?.updateAvailable
-            ? `Packs actualizados · launcher ${launcherUpdate.currentVersion} → ${launcherUpdate.latestVersion}`
-            : `Packs actualizados · Desktop v${desktopInfo?.launcherVersion || '?'}`,
+            ? t('shell.packsActualizadosLauncher', { from: launcherUpdate.currentVersion, to: launcherUpdate.latestVersion })
+            : t('shell.packsActualizadosDesktop', { v: desktopInfo?.launcherVersion || '?' }),
         });
       }
     } catch (err) {
-      menuStatus.textContent = errorText(err);
-      setUpdateStatus(touchQuery.matches ? 'Fallo al actualizar packs' : 'Fallo al actualizar packs — pulsa U para reintentar');
+      menuStatus.textContent = playerText(errorText(err));
+      setUpdateStatus(touchQuery.matches ? t('shell.falloPacksTactil') : t('shell.falloPacksTeclado'));
       if (updateBtn) {
         updateBtn.hidden = false;
-        updateBtn.textContent = 'Reintentar packs (U)';
+        updateBtn.textContent = t('shell.reintentarPacks');
       }
     }
   }
@@ -1171,7 +1192,7 @@ async function syncUpdatesOnOpen() {
   if (lastFailure) {
     // It already failed once: don't loop installer → failure on every start, let the player choose.
     showUpdateFailure(
-      `La actualización a la ${lastFailure.to} no se completó: el instalador terminó sin cambiar el launcher (cancelado, bloqueado por el antivirus o con un error).`,
+      t('shell.sinCompletar', { to: lastFailure.to }),
     );
     return;
   }
@@ -1180,25 +1201,25 @@ async function syncUpdatesOnOpen() {
   if (packNotice && updateManualBtn?.hidden !== false) menuStatus.textContent = packNotice;
 }
 
-/** Plain-Spanish explanation for the errors the self-update can produce. */
+/** Plain-language explanation for the errors the self-update can produce. */
 function friendlyUpdateError(err) {
   const raw = errorText(err);
   const text = raw.toLowerCase();
   let why;
   if (/signature|firma/.test(text)) {
-    why = 'La actualización no ha pasado la comprobación de seguridad, así que no se ha instalado. Prueba más tarde o descárgala a mano.';
+    why = t('shell.errorFirma');
   } else if (/no space|disk full|os error 112|os error 28|espacio/.test(text)) {
-    why = 'No hay espacio libre suficiente en el disco para descargar la actualización.';
+    why = t('shell.errorEspacio');
   } else if (/access is denied|permission denied|os error 5\b|os error 13|read-only|solo lectura|no se puede escribir/.test(text)) {
-    why = 'El sistema no deja escribir los archivos de la actualización (permisos o antivirus). Prueba a descargarla a mano.';
+    why = t('shell.errorPermisos');
   } else if (/updater install|shellexecute|installer|instalador|blocked|bloquead/.test(text)) {
-    why = 'No se pudo iniciar el instalador de la actualización; puede que lo haya bloqueado el antivirus o Windows.';
+    why = t('shell.errorInstalador');
   } else if (/updater check|error sending request|dns|connect|timed out|timeout|network|offline|http 5\d\d|http 404|portable\.json/.test(text)) {
-    why = 'No se pudo comprobar o descargar la actualización. Revisa tu conexión a internet y vuelve a intentarlo.';
+    why = t('shell.errorRed');
   } else if (/updater download|decode|stream|interrupted|reset/.test(text)) {
-    why = 'La descarga se ha interrumpido antes de terminar.';
+    why = t('shell.errorCortada');
   } else {
-    why = 'No se ha podido completar la actualización.';
+    why = t('shell.errorGenerico');
   }
   return { why, raw };
 }
@@ -1206,11 +1227,11 @@ function friendlyUpdateError(err) {
 /** Shows an update failure and offers retry + manual download (never leaves the player stuck). */
 function showUpdateFailure(message) {
   menuStatus.textContent = message;
-  setUpdateStatus('Actualización del launcher sin completar');
+  setUpdateStatus(t('shell.updateSinCompletar'));
   if (updateBar) updateBar.hidden = false;
   if (updateLauncherBtn) {
     updateLauncherBtn.hidden = false;
-    updateLauncherBtn.textContent = 'Reintentar actualización del launcher';
+    updateLauncherBtn.textContent = t('shell.reintentarLauncher');
   }
   if (updateManualBtn) updateManualBtn.hidden = false;
 }
@@ -1225,7 +1246,7 @@ function paintLauncherProgress({ phase, version, downloaded = 0, total = null })
     updateProgress.dataset.indeterminate = '0';
     updateProgress.setAttribute('aria-valuenow', '100');
     if (updateProgressFill) updateProgressFill.style.width = '100%';
-    setUpdateStatus(`Instalando ${label}… la app se reiniciará sola`);
+    setUpdateStatus(t('shell.instalando', { label }));
     return;
   }
 
@@ -1235,10 +1256,10 @@ function paintLauncherProgress({ phase, version, downloaded = 0, total = null })
   if (known) {
     updateProgress.setAttribute('aria-valuenow', String(pct));
     if (updateProgressFill) updateProgressFill.style.width = `${pct}%`;
-    setUpdateStatus(`Descargando ${label}… ${pct}%`);
+    setUpdateStatus(t('shell.descargandoPct', { label, pct }));
   } else {
     updateProgress.removeAttribute('aria-valuenow');
-    setUpdateStatus(`Descargando ${label}… ${(downloaded / 1048576).toFixed(1)} MB`);
+    setUpdateStatus(t('shell.descargandoMb', { label, mb: (downloaded / 1048576).toFixed(1) }));
   }
 }
 
@@ -1254,8 +1275,8 @@ async function installLauncher() {
   if (!isDesktop() || updateBusy) return;
   updateBusy = true;
   if (updateLauncherBtn) updateLauncherBtn.disabled = true;
-  setUpdateStatus(`Actualizando launcher a ${launcherUpdate?.latestVersion || 'la última versión'}… no cierres la app`);
-  menuStatus.textContent = 'Descargando actualización del launcher…';
+  setUpdateStatus(t('shell.actualizandoLauncher', { v: launcherUpdate?.latestVersion || t('shell.ultimaVersion') }));
+  menuStatus.textContent = t('shell.descargandoLauncher');
   let stopProgress = () => {};
   try {
     stopProgress = await onLauncherUpdateProgress(paintLauncherProgress);
@@ -1265,11 +1286,11 @@ async function installLauncher() {
   try {
     const installed = await installLauncherUpdate();
     // On success the app restarts before this line; null means nothing to install.
-    if (installed == null) menuStatus.textContent = 'El launcher ya está al día.';
+    if (installed == null) menuStatus.textContent = t('shell.launcherAlDia');
   } catch (err) {
     const { why, raw } = friendlyUpdateError(err);
     console.warn('installLauncherUpdate', raw);
-    showUpdateFailure(`${why} Puedes reintentarlo o descargar el instalador a mano.`);
+    showUpdateFailure(t('shell.reintentarODescargar', { why }));
   } finally {
     stopProgress();
     hideLauncherProgress();
@@ -1287,24 +1308,24 @@ async function applyUpdates() {
       const refreshed = await refreshUpdates();
       pending = refreshed.pendingContent;
     } catch (err) {
-      menuStatus.textContent = errorText(err);
+      menuStatus.textContent = playerText(errorText(err));
       return;
     }
   }
   if (!pending.length) {
     menuStatus.textContent = launcherUpdate?.updateAvailable
-      ? 'Packs al día. Hay launcher nuevo: usa «Actualizar launcher» arriba.'
-      : 'No hay packs nuevos en Releases.';
+      ? t('shell.packsAlDiaHayLauncher')
+      : t('shell.sinPacksNuevos');
     return;
   }
 
   try {
     const packNotice = await installPendingPacks(pending);
     await refreshUpdates();
-    menuStatus.textContent = packNotice || 'Packs actualizados.';
+    menuStatus.textContent = packNotice || t('shell.packsActualizados');
   } catch (err) {
-    menuStatus.textContent = errorText(err);
-    setUpdateStatus('Fallo al actualizar packs');
+    menuStatus.textContent = playerText(errorText(err));
+    setUpdateStatus(t('shell.falloPacks'));
   }
 }
 
@@ -1316,7 +1337,7 @@ async function openLauncherRelease() {
   } catch {
     window.open(url, '_blank', 'noopener');
   }
-  menuStatus.textContent = 'Se ha abierto la página de descargas: baja el instalador o el ZIP portable de tu sistema.';
+  menuStatus.textContent = t('shell.paginaDescargas');
 }
 
 function isTypingTarget(el) {
@@ -1482,10 +1503,10 @@ initPlayerIg();
 // Fetch catalog first (never blocked by Tauri IPC). Desktop ready / enrich is best-effort.
 const skipBoot = shouldSkipBoot();
 if (skipBoot) {
-  setBootHint('Volviendo al menú…');
+  setBootHint(t('shell.volviendo'));
   bootLog.textContent = 'Restoring menu ..\n';
 } else {
-  setBootHint('Cargando cartuchos…');
+  setBootHint(t('shell.cargandoCartuchos'));
   bootLog.textContent = 'Loading catalog.json ..\n';
 }
 
@@ -1519,7 +1540,7 @@ loadCatalogFromFetch()
       return;
     }
 
-    setBootHint(touchQuery.matches ? 'Toca para saltar' : 'Pulsa Enter o haz clic para saltar');
+    setBootHint(touchQuery.matches ? t('shell.tocaSaltar') : t('shell.pulsaSaltar'));
     return runBoot();
   })
   .catch((err) => {

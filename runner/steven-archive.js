@@ -1,5 +1,6 @@
 // Stable export from the pokeemerald-expansion ROMs (Daily Steven and every room on the same engine).
 import { stevenArchiveIconId, stevenArchiveFrontPath } from './steven-archive-sprites.js';
+import { t } from '../shared/i18n.js';
 
 export const STEVEN_ARCHIVE_FORMAT = 'steven-expansion-v1';
 const MON_BYTES = 216;
@@ -14,11 +15,11 @@ const STAT_LABELS = ['PS', 'Ataque', 'Defensa', 'Velocidad', 'At. Esp.', 'Def. E
 
 export async function verifyStevenArchive(rom, symbols) {
   if (symbols.format !== STEVEN_ARCHIVE_FORMAT || !/^[a-f0-9]{64}$/.test(symbols.romSha256)) {
-    throw new Error('El formato del archivo de este juego no es compatible.');
+    throw new Error(t('runner.stevenArchive.badFormat'));
   }
   const digest = await crypto.subtle.digest('SHA-256', rom);
   const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  if (hash !== symbols.romSha256) throw new Error('Los símbolos del juego no corresponden a esta ROM.');
+  if (hash !== symbols.romSha256) throw new Error(t('runner.stevenArchive.badRom'));
 }
 
 export function readStevenParty(mem, symbols, seed) {

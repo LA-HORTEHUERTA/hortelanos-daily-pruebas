@@ -13,10 +13,11 @@ import { daysOf } from './history.js';
 import { RIVAL_VARIANTS_BY_ROM } from './legacy/rival-variants.js';
 import { declaresRivalVariants, rivalLayout, supportsRivalVariants } from './rival-variant.js';
 import { isPackV2, packForRom } from './pack-v2.js';
+import { t } from '../shared/i18n.js';
 
 /** Cómo se actualiza: en la web se recarga la página; en la app de escritorio, el launcher. */
-export const WEB_UPDATE_HINT = 'Recarga la página para actualizar.';
-export const DESKTOP_UPDATE_HINT = 'Actualiza el launcher cuando puedas.';
+export const WEB_UPDATE_HINT = t('runner.updateWeb');
+export const DESKTOP_UPDATE_HINT = t('runner.updateDesktop');
 
 /**
  * Qué sabe leer el launcher de esta ROM.
@@ -43,12 +44,12 @@ export function warnRomCoverage(reader, symbols, gameName = '', log = console.wa
     if (!symbols) return;
     const c = romCoverage(reader, symbols, manifest);
     const who = gameName ? `${gameName}: ` : '';
-    const sha = c.rom ? c.rom.slice(0, 12) : 'sin hash';
+    const sha = c.rom ? c.rom.slice(0, 12) : 'sin hash'; // i18n-ok: consola
     if (!c.turns) {
-      log(`Historial: ${who}ROM ${sha} sin dirección de gBattleResults (battle-end.js): las victorias se guardarán sin turnos.`);
+      log(`Historial: ${who}ROM ${sha} sin dirección de gBattleResults (battle-end.js): las victorias se guardarán sin turnos.`); // i18n-ok: consola
     }
     if (c.rivalSupported && !c.rival) {
-      log(`Historial: ${who}ROM ${sha} sin tabla de variantes del rival (rival-variant.js): si este daily tiene variantes, los días se guardarán sin ella.`);
+      log(`Historial: ${who}ROM ${sha} sin tabla de variantes del rival (rival-variant.js): si este daily tiene variantes, los días se guardarán sin ella.`); // i18n-ok: consola
     }
   } catch { /* solo es un aviso */ }
 }
@@ -95,10 +96,10 @@ export function coverageWarnings(games, { web = false } = {}) {
   const update = web ? WEB_UPDATE_HINT : DESKTOP_UPDATE_HINT;
   const out = [];
   if (noTurns.length) {
-    out.push(`${noTurns.join(', ')}: el launcher no conoce la versión instalada del juego y guarda las victorias sin el número de turnos (los PS finales sí). ${update}`);
+    out.push(t('runner.noTurns', { games: noTurns.join(', '), update }));
   }
   if (noRival.length) {
-    out.push(`${noRival.join(', ')}: el launcher no conoce la versión instalada del juego y guarda los días sin el sello del rival, así que no cuentan para lo que depende de él. ${update}`);
+    out.push(t('runner.noRival', { games: noRival.join(', '), update }));
   }
   return out;
 }

@@ -1,6 +1,8 @@
 // Aviso «Añadir a pantalla de inicio» (solo táctil): una vez por dispositivo y nunca si ya está instalada.
 // Aquí solo hay decisiones; el aviso lo pinta shell/app.js.
 
+import { t } from '../shared/i18n.js';
+
 export const INSTALL_NOTICE_KEY = 'hortelano:install-notice';
 export const INAPP_NOTICE_KEY = 'hortelano:inapp-notice';
 
@@ -37,13 +39,13 @@ export function installNoticeToShow({ touch, installed, dismissed, platform, inA
 }
 
 // Sin la palabra «instalar» en el texto principal: no es una app que haya que descargar.
-export const INSTALL_MAIN = "Añade Hortelano's Daily a tu pantalla de inicio para entrar con un toque.";
+export const INSTALL_MAIN = t('shell.instalarPrincipal');
 
 // «Instalar aplicación» solo aparece como nombre del botón que hay que pulsar en algunos navegadores Android.
 export const INSTALL_STEPS = {
-  ios: 'Toca Compartir y luego «Añadir a pantalla de inicio».',
-  android: 'Abre el menú ⋮ y toca «Añadir a pantalla de inicio» (en algunos navegadores el botón se llama «Instalar aplicación»).',
+  ios: t('shell.instalarIos'),
+  android: t('shell.instalarAndroid'),
 };
 
 // Navegador integrado (Instagram, Facebook…): no hay «Añadir a pantalla de inicio»; se pide abrir en Chrome o Safari.
-export const INAPP_MAIN = 'Para guardar tu progreso, abre esta página en Chrome o Safari';
+export const INAPP_MAIN = t('shell.instalarInapp');

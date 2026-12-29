@@ -1,4 +1,5 @@
 import { autoFitText } from './fit-text.js';
+import { t } from './i18n.js';
 import { openInstagramProfile, createAvatar } from './player-modal.js';
 import { normalizeInstagram, formatInstagram } from './ranking-client.js';
 
@@ -80,22 +81,22 @@ export function mountProfilePreview(container) {
   const photoBtn = document.createElement('button');
   photoBtn.type = 'button';
   photoBtn.className = 'profile-preview-btn';
-  photoBtn.textContent = 'Elegir foto';
+  photoBtn.textContent = t('ranking.choosePhoto');
   const verifyBtn = document.createElement('button');
   verifyBtn.type = 'button';
   verifyBtn.className = 'profile-preview-btn';
-  verifyBtn.textContent = 'Verificar en Instagram ↗';
+  verifyBtn.textContent = t('ranking.verify');
   actions.append(photoBtn, verifyBtn);
   info.append(name, hint, actions);
   container.append(avatarSlot, info);
 
   function render() {
     avatarSlot.replaceChildren(createAvatar(handle || '?', { size: 'md', src: photo }));
-    name.textContent = handle ? formatInstagram(handle) : '@usuario';
+    name.textContent = handle ? formatInstagram(handle) : t('ranking.userPlaceholder');
     name.classList.toggle('is-empty', !handle);
     hint.textContent = handle
-      ? (photo ? 'Así saldrás en el ranking.' : 'Sin foto: saldrá tu inicial.')
-      : 'Escribe tu @ para ver cómo saldrás.';
+      ? t(photo ? 'ranking.lookPhoto' : 'ranking.lookInitial')
+      : t('ranking.typeHandle');
     verifyBtn.disabled = !handle;
   }
 
@@ -105,8 +106,8 @@ export function mountProfilePreview(container) {
       if (picked) photo = picked;
     } catch (err) {
       hint.textContent = err?.message === 'too_big_input'
-        ? 'Esa imagen pesa demasiado (máx. 30 MB).'
-        : 'No se pudo leer esa imagen. Prueba con un JPG o PNG.';
+        ? t('ranking.photoTooBig')
+        : t('ranking.photoUnreadable');
       return;
     }
     render();

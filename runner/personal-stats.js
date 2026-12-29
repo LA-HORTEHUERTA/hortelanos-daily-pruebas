@@ -11,6 +11,7 @@ import { dexFor, streaksFor, withPendingDay } from './daily-dex.js';
 import { streakReachDates } from './achievements.js';
 import { dailyOnly, historySince } from './history.js';
 import { currentStreaks } from './daily.js';
+import { formatNumber, t } from '../shared/i18n.js';
 
 export const TOP_MONS = 6;
 
@@ -92,9 +93,9 @@ export function personalStats(games, { today }) {
   };
 }
 
-const times = (n) => `${n} ${n === 1 ? 'victoria' : 'victorias'}`;
-/** Media con un decimal y coma. */
-export const formatAverage = (n) => n.toFixed(1).replace('.', ',');
+const times = (n) => t('estadisticas.wins', { n });
+/** Media con un decimal y el separador del idioma. */
+export const formatAverage = (n) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
  * Textos de la vista, sin DOM: bloques { id, title, empty } o { id, title, tiles, mons }. `id` null
@@ -107,30 +108,29 @@ export function statsBlocks(model, { gameId = null, date = (d) => d } = {}) {
   const mons = (list) => list.map((m) => ({ ...m, count: times(m.wins) }));
   const { total } = model;
   if (!total.wins) {
-    return [{ id: null, title: null, empty: 'Aún no hay victorias que contar. ¡A por la primera!' }];
+    return [{ id: null, title: null, empty: t('estadisticas.noneYet') }];
   }
-  const all = [tile(total.wins, 'VICTORIAS')];
-  if (total.bestWinDays) all.push(tile(total.bestWinDays, 'MEJOR RACHA DE DÍAS GANANDO ALGÚN DAILY'));
+  const all = [tile(total.wins, t('estadisticas.winsLabel'))];
+  if (total.bestWinDays) all.push(tile(total.bestWinDays, t('estadisticas.bestWinDays')));
   if (total.bestTurns) {
     const b = total.bestTurns;
-    all.push(tile(b.turns, `MEJOR MARCA EN TURNOS · ${b.gameName.toUpperCase()} · ${date(b.date)}`));
+    all.push(tile(b.turns, t('estadisticas.fewestIn', { name: b.gameName.toUpperCase(), date: date(b.date) })));
   }
-  const blocks = [{ id: null, title: 'ENTRE TODOS', tiles: all, mons: mons(total.mons) }];
+  const blocks = [{ id: null, title: t('estadisticas.all'), tiles: all, mons: mons(total.mons) }];
 
   const g = model.games.find((x) => x.id === gameId);
   if (!g) return blocks;
   const title = g.name.toUpperCase();
   if (!g.wins) {
-    blocks.push({ id: g.id, title, empty: `Aún no hay victorias en ${g.name}. ¡A por la primera!` });
+    blocks.push({ id: g.id, title, empty: t('estadisticas.noneIn', { name: g.name }) });
     return blocks;
   }
-  const since = g.bestWinSince ? ` (DESDE EL ${date(g.bestWinSince)})` : '';
-  const tiles = [tile(g.wins, 'VICTORIAS')];
-  if (g.winStreak) tiles.push(tile(g.winStreak, 'VICTORIAS SEGUIDAS'));
-  if (g.bestWinStreak) tiles.push(tile(g.bestWinStreak, `MEJOR RACHA DE VICTORIAS${since}`));
+  const tiles = [tile(g.wins, t('estadisticas.winsLabel'))];
+  if (g.winStreak) tiles.push(tile(g.winStreak, t('estadisticas.winStreak')));
+  if (g.bestWinStreak) tiles.push(tile(g.bestWinStreak, g.bestWinSince ? t('estadisticas.bestWinStreakSince', { date: date(g.bestWinSince) }) : t('estadisticas.bestWinStreak')));
   if (g.turns) {
-    tiles.push(tile(formatAverage(g.turns.average), `TURNOS DE MEDIA · EN ${times(g.turns.count).toUpperCase()}`));
-    tiles.push(tile(g.turns.best.turns, `MEJOR MARCA EN TURNOS · ${date(g.turns.best.date)}`));
+    tiles.push(tile(formatAverage(g.turns.average), t('estadisticas.average', { n: g.turns.count })));
+    tiles.push(tile(g.turns.best.turns, t('estadisticas.fewest', { date: date(g.turns.best.date) })));
   }
   blocks.push({ id: g.id, title, tiles, mons: mons(g.mons) });
   return blocks;

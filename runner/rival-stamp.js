@@ -10,7 +10,7 @@
 //   papel con borde, a escala entera.
 // - Dibujo (`renderSeal`): necesita un documento con canvas.
 
-import { variantInfo } from './rival-variant.js';
+import { variantInfo, variantLabel } from './rival-variant.js';
 import { frontSpritePath } from './front-sprites.js';
 import { packAssetUrl, packForGame, packForRom } from './pack-v2.js';
 import { trainerStampPic } from './trainer-pics.js';
@@ -59,7 +59,7 @@ export function rivalStampView(day, manifest) {
     }
   }
   // `onCard`: false en las variantes reservadas (`hideOnCard`): salen en el Hall of Fame, nunca en la tarjeta que se comparte.
-  return parts.length ? { id, label: info.label, parts, onCard: !info.hideOnCard } : null;
+  return parts.length ? { id, label: variantLabel(id, info.label), parts, onCard: !info.hideOnCard } : null;
 }
 
 const OUTLINE_MAX = 56; // contorno: casi negro (ningún canal pasa de este valor)
@@ -214,7 +214,7 @@ export async function renderSeal(doc, view, resolveUrl) {
   const images = await loadSealImages(doc, view, resolveUrl);
   const px = images ? sealPixels(images) : null;
   if (!px) {
-    if (images) console.warn(`Sello del rival: ${view.id} no cabe en la placa`);
+    if (images) console.warn(`Sello del rival: ${view.id} no cabe en la placa`); // i18n-ok: consola
     return null;
   }
   const c = canvasOf(doc, px.width, px.height);

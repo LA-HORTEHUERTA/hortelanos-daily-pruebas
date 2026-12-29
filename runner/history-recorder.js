@@ -51,7 +51,7 @@ function withTimeout(promise, ms) {
   let timer;
   return Promise.race([
     promise,
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`sin respuesta en ${ms} ms`)), ms); }),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`sin respuesta en ${ms} ms`)), ms); }), // i18n-ok: error interno, solo consola
   ]).finally(() => clearTimeout(timer));
 }
 

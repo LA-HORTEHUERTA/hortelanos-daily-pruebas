@@ -5,16 +5,20 @@
 import { RIVAL_TEAMS } from './rival-teams-data.js';
 import { frontSpritePath } from './front-sprites.js';
 import { copyText } from '../shell/feedback.js';
-import { lang } from '../shared/i18n.js';
+import { lang, t, tData } from '../shared/i18n.js';
+import { variantLabel } from './rival-variant.js';
 
 export const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']; // orden de Showdown
 const STAT_EN = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
-const STAT_ES = { hp: 'PS', atk: 'Ataque', def: 'Defensa', spa: 'At. Esp.', spd: 'Def. Esp.', spe: 'Velocidad' };
+const STAT_LABEL = {
+  hp: t('rival.statHp'), atk: t('rival.statAtk'), def: t('rival.statDef'),
+  spa: t('rival.statSpa'), spd: t('rival.statSpd'), spe: t('rival.statSpe'),
+};
 // Orden de tipos de la fórmula de Poder Oculto (3.ª y 4.ª generación).
-const HP_TYPES = [
+const HP_TYPES = [ // [inglés, español]: datos, se elige con lang()
   ['Fighting', 'LUCHA'], ['Flying', 'VOLADOR'], ['Poison', 'VENENO'], ['Ground', 'TIERRA'], ['Rock', 'ROCA'],
   ['Bug', 'BICHO'], ['Ghost', 'FANTASMA'], ['Steel', 'ACERO'], ['Fire', 'FUEGO'], ['Water', 'AGUA'],
-  ['Grass', 'PLANTA'], ['Electric', 'ELÉCTRICO'], ['Psychic', 'PSÍQUICO'], ['Ice', 'HIELO'], ['Dragon', 'DRAGÓN'],
+  ['Grass', 'PLANTA'], ['Electric', 'ELÉCTRICO'], ['Psychic', 'PSÍQUICO'], ['Ice', 'HIELO'], ['Dragon', 'DRAGÓN'], // i18n-ok: tipos
   ['Dark', 'SINIESTRO'],
 ];
 const HIDDEN_POWER = 'Hidden Power';
@@ -46,16 +50,16 @@ export function showdownPaste(team) {
   }).join('\n\n')}\n`;
 }
 
-export const evsText = (evs) => STATS.filter((k) => evs[k]).map((k) => `${evs[k]} ${STAT_ES[k]}`).join(' · ') || 'Ninguno';
+export const evsText = (evs) => STATS.filter((k) => evs[k]).map((k) => `${evs[k]} ${STAT_LABEL[k]}`).join(' · ') || t('rival.none');
 
 export function ivsText(ivs) {
-  const other = STATS.filter((k) => ivs[k] !== 31).map((k) => `${STAT_ES[k]} ${ivs[k]}`);
-  return other.length ? `${other.join(' · ')} (el resto, 31)` : '31 en todo';
+  const other = STATS.filter((k) => ivs[k] !== 31).map((k) => `${STAT_LABEL[k]} ${ivs[k]}`);
+  return other.length ? t('rival.ivsRest', { list: other.join(' · ') }) : t('rival.ivsAll');
 }
 
-export const generationText = (gen) => `${gen}.ª generación`;
-export const copiedText = (gen) => `Copiado. En Showdown, elige un formato de ${generationText(gen)}.`;
-export const MANUAL_COPY_TEXT = 'No se pudo copiar. Copia tú el texto marcado.';
+export const generationText = (gen) => t('rival.generation', { gen });
+export const copiedText = (gen) => t('rival.copied', { generation: generationText(gen) });
+export const MANUAL_COPY_TEXT = t('rival.manualCopy');
 
 // --- Pintado ----------------------------------------------------------------------------------
 
@@ -83,17 +87,17 @@ function monCard(doc, mon, spriteSet) {
   const name = element(doc, 'p', 'rival-name', mon.species[lang()]);
   if (mon.gender) {
     const gender = element(doc, 'span', 'rival-gender', mon.gender === 'M' ? ' ♂' : ' ♀');
-    gender.setAttribute('aria-label', mon.gender === 'M' ? ' macho' : ' hembra');
+    gender.setAttribute('aria-label', mon.gender === 'M' ? t('rival.male') : t('rival.female'));
     name.append(gender);
   }
-  title.append(name, element(doc, 'p', 'rival-level', `Nv. ${mon.level}${mon.shiny ? ' · ★ Variocolor' : ''}`));
+  title.append(name, element(doc, 'p', 'rival-level', `${t('rival.level', { n: mon.level })}${mon.shiny ? t('rival.shiny') : ''}`));
   head.append(title);
 
   const facts = element(doc, 'dl', 'rival-facts');
   for (const [term, value] of [
-    ['Objeto', mon.item?.[lang()] ?? 'Ninguno'],
-    ['Habilidad', mon.ability[lang()]],
-    ['Naturaleza', mon.nature[lang()]],
+    [t('rival.item'), mon.item?.[lang()] ?? t('rival.none')],
+    [t('rival.ability'), mon.ability[lang()]],
+    [t('rival.nature'), mon.nature[lang()]],
     ['EVs', evsText(mon.evs)],
     ['IVs', ivsText(mon.ivs)],
   ]) {
@@ -113,7 +117,7 @@ function monCard(doc, mon, spriteSet) {
 /** Fila de «Copiar paste». Si no se puede copiar, deja el texto a la vista y marcado. */
 function copyRow(doc, team, gen, name) {
   const row = element(doc, 'div', 'rival-copy');
-  const button = element(doc, 'button', 'button button-quiet rival-copy-button', 'Copiar paste');
+  const button = element(doc, 'button', 'button button-quiet rival-copy-button', t('rival.copyButton'));
   button.type = 'button';
   const status = element(doc, 'p', 'rival-copy-status');
   status.setAttribute('role', 'status');
@@ -121,7 +125,7 @@ function copyRow(doc, team, gen, name) {
   manual.readOnly = true;
   manual.hidden = true;
   manual.rows = 8;
-  manual.setAttribute('aria-label', `Paste del equipo de ${name}`);
+  manual.setAttribute('aria-label', t('rival.pasteLabel', { name }));
   button.addEventListener('click', async () => {
     const text = showdownPaste(team);
     const select = () => {
@@ -156,20 +160,22 @@ export function mountRivalTeams(root, gameId, spriteSet) {
   if (!root || !data) return;
   const doc = root.ownerDocument;
   const several = data.teams.length > 1;
-  root.querySelector('summary').textContent = several ? 'Equipos posibles del rival' : 'Equipo del rival';
+  root.querySelector('summary').textContent = several ? t('rival.possibleTeams') : t('rival.oneTeam');
   const body = root.querySelector('.rival-body');
   const paint = () => {
     if (!root.open || body.childElementCount) return;
-    if (several) body.append(element(doc, 'p', 'rival-lead', 'Equipos que te pueden tocar. Cuál sale hoy, lo ves en el combate.'));
+    if (several) body.append(element(doc, 'p', 'rival-lead', t('rival.lead')));
     for (const team of data.teams) {
       const section = element(doc, 'section', 'rival-team');
-      section.append(element(doc, 'h3', 'rival-title', team.title));
+      const teamTitle = tData(`rival.title.${team.id}`, variantLabel(team.id, team.title));
+      section.append(element(doc, 'h3', 'rival-title', teamTitle));
       // Con varios grupos nunca salen juntos: cada uno se copia por separado.
       const split = team.groups.length > 1;
-      if (!split) section.append(copyRow(doc, team, data.gen, team.title));
+      if (!split) section.append(copyRow(doc, team, data.gen, teamTitle));
       for (const group of team.groups) {
-        if (group.title) section.append(element(doc, 'h4', 'rival-group', group.title));
-        if (split) section.append(copyRow(doc, { groups: [group] }, data.gen, `${team.title} (${group.title})`));
+        const groupTitle = group.title && variantLabel(group.variant, group.title);
+        if (groupTitle) section.append(element(doc, 'h4', 'rival-group', groupTitle));
+        if (split) section.append(copyRow(doc, { groups: [group] }, data.gen, `${teamTitle} (${groupTitle})`));
         const list = element(doc, 'ul', 'rival-mons');
         list.append(...group.pokemon.map((mon) => monCard(doc, mon, spriteSet)));
         section.append(list);

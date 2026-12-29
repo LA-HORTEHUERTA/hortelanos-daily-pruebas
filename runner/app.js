@@ -35,7 +35,7 @@ import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { archiveCacheKey, dropOldArchiveCaches, isFromPreviousRom, previousRomText } from './archive-origin.js';
 import { teamView } from './history-view.js';
 import { summaryInLang } from './names-es.js';
-import { applyI18n } from '../shared/i18n.js';
+import { applyI18n, t, tData } from '../shared/i18n.js';
 import { mountLangSwitch } from '../shared/lang-switch.js';
 import { mountRivalTeams } from './rival-teams.js';
 import { spindaPixels } from './sprite-variant.js';
@@ -196,13 +196,16 @@ function applyVolume() {
   }
 }
 
+// Nombre del rival en pantalla (el del manifiesto, o su nombre en inglés).
+const bossName = () => tData(`runner.boss.${manifest.id}`, manifest.client.bossLabel);
+
 function megabytes(n) {
   return (n / 1048576).toFixed(1);
 }
 
 function checkBrowser() {
   if (typeof WebAssembly !== 'object' || typeof DecompressionStream !== 'function') {
-    throw new Error('Este navegador no puede ejecutar el juego. Usa Chrome, Edge, Firefox o Safari reciente.');
+    throw new Error(t('runner.badBrowser'));
   }
 }
 
@@ -386,7 +389,7 @@ function renderTitle() {
   ui.winStreak.textContent = winStreak;
   ui.dayStreak.textContent = dayStreak;
 
-  const boss = manifest.client.bossLabel;
+  const boss = bossName();
   const mode = practiceSeed ? MODE_DAILY : selectedMode; // la práctica es siempre daily
   const status = practiceSeed ? STATUS.FREE : statusFor(mode, titleDate);
   // Daily: las stats de siempre. Otros modos: su intento del historial.
@@ -396,10 +399,12 @@ function renderTitle() {
   ui.played.hidden = !ui.play.hidden;
   ui.practiceNote.hidden = !practiceSeed;
   if (!ui.played.hidden) {
-    const label = mode === MODE_DAILY ? '' : ' en modo llorón';
-    if (!result) ui.playedResult.textContent = `Tu intento${label} está en curso.`;
-    else if (mode === MODE_DAILY) ui.playedResult.textContent = result === 'won' ? `¡Hoy has derrotado a ${boss}!` : `${boss} ha ganado hoy.`;
-    else ui.playedResult.textContent = result === 'won' ? `¡Hoy has derrotado a ${boss}${label}!` : `${boss} ha ganado hoy${label}.`;
+    const daily = mode === MODE_DAILY;
+    let text;
+    if (!result) text = t(daily ? 'runner.attemptPending' : 'runner.attemptPendingLloron');
+    else if (result === 'won') text = t(daily ? 'runner.wonToday' : 'runner.wonTodayLloron', { boss });
+    else text = t(daily ? 'runner.lostToday' : 'runner.lostTodayLloron', { boss });
+    ui.playedResult.textContent = text;
   }
   // Tarjeta para compartir: solo si hoy es una victoria con equipo guardado.
   ui.shareCard.hidden = !(result === 'won' && todayCardEntry());
@@ -446,7 +451,7 @@ async function showDownloadNote() {
   if (ui.play.hidden || !needsDownloadNote({ touch: touchQuery.matches, downloaded })) return;
   const bytes = await measureDownload(gameFileUrls(packBase, manifest.rom.path));
   if (token !== downloadNoteToken || !bytes || ui.play.hidden) return;
-  ui.downloadNote.textContent = `Primera descarga: ${formatMegabytes(bytes)}`;
+  ui.downloadNote.textContent = t('runner.firstDownload', { size: formatMegabytes(bytes) });
   ui.downloadNote.hidden = false;
 }
 
@@ -469,7 +474,7 @@ function todayCardEntry(mode = practiceSeed ? MODE_DAILY : selectedMode) {
 async function openShareCard(mode) {
   if (!todayCardEntry(mode)) return;
   ui.cardPreview.replaceChildren();
-  ui.cardStatus.textContent = 'Dibujando…';
+  ui.cardStatus.textContent = t('runner.drawing');
   ui.cardSave.disabled = true;
   ui.cardShare.hidden = true;
   ui.cardCopy.hidden = true;
@@ -504,7 +509,7 @@ async function openShareCard(mode) {
     cardShareData = data;
     ui.cardShare.hidden = !data;
   } catch (err) {
-    ui.cardStatus.textContent = `No se pudo dibujar la tarjeta: ${err?.message || err}`;
+    ui.cardStatus.textContent = t('runner.cardFailed', { error: err?.message || err });
   }
 }
 
@@ -567,7 +572,7 @@ function updateCountdown() {
     }
     return;
   }
-  if (!ui.played.hidden) ui.playedNext.textContent = `Próximo combate en ${formatTime(msUntilTomorrow())}`;
+  if (!ui.played.hidden) ui.playedNext.textContent = t('runner.nextBattle', { time: formatTime(msUntilTomorrow()) });
 }
 setInterval(() => {
   if (countdownReady({ state: app.dataset.state, stats, manifest })) updateCountdown();
@@ -582,7 +587,7 @@ async function startRun() {
     stopEmulator();
     ui.speedNote.hidden = true;
     setState('loading');
-    ui.loadingText.textContent = 'Descargando el juego';
+    ui.loadingText.textContent = t('runner.loadingDownload');
     ui.loadingDetail.textContent = '';
     const files = await loadGameFiles(packBase, manifest.rom.path, (loaded, total) => {
       ui.meter.style.width = total ? `${Math.min(100, (loaded / total) * 100)}%` : '50%';
@@ -611,7 +616,7 @@ async function startRun() {
         mode: runMode,
       });
 
-    ui.loadingText.textContent = 'Iniciando el emulador';
+    ui.loadingText.textContent = t('runner.loadingEmulator');
     ui.loadingDetail.textContent = '';
     ui.meter.style.width = '100%';
 
@@ -657,7 +662,7 @@ async function startRun() {
   } catch (err) {
     console.error(err);
     stopEmulator();
-    const hint = err instanceof TypeError ? ' Comprueba tu conexión e inténtalo de nuevo.' : '';
+    const hint = err instanceof TypeError ? t('runner.checkConnection') : '';
     ui.errorText.textContent = `${err?.message || err}${hint}`;
     setState('error');
   } finally {
@@ -720,7 +725,7 @@ function watchGame() {
   if (!modeMatches(runMode, status.mode)) {
     if (!modeWarned) {
       modeWarned = true;
-      console.warn(`La ROM ha usado otro modo (${status.mode}) que el pedido (${runMode}); el resultado no se registra.`);
+      console.warn(`La ROM ha usado otro modo (${status.mode}) que el pedido (${runMode}); el resultado no se registra.`); // i18n-ok: consola
     }
     if (status.phase === PHASE.FINISHED) endDailyGame(1000);
     return;
@@ -829,6 +834,8 @@ function syncArchiveDateBounds() {
   if (!ui.archiveDate.value || ui.archiveDate.value > latest) ui.archiveDate.value = latest;
 }
 
+const STAT_KEYS = ['runner.statHp', 'runner.statAtk', 'runner.statDef', 'runner.statSpe', 'runner.statSpa', 'runner.statSpd'];
+
 function archiveTip(mon) {
   const tip = document.createElement('div');
   tip.className = 'archive-tip';
@@ -841,12 +848,13 @@ function archiveTip(mon) {
 
   const meta = document.createElement('p');
   meta.className = 'archive-tip-meta';
-  meta.textContent = `Nv. ${mon.level} · ${mon.nature} · ${mon.ability} · ${mon.heldItem}`;
+  meta.textContent = `${t('runner.level', { n: mon.level })} · ${mon.nature} · ${mon.ability} · ${mon.heldItem}`;
   tip.appendChild(meta);
 
   const tipStats = document.createElement('dl');
   tipStats.className = 'archive-tip-stats';
-  mon.statLabels.forEach((label, i) => {
+  // Por posición y no `mon.statLabels`: las fichas guardadas en la caché vienen en español.
+  STAT_KEYS.map((key) => t(key)).forEach((label, i) => {
     const dt = document.createElement('dt');
     dt.textContent = label;
     const dd = document.createElement('dd');
@@ -875,8 +883,8 @@ function archiveSpriteFallback() {
   const placeholder = document.createElement('span');
   placeholder.className = 'archive-mon-sprite archive-mon-sprite-placeholder';
   placeholder.setAttribute('role', 'img');
-  placeholder.setAttribute('aria-label', 'Icono no disponible');
-  placeholder.title = 'Icono no disponible';
+  placeholder.setAttribute('aria-label', t('runner.noIcon'));
+  placeholder.title = t('runner.noIcon');
   placeholder.textContent = '—';
   return placeholder;
 }
@@ -922,7 +930,7 @@ function renderArchiveTeam(party) {
     if (legendaryIds.has(mon.species)) {
       const tag = document.createElement('span');
       tag.className = 'archive-mon-tag';
-      tag.textContent = 'Legendario';
+      tag.textContent = t('runner.legendary');
       li.appendChild(tag);
     }
     return li;
@@ -968,8 +976,8 @@ function renderSavedTeam(team) {
     const meta = document.createElement('p');
     meta.className = 'archive-tip-meta';
     meta.textContent = [
-      Number.isInteger(mon.level) ? `Nv. ${mon.level}` : null,
-      mon.item === false ? 'Sin objeto' : mon.item,
+      Number.isInteger(mon.level) ? t('runner.level', { n: mon.level }) : null,
+      mon.item === false ? t('runner.noItem') : mon.item,
     ].filter(Boolean).join(' · ');
     const moves = document.createElement('ol');
     moves.className = 'archive-tip-moves';
@@ -995,7 +1003,7 @@ async function showArchivePreview() {
     ui.archiveFight.disabled = true;
     ui.archiveTeam.hidden = true;
     ui.archiveStatus.hidden = false;
-    ui.archiveStatus.textContent = 'Elige una fecha hasta ayer. El equipo de hoy solo está en el emulador.';
+    ui.archiveStatus.textContent = t('runner.pickDate');
     return;
   }
 
@@ -1014,7 +1022,7 @@ async function showArchivePreview() {
   }
 
   archiveSeed = dailySeed(date);
-  const statusText = `Equipo del ${date} · práctica (no cuenta para el diario). Pasa el ratón por un Pokémon para ver el summary.`;
+  const statusText = t('runner.archiveStatus', { date });
   const cached = peekArchiveParty(archiveSeed);
   if (cached) {
     renderArchiveTeam(cached);
@@ -1024,7 +1032,7 @@ async function showArchivePreview() {
   }
 
   ui.archiveTeam.hidden = true;
-  ui.archiveStatus.textContent = 'Generando el equipo en la ROM…';
+  ui.archiveStatus.textContent = t('runner.generating');
   ui.archivePreview.disabled = true;
   try {
     const party = await loadArchiveParty(archiveSeed);
@@ -1036,7 +1044,7 @@ async function showArchivePreview() {
     if (requestId !== archiveRequest) return;
     console.error(err);
     if (isExpansionGame()) {
-      ui.archiveStatus.textContent = `No se pudo recuperar el equipo. ${err?.message || err}`;
+      ui.archiveStatus.textContent = t('runner.teamFailed', { error: err?.message || err });
       return;
     }
     const speciesOnly = previewTeamForSeed(archiveSeed, gameId).map((m) => ({
@@ -1047,7 +1055,6 @@ async function showArchivePreview() {
       ability: '—',
       heldItem: '—',
       stats: [0, 0, 0, 0, 0, 0],
-      statLabels: ['PS', 'Ataque', 'Defensa', 'Velocidad', 'At. Esp.', 'Def. Esp.'],
       moves: [],
       ivs: [],
       evs: [],
@@ -1055,7 +1062,7 @@ async function showArchivePreview() {
     }));
     renderArchiveTeam(speciesOnly);
     ui.archiveFight.disabled = false;
-    ui.archiveStatus.textContent = `No se pudo leer el summary completo (${err?.message || err}). Mostrando especies.`;
+    ui.archiveStatus.textContent = t('runner.summaryFailed', { error: err?.message || err });
   } finally {
     if (requestId === archiveRequest) ui.archivePreview.disabled = false;
   }
@@ -1094,7 +1101,7 @@ async function initArchive() {
   if (isSteven && manifest?.archive?.format !== STEVEN_ARCHIVE_FORMAT) return;
   try {
     const found = await findArchiveSymbols();
-    if (!found) throw new Error('sin archive');
+    if (!found) throw new Error('sin archive'); // i18n-ok: interno, no se enseña
     archiveSince = (await getCatalogGame(gameId))?.archiveSince ?? null;
     const cacheKey = archiveCacheKey(manifest, found.symbols);
     dropOldArchiveCaches(gameId, cacheKey);
@@ -1181,7 +1188,7 @@ function showVolume() {
   if (ui.volume) ui.volume.value = String(volume);
   if (ui.volumeValue) ui.volumeValue.textContent = String(volume);
   ui.sound.setAttribute('aria-pressed', String(silent));
-  if (touchQuery.matches) ui.sound.setAttribute('aria-label', silent ? 'Activar sonido' : 'Silenciar');
+  if (touchQuery.matches) ui.sound.setAttribute('aria-label', t(silent ? 'runner.soundOn' : 'runner.soundOff'));
   const on = ui.sound.querySelector('.icon-sound-on');
   const off = ui.sound.querySelector('.icon-sound-off');
   if (on) on.hidden = silent;
@@ -1193,8 +1200,8 @@ function showFullscreen() {
   $('console').classList.toggle('is-fs', active);
   document.documentElement.classList.toggle('fs-lock', pseudoFullscreen);
   const label = $('fs-label');
-  if (label) label.textContent = active ? 'Salir' : 'Pantalla completa';
-  ui.fullscreen.setAttribute('aria-label', active ? 'Salir de pantalla completa' : 'Pantalla completa');
+  if (label) label.textContent = t(active ? 'runner.fullscreenExitShort' : 'runner.fullscreen');
+  ui.fullscreen.setAttribute('aria-label', t(active ? 'runner.fullscreenExit' : 'runner.fullscreen'));
   const enter = ui.fullscreen.querySelector('.icon-fs-enter');
   const exit = ui.fullscreen.querySelector('.icon-fs-exit');
   if (enter) enter.hidden = active;
@@ -1253,9 +1260,9 @@ onClick(ui.cardSave, async () => {
   if (!cardCanvas || !cardFile) return;
   try {
     await downloadCard(cardCanvas, cardFile);
-    ui.cardStatus.textContent = `Guardada: ${cardFile}.`;
+    ui.cardStatus.textContent = t('runner.cardSaved', { file: cardFile });
   } catch (err) {
-    ui.cardStatus.textContent = `No se pudo guardar: ${err?.message || err}`;
+    ui.cardStatus.textContent = t('runner.saveFailed', { error: err?.message || err });
   }
 });
 
@@ -1348,7 +1355,7 @@ dpad.addEventListener('lostpointercapture', () => setDirection(null));
 async function boot() {
   packBase = new URL(`../games/${gameId}/`, import.meta.url).href;
   const res = await fetch(new URL('game.manifest.json', packBase));
-  if (!res.ok) throw new Error(`No se encontró el pack «${gameId}».`);
+  if (!res.ok) throw new Error(t('runner.noPack', { id: gameId }));
   manifest = await res.json();
 
   const compat = checkGameCompat(manifest, await getLauncherVersion());
@@ -1424,7 +1431,7 @@ async function boot() {
   ui.gameTitle.textContent = manifest.name;
   document.title = `${manifest.name} · Hortelano's Daily`;
   ui.bossSprite.src = new URL(manifest.client.titleAsset, packBase).href;
-  ui.bossSprite.alt = manifest.client.bossLabel;
+  ui.bossSprite.alt = bossName();
   mountRivalTeams($('rival-teams'), gameId, manifest.archive?.spriteSet);
 
   renderTitle();

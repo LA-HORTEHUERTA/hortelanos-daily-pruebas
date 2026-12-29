@@ -3390,3 +3390,6 @@ body {
   .lang-anchor { width: min(100%, 760px); }
   .lang-anchor .lang-note { max-width: 200px; }
 }
+
+/* «Achievements» no cabe en su pestaña a 320 px con el margen normal. */
+html[lang="en"] .hof-view { padding-inline: 6px; }

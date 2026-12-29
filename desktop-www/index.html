@@ -20,6 +20,14 @@
   <link rel="canonical" href="shell/">
 </head>
 <body>
-  <p><a href="shell/">Entrar a Hortelano's Daily</a></p>
+  <p><a href="shell/" id="enter">Entrar a Hortelano's Daily</a></p>
+  <script>
+    try {
+      if (localStorage.getItem('hortelano:lang') === 'en') {
+        document.documentElement.lang = 'en';
+        document.getElementById('enter').textContent = "Enter Hortelano's Daily";
+      }
+    } catch { /* sin almacenamiento */ }
+  </script>
 </body>
 </html>

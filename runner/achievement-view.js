@@ -13,6 +13,7 @@ import { ACHIEVEMENTS, buildContext, evaluateAll } from './achievements.js';
 import { visibleVariantIds } from './rival-variant.js';
 import { rivalStampView } from './rival-stamp.js';
 import { trainerPicFor } from './trainer-pics.js';
+import { t as tr } from '../shared/i18n.js';
 
 /** Familia → icono (ruta relativa a runner/). `winsIn` y `variants` se resuelven por daily. */
 export const ACHIEVEMENT_ICONS = {
@@ -57,13 +58,13 @@ export const ACHIEVEMENT_ICONS_33 = {
 
 /** Textos de lo que aún no se ve (el número de un nivel oculto nunca sale). Viven aquí, no en la pantalla. */
 export const HIDDEN_LABEL = '???';
-export const NEXT_HIDDEN_TEXT = `Siguiente: ${HIDDEN_LABEL}`;
+export const NEXT_HIDDEN_TEXT = tr('logros.next', { label: HIDDEN_LABEL });
 
-export const TIER_NAMES = { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', master: 'Maestro' };
+export const TIER_NAMES = { bronze: tr('logros.bronze'), silver: tr('logros.silver'), gold: tr('logros.gold'), master: tr('logros.master') };
 
 /** «Bronce: 10 (conseguido)». Un nivel oculto nunca enseña su número: sale HIDDEN_LABEL. */
 function levelText(t) {
-  return `${TIER_NAMES[t.tier]}: ${t.n == null ? HIDDEN_LABEL : t.n}${t.done ? ' (conseguido)' : ''}`;
+  return `${TIER_NAMES[t.tier]}: ${t.n == null ? HIDDEN_LABEL : t.n}${t.done ? tr('logros.levelDone') : ''}`;
 }
 
 /** Texto del tooltip del ratón (atributo title) de una celda: descripción y niveles, uno por línea. */
@@ -88,7 +89,7 @@ export function stampDetail(cell) {
   let progress = null;
   if (!cell.done) {
     if (cell.nextHidden) progress = NEXT_HIDDEN_TEXT;
-    else if (cell.bar && cell.bar.target > 0) progress = `Progreso: ${cell.bar.value}/${cell.bar.target}`;
+    else if (cell.bar && cell.bar.target > 0) progress = tr('logros.progress', { value: cell.bar.value, target: cell.bar.target });
   }
   return { name: cell.name, desc: cell.desc ?? '', done: Boolean(cell.done), date: cell.done ? cell.date ?? null : null, progress, levels };
 }
@@ -179,7 +180,7 @@ function buildCell(def, subject, entries) {
 export function stampsView(games, histories, { today, table = ACHIEVEMENTS } = {}) {
   const ctx = buildContext(games, histories, today ? { today } : undefined);
   const all = evaluateAll(ctx, table);
-  const global = { id: 'global', title: 'GENERALES', cells: [] };
+  const global = { id: 'global', title: tr('logros.general'), cells: [] };
   const perGame = new Map(ctx.games.map((g) => [g.id, { id: g.id, title: g.name, cells: [] }]));
   for (const def of table) {
     if (EXCLUDED.has(def.family)) continue;
@@ -203,7 +204,7 @@ export function stampsView(games, histories, { today, table = ACHIEVEMENTS } = {
 /** «Cuentan desde el 13/12» a partir de 'YYYY-MM-DD'. */
 export function sinceLabel(since) {
   const [, m, d] = String(since).split('-').map(Number);
-  return `Cuentan desde el ${d}/${m}`;
+  return tr('logros.since', { d, m });
 }
 
 /**
@@ -232,6 +233,6 @@ export function newAchievements(seenRaw, doneKeys, hasHistory) {
 /** Texto del aviso de logros nuevos, o null si no hay nada que avisar. */
 export function noticeText({ count, first }) {
   if (!(count > 0)) return null;
-  if (first) return `Logros calculados desde tu historial: ${count} ${count === 1 ? 'nuevo' : 'nuevos'}.`;
-  return `${count} ${count === 1 ? 'logro nuevo' : 'logros nuevos'} desde la última vez.`;
+  if (first) return tr('logros.noticeFirst', { count });
+  return tr('logros.notice', { count });
 }

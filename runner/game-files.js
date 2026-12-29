@@ -1,5 +1,7 @@
 // Descarga ROM + núcleo mGBA una vez por pack y los cachea en memoria.
 
+import { t } from '../shared/i18n.js';
+
 const CORE = {
   coreJs: new URL('./vendor/mgba_libretro.js', import.meta.url).href,
   coreWasm: new URL('./vendor/mgba_libretro.wasm', import.meta.url).href,
@@ -38,7 +40,7 @@ async function download(base, romRelPath, onProgress) {
   const responses = await Promise.all(
     Object.values(urls).map(async (url) => {
       const res = await fetch(url);
-      if (!res.ok) throw new Error(`No se pudo descargar ${url} (HTTP ${res.status}).`);
+      if (!res.ok) throw new Error(t('runner.downloadFailed', { url, status: res.status }));
       return res;
     }),
   );

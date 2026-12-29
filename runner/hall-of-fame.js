@@ -21,6 +21,7 @@ import { rivalStampView } from './rival-stamp.js';
 import { dailyOnly, daysOf, historySince, normalizeFinal } from './history.js';
 import { MODE_DAILY, normalizeMode } from './game-mode.js';
 import { coverageWarnings } from './rom-coverage.js';
+import { t } from '../shared/i18n.js';
 
 /**
  * @param {object} history  historial normalizado (normalizeHistory)
@@ -82,10 +83,10 @@ export function readWarnings(games, { web = false } = {}) {
   const disk = games.filter((g) => !g.blocked && g.diskError);
   const names = (list) => list.map((g) => g.name).join(', ');
   if (newer.length) {
-    out.push(`El historial de ${names(newer)} es de una versión más nueva del launcher: no se muestra ni se ha cambiado nada. ${web ? 'Recarga la página para verlo.' : 'Actualiza el launcher para verlo.'}`);
+    out.push(t(web ? 'estadisticas.warnNewerWeb' : 'estadisticas.warnNewerDesktop', { names: names(newer) }));
   }
   if (disk.length) {
-    out.push(`No se ha podido leer la copia en disco de ${names(disk)}: se muestra solo lo guardado en este launcher y puede faltar algún día.`);
+    out.push(t('estadisticas.warnDisk', { names: names(disk) }));
   }
   // ROM instalada que el launcher no conoce (sin turnos o sin variante del rival): rom-coverage.js.
   out.push(...coverageWarnings(games.filter((g) => !g.blocked), { web }));

@@ -17,7 +17,7 @@ const args = process.argv.slice(2);
 const only = args.includes('--solo') ? args[args.indexOf('--solo') + 1].split(',') : null;
 
 // Claves que se montan en ejecución (p. ej. `shell.blurb.${id}`): aquí su principio.
-const DYNAMIC_PREFIXES = [];
+const DYNAMIC_PREFIXES = ['shell.blurb.', 'shell.boss.', 'rival.boss.', 'rival.variant.', 'rival.title.', 'logros.variant.', 'runner.boss.', 'runner.stevenArchive.'];
 
 // La configuración regional va por locale()/formatDate de shared/i18n.js: un 'es-ES' cuenta como español.
 // Datos, no textos de la interfaz (o los traduce runner/names-es.js).
@@ -27,7 +27,7 @@ const DATA_FILES = [
   /^runner\/steven-archive\.js$/, // naturalezas y estadísticas como vienen de la ROM: summaryInLang
 ];
 // Palabras que pueden llevar tilde en inglés, y nombres propios.
-const ALLOWED_WORDS = /Pokémon|Pokédex|Pokéathlon|Pokéball|Poké|Flabébé/g;
+const ALLOWED_WORDS = /Pokémon|Pokédex|Pokéathlon|Pokéball|Poké|Flabébé/gi;
 
 const failures = [];
 const fail = (where, message) => failures.push({ where, message: `${where}: ${message}` });
@@ -213,6 +213,22 @@ for (const path of htmlFiles) {
         fail(path, `${key}: el texto del HTML no es el del diccionario en español`);
       }
       translated.add(after);
+    }
+    // data-i18n-lead: el texto que va delante de un hijo (lo pone shell/app.js).
+    const lead = attribute(tag, 'data-i18n-lead');
+    if (lead !== undefined) {
+      use(path, lead);
+      if (flat(html.slice(after, html.indexOf('<', after))) !== flat(spanish(lead) ?? '')) fail(path, `${lead}: el texto del HTML no es el del diccionario en español`);
+      translated.add(after);
+    }
+    // data-i18n-in="clase:clave": el texto del hijo con esa clase (lo pone shell/app.js).
+    const [inClass, inKey] = (attribute(tag, 'data-i18n-in') ?? '').split(':');
+    if (inKey) {
+      use(path, inKey);
+      const child = new RegExp(`<[\\w-]+ class="${inClass}">`).exec(html.slice(after));
+      const from = child ? after + child.index + child[0].length : -1;
+      if (from < 0 || flat(html.slice(from, html.indexOf('<', from))) !== flat(spanish(inKey) ?? '')) fail(path, `${inKey}: el texto del HTML no es el del diccionario en español`);
+      else translated.add(from);
     }
     const covered = new Map((attribute(tag, 'data-i18n-attr') ?? '').split(';').filter(Boolean)
       .map((pair) => pair.split(':').map((s) => s.trim())));

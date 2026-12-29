@@ -23,6 +23,8 @@ import { createProgressStore, gamesFromCatalog } from './progress-store.js';
 import { isPackV2 } from '../runner/pack-v2.js';
 import { loadPackV2 } from '../runner/pack-loader.js';
 import { prefetchNames, useNamesDisk } from '../runner/names-cache.js';
+import { bossName } from '../runner/rival-variant.js';
+import { formatDate, lang, t } from '../shared/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const runnerBase = new URL('../runner/', import.meta.url);
@@ -49,9 +51,12 @@ let openSeq = 0;
 // Qué logros ya se habían visto (solo estado de interfaz, no es progreso): para avisar de los nuevos.
 const SEEN_KEY = 'hortelano:achievements:seen';
 
-const dateFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const shortFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
-const prettyDate = (date, fmt = dateFmt) => fmt.format(new Date(`${date}T12:00:00`)).toUpperCase();
+const dateFmt = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
+const shortFmt = { day: 'numeric', month: 'short', year: 'numeric' };
+const plainDate = (date, fmt = shortFmt) => formatDate(new Date(`${date}T12:00:00`), fmt);
+const prettyDate = (date, fmt = dateFmt) => plainDate(date, fmt).toUpperCase();
+// Fecha dentro de una frase: en español en minúsculas; en inglés el mes lleva mayúscula.
+const sentenceDate = (date) => (lang() === 'es' ? plainDate(date).toLowerCase() : plainDate(date));
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -109,7 +114,7 @@ function sealThumb(view) {
 }
 
 function boss(game) {
-  return (game.boss || game.manifest?.client?.bossLabel || '').toUpperCase();
+  return (bossName(game.boss || game.manifest?.client?.bossLabel) || '').toUpperCase();
 }
 
 function renderTabs() {
@@ -127,11 +132,9 @@ function renderTabs() {
 function renderNote(hof) {
   const parts = [];
   parts.push(hof.since
-    ? `Solo cuentan las victorias desde el ${prettyDate(hof.since, shortFmt).toLowerCase()}, cuando el launcher empezó a guardar el equipo de cada día.`
-    : 'Solo cuentan las victorias desde que el launcher guarda el equipo de cada día.');
-  if (hof.withoutTeam > 0) {
-    parts.push(`Tus contadores suman ${hof.countedWins} ${hof.countedWins === 1 ? 'victoria' : 'victorias'}: ${hof.withoutTeam === 1 ? 'la que no sale aquí no tiene' : `las ${hof.withoutTeam} que no salen aquí no tienen`} equipo registrado.`);
-  }
+    ? t('estadisticas.onlyWinsSince', { date: sentenceDate(hof.since) })
+    : t('estadisticas.onlyWins'));
+  if (hof.withoutTeam > 0) parts.push(t('estadisticas.withoutTeam', { total: hof.countedWins, n: hof.withoutTeam }));
   ui.note.textContent = parts.join(' ');
 }
 
@@ -140,7 +143,7 @@ function renderList(game, hof) {
   ui.list.hidden = false;
   ui.detail.hidden = true;
   if (!hof.entries.length) {
-    ui.list.append(el('p', 'hof-empty', `Aún no hay victorias contra ${boss(game) || game.name} con equipo guardado.`));
+    ui.list.append(el('p', 'hof-empty', t('estadisticas.noWinsVs', { name: boss(game) || game.name })));
     return;
   }
   for (const entry of hof.entries) {
@@ -148,12 +151,12 @@ function renderList(game, hof) {
     row.type = 'button';
     const head = el('div', 'hof-entry-head');
     head.append(el('span', 'hof-entry-date', prettyDate(entry.date)));
-    if (entry.firstWin) head.append(el('span', 'hof-badge', `1.ª VICTORIA CONTRA ${boss(game)}`));
+    if (entry.firstWin) head.append(el('span', 'hof-badge', t('estadisticas.firstWinBadge', { boss: boss(game) })));
     if (entry.rival) head.append(sealThumb(entry.rival));
     row.append(head);
     const team = el('div', 'hof-entry-team');
     if (entry.team) for (const mon of entry.team) team.append(spriteNode(mon, 1));
-    else team.append(el('span', 'hof-empty', 'Sin equipo registrado'));
+    else team.append(el('span', 'hof-empty', t('estadisticas.noTeam')));
     row.append(team);
     row.addEventListener('click', () => { state.entry = entry; render(); });
     ui.list.append(row);
@@ -165,7 +168,7 @@ function renderDetail(game, entry) {
   ui.detail.hidden = false;
   ui.detail.replaceChildren();
   const bar = el('div', 'hof-detail-bar');
-  const back = el('button', 'hof-button', '◀ VOLVER');
+  const back = el('button', 'hof-button', t('estadisticas.back'));
   back.type = 'button';
   back.addEventListener('click', () => { state.entry = null; render(); });
   bar.append(back);
@@ -180,7 +183,7 @@ function renderDetail(game, entry) {
     title.append(img);
   }
   title.append(el('span', 'hof-entry-date', prettyDate(entry.date)));
-  if (entry.firstWin) title.append(el('span', 'hof-badge', `1.ª VICTORIA CONTRA ${boss(game)}`));
+  if (entry.firstWin) title.append(el('span', 'hof-badge', t('estadisticas.firstWinBadge', { boss: boss(game) })));
   bar.append(title);
   ui.detail.append(bar);
 
@@ -191,8 +194,8 @@ function renderDetail(game, entry) {
     const info = el('div', 'hof-mon-info');
     const name = el('h3', 'hof-mon-name', mon.species);
     info.append(name);
-    info.append(el('p', 'hof-mon-level', Number.isInteger(mon.level) ? `Nv. ${mon.level}` : 'Nv. ?'));
-    info.append(el('p', 'hof-mon-item', mon.item === false ? 'Sin objeto' : (mon.item || 'Objeto desconocido')));
+    info.append(el('p', 'hof-mon-level', t('estadisticas.level', { n: Number.isInteger(mon.level) ? mon.level : '?' })));
+    info.append(el('p', 'hof-mon-item', mon.item === false ? t('estadisticas.noItem') : (mon.item || t('estadisticas.unknownItem'))));
     const moves = el('ul', 'hof-mon-moves');
     const list = mon.moves || [];
     for (let i = 0; i < 4; i += 1) moves.append(el('li', null, list[i] || '—'));
@@ -203,7 +206,7 @@ function renderDetail(game, entry) {
   ui.detail.append(grid);
 
   const share = el('div', 'hof-share');
-  const make = el('button', 'hof-button hof-button-primary', 'TARJETA PARA COMPARTIR');
+  const make = el('button', 'hof-button hof-button-primary', t('tarjeta.make'));
   make.type = 'button';
   const status = el('p', 'hof-share-status');
   status.setAttribute('role', 'status');
@@ -215,36 +218,36 @@ function renderDetail(game, entry) {
 
 async function showCard(game, entry, preview, status, button) {
   const model = cardModel(entry, { game: { id: game.id, name: game.name, boss: boss(game) }, instagram: loadInstagram(), final: winFinal(state.data[game.id]?.history, entry.date, entry.mode) });
-  if (!model) { status.textContent = 'Esta victoria no tiene equipo guardado.'; return; }
+  if (!model) { status.textContent = t('tarjeta.noTeam'); return; }
   button.disabled = true;
-  status.textContent = 'Dibujando…';
+  status.textContent = t('tarjeta.drawing');
   try {
     const canvas = await renderShareCard(model, { doc: document, resolveUrl: spriteUrl });
     canvas.className = 'hof-card-canvas';
     canvas.style.width = `${CARD_W}px`;
     canvas.style.height = `${CARD_H}px`;
-    const save = el('button', 'hof-button hof-button-primary', 'GUARDAR PNG');
+    const save = el('button', 'hof-button hof-button-primary', t('tarjeta.save'));
     save.type = 'button';
     save.addEventListener('click', async () => {
       try {
         await downloadCard(canvas, model.filename);
-        status.textContent = `Guardada: ${model.filename}${isDesktop() ? ' (en Descargas)' : ''}.`;
+        status.textContent = t(isDesktop() ? 'tarjeta.savedDownloads' : 'tarjeta.saved', { file: model.filename });
       } catch (err) {
-        status.textContent = `No se pudo guardar: ${errorText(err)}`;
+        status.textContent = t('tarjeta.saveError', { error: errorText(err) });
       }
     });
     // El PNG se prepara ya: al pulsar, el menú del móvil tiene que abrirse sin esperas.
     const data = await prepareShare(canvas, { filename: model.filename, text: shareText({ boss: boss(game), name: game.name }) });
     const actions = el('div', 'hof-share-actions');
     if (data) {
-      const share = el('button', 'hof-button hof-button-primary', 'COMPARTIR');
+      const share = el('button', 'hof-button hof-button-primary', t('tarjeta.share'));
       share.type = 'button';
       share.addEventListener('click', () => void pressShare({ data, button: share, saveButton: save, status }));
       save.classList.remove('hof-button-primary');
       actions.append(share);
     }
     if (canCopyImage()) {
-      const copy = el('button', 'hof-button', 'COPIAR IMAGEN');
+      const copy = el('button', 'hof-button', t('tarjeta.copy'));
       copy.type = 'button';
       copy.addEventListener('click', () => void pressCopy({ canvas, button: copy, saveButton: save, status }));
       actions.append(copy);
@@ -253,7 +256,7 @@ async function showCard(game, entry, preview, status, button) {
     preview.replaceChildren(canvas, actions);
     status.textContent = '';
   } catch (err) {
-    status.textContent = `No se pudo dibujar la tarjeta: ${errorText(err)}`;
+    status.textContent = t('tarjeta.drawError', { error: errorText(err) });
   } finally {
     button.disabled = false;
   }
@@ -297,7 +300,7 @@ async function renderBackground(game) {
   body.style.backgroundSize = room ? `${room.width * ROOM_SCALE * 2}px ${room.height * ROOM_SCALE * 2}px` : '';
 }
 
-const VIEW_TITLES = { hof: 'HALL OF FAME', dex: 'POKÉDEX', ach: 'LOGROS', stats: 'ESTADÍSTICAS' };
+const VIEW_TITLES = { hof: 'HALL OF FAME', dex: 'POKÉDEX', ach: t('logros.title'), stats: t('estadisticas.title') }; // i18n-ok: Pokédex igual
 
 function renderViews() {
   ui.modal.dataset.view = state.view;
@@ -308,7 +311,7 @@ function renderViews() {
   ui.tabs.hidden = state.view === 'ach';
 }
 
-const sinceText = (since) => (since ? `desde el ${prettyDate(since, shortFmt).toLowerCase()}` : 'desde que el launcher guarda el historial');
+const sinceText = (since) => (since ? t('estadisticas.since', { date: sentenceDate(since) }) : t('estadisticas.sinceSaved'));
 
 function statBox(value, label) {
   const box = el('div', 'hof-stat');
@@ -326,29 +329,29 @@ function renderDex(game) {
   // La racha actual sale de los contadores, igual que en la pantalla principal del daily; la mejor
   // racha, del historial (cuenta desde su primer día).
   const now = shown.stats ? currentStreaks(shown.stats, today()) : { dayStreak: 0, winStreak: 0 };
-  const openNote = shown.provisional ? ` El combate del ${prettyDate(shown.provisional, shortFmt).toLowerCase()} sigue sin cerrar: cuenta como día jugado, sin resultado, hasta que vuelvas a entrar en el daily.` : '';
-  ui.note.textContent = `Tu Pokédex y tus mejores rachas cuentan ${sinceText(dex.since ?? best.since)}, cuando el launcher empezó a guardar el historial de cada día. Lo que jugaste antes no sale aquí. La racha actual sale de tus contadores, como en la pantalla del daily.${openNote}`;
+  const openNote = shown.provisional ? ` ${t('estadisticas.dexOpen', { date: sentenceDate(shown.provisional) })}` : '';
+  ui.note.textContent = `${t('estadisticas.dexNote', { since: sinceText(dex.since ?? best.since) })}${openNote}`;
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();
-  const since = best.since ? ` (DESDE EL ${prettyDate(best.since, shortFmt)})` : '';
+  const sinceDate = best.since ? prettyDate(best.since, shortFmt) : null;
   const stats = el('div', 'hof-stats');
   stats.append(
-    statBox(now.dayStreak, 'RACHA DE DÍAS'),
-    statBox(best.bestDay, `MEJOR RACHA DE DÍAS${since}`),
-    statBox(now.winStreak, 'VICTORIAS SEGUIDAS'),
-    statBox(best.bestWin, `MEJOR RACHA DE VICTORIAS${since}`),
+    statBox(now.dayStreak, t('estadisticas.dayStreak')),
+    statBox(best.bestDay, sinceDate ? t('estadisticas.bestDayStreakSince', { date: sinceDate }) : t('estadisticas.bestDayStreak')),
+    statBox(now.winStreak, t('estadisticas.winStreak')),
+    statBox(best.bestWin, sinceDate ? t('estadisticas.bestWinStreakSince', { date: sinceDate }) : t('estadisticas.bestWinStreak')),
   );
   ui.list.append(stats);
   if (!dex.entries.length) {
-    ui.list.append(el('p', 'hof-empty', `Aún no hay equipos guardados de ${game.name}.`));
+    ui.list.append(el('p', 'hof-empty', t('estadisticas.noTeams', { name: game.name })));
     return;
   }
-  ui.list.append(el('p', 'hof-dex-summary', `${dex.seen} ${dex.seen === 1 ? 'ESPECIE' : 'ESPECIES'} EN TUS EQUIPOS · ${dex.wonWith} CON VICTORIA · ${dex.daysWithTeam} ${dex.daysWithTeam === 1 ? 'DÍA' : 'DÍAS'} CON EQUIPO`));
+  ui.list.append(el('p', 'hof-dex-summary', t('estadisticas.dexSummary', { seen: dex.seen, wonWith: dex.wonWith, days: dex.daysWithTeam })));
   const grid = el('div', 'hof-dex');
   for (const e of dex.entries) {
     const card = el('div', `hof-dex-card${e.wins ? '' : ' hof-dex-card-nowin'}`);
-    card.title = e.wins ? `Ganaste con ${e.name} ${e.wins} ${e.wins === 1 ? 'vez' : 'veces'}` : `Aún no has ganado con ${e.name}`;
+    card.title = e.wins ? t('estadisticas.wonWith', { name: e.name, n: e.wins }) : t('estadisticas.neverWon', { name: e.name });
     if (e.sprite) {
       const img = el('img', 'hof-dex-sprite');
       img.src = spriteUrl(e.sprite);
@@ -357,7 +360,7 @@ function renderDex(game) {
       img.height = 64;
       card.append(img);
     }
-    card.append(el('span', 'hof-dex-num', `Nº ${String(e.id).padStart(3, '0')}`));
+    card.append(el('span', 'hof-dex-num', t('estadisticas.dexNumber', { id: String(e.id).padStart(3, '0') })));
     card.append(el('span', 'hof-dex-name', e.name || `#${e.id}`));
     const counts = el('span', 'hof-dex-counts');
     counts.append(el('span', '', `×${e.days}`), el('span', e.wins ? 'hof-dex-wins' : 'hof-dex-nowins', `★${e.wins}`));
@@ -384,7 +387,7 @@ function renderStats(game) {
       for (const t of block.tiles) tiles.append(statBox(t.value, t.label));
       section.append(tiles);
       if (block.mons.length) {
-        section.append(el('h4', 'hof-pstats-sub', 'POKÉMON CON MÁS VICTORIAS'));
+        section.append(el('h4', 'hof-pstats-sub', t('estadisticas.topMons')));
         const list = el('ol', 'hof-pstats-mons');
         for (const mon of block.mons) {
           const item = el('li', 'hof-pstats-mon');
@@ -399,8 +402,8 @@ function renderStats(game) {
     ui.list.append(section);
   }
   if (!model.total.wins) return;
-  const since = model.since ? `desde el ${prettyDate(model.since, shortFmt).toLowerCase()}, cuando el launcher empezó a guardar el historial` : 'desde que el launcher guarda el historial';
-  ui.list.append(el('p', 'hof-pstats-empty', `Las victorias son las de tus contadores, o las del historial si son más. Las mejores rachas, los turnos y los Pokémon cuentan ${since}; una racha en marcha, desde su primer día.`));
+  const since = model.since ? t('estadisticas.sinceStarted', { date: sentenceDate(model.since) }) : t('estadisticas.sinceSaved');
+  ui.list.append(el('p', 'hof-pstats-empty', t('estadisticas.totalsNote', { since })));
 }
 
 /** Aviso de logros nuevos: se calcula una vez por apertura de la ventana y se repinta igual. */
@@ -465,7 +468,7 @@ function ensureSheet() {
   title.id = 'ach-sheet-title';
   const close = el('button', 'hof-button ach-sheet-close', '✕');
   close.type = 'button';
-  close.setAttribute('aria-label', 'Cerrar');
+  close.setAttribute('aria-label', t('logros.close'));
   head.append(title, close);
   const desc = el('p', 'ach-sheet-desc');
   const status = el('p', 'ach-sheet-status');
@@ -485,7 +488,9 @@ function openSheet(cell, opener) {
   sh.title.textContent = d.name;
   sh.desc.textContent = d.desc;
   sh.desc.hidden = !d.desc;
-  sh.status.textContent = d.done ? `Conseguido${d.date ? ` el ${prettyDate(d.date, shortFmt)}` : ''}` : d.progress ?? 'Sin conseguir';
+  sh.status.textContent = d.done
+    ? (d.date ? t('logros.unlockedOn', { date: prettyDate(d.date, shortFmt) }) : t('logros.unlocked'))
+    : d.progress ?? t('logros.locked');
   sh.levels.replaceChildren(...d.levels.map((l) => el('li', `ach-sheet-level ach-tier-${l.tier}${l.done ? ' ach-sheet-level-done' : ''}`, l.text)));
   sh.levels.hidden = d.levels.length === 0;
   sheetOpener = opener;
@@ -561,7 +566,7 @@ function renderAchievements() {
   const ach = achievementsFor(state.games.map((g) => ({ ...g, boss: boss(g) })), histories);
   const sinces = state.games.map((g) => state.data[g.id]?.history).filter(Boolean)
     .flatMap((h) => Object.keys(daysOf(h))).sort();
-  ui.note.textContent = `Los logros se calculan con tu historial: cuentan ${sinceText(sinces[0] ?? null)}, cuando el launcher empezó a guardarlo.`;
+  ui.note.textContent = t('logros.note', { since: sinceText(sinces[0] ?? null) });
   ui.detail.hidden = true;
   ui.list.hidden = false;
   ui.list.replaceChildren();
@@ -587,15 +592,15 @@ function renderAchievements() {
   };
   const c = ach.complete;
   ui.list.append(card(
-    `COMPLETAR TODOS LOS DAILIES (${c.beaten}/${c.total})`,
-    c.done ? `Has ganado a todos los dailies del catálogo. Lo completaste el ${prettyDate(c.date, shortFmt).toLowerCase()}.` : 'Gana al menos una vez a cada daily del catálogo.',
+    t('logros.completeTitle', { beaten: c.beaten, total: c.total }),
+    c.done ? t('logros.completeDone', { date: sentenceDate(c.date) }) : t('logros.completeTodo'),
     c.done,
     chips(c.games.map((g) => ({ label: g.name.toUpperCase(), done: g.done, date: g.date }))),
   ));
   const firsts = ach.firstTry;
   ui.list.append(card(
-    `GANAR AL PRIMER INTENTO (${firsts.filter((f) => f.done).length}/${firsts.length})`,
-    'Gana a un jefe en tu primer combate contra él. Solo cuenta si ese primer combate quedó guardado en el historial.',
+    t('logros.firstTryTitle', { done: firsts.filter((f) => f.done).length, total: firsts.length }),
+    t('logros.firstTryDesc'),
     firsts.length > 0 && firsts.every((f) => f.done),
     chips(firsts.map((f) => ({ label: (f.boss || f.name).toUpperCase(), done: f.done, date: f.date }))),
   ));
@@ -624,7 +629,7 @@ function renderPending() {
   if (ui.warning) ui.warning.hidden = true;
   ui.detail.hidden = true;
   ui.list.hidden = false;
-  ui.list.replaceChildren(el('p', 'hof-empty', state.loadError ?? 'Cargando…'));
+  ui.list.replaceChildren(el('p', 'hof-empty', state.loadError ?? t('estadisticas.loading')));
   const body = ui.list.closest('.hof-body');
   body?.classList.remove('hof-body-room');
   if (body) body.style.backgroundImage = '';
@@ -645,7 +650,7 @@ function render() {
   if (state.view === 'ach') { renderAchievements(); return; }
   if (state.view === 'dex' && game) { renderDex(game); return; }
   if (state.view === 'stats' && game) { renderStats(game); return; }
-  if (!game) { ui.list.replaceChildren(el('p', 'hof-empty', 'No hay dailies en el catálogo.')); return; }
+  if (!game) { ui.list.replaceChildren(el('p', 'hof-empty', t('estadisticas.noDailies'))); return; }
   const data = state.data[game.id];
   const hof = hallOfFame(data.history, game.manifest, data.stats);
   renderNote(hof);
@@ -704,7 +709,7 @@ async function open() {
     state.data = data;
   } catch (err) {
     if (seq !== openSeq) return;
-    state.loadError = `No se pudo leer el historial: ${errorText(err)}`;
+    state.loadError = t('estadisticas.loadError', { error: errorText(err) });
   }
   state.loading = false;
   // Cerrado durante la carga: no se pinta (Logros daría por vistos los avisos nuevos).

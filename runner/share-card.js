@@ -10,6 +10,8 @@ import { drawText, textWidth, GLYPH_H } from './pixel-font.js';
 import { hofRoomFor, ROOM_SCALE } from './hof-backgrounds.js';
 import { trainerPicFor } from './trainer-pics.js';
 import { SEAL_SIZE, loadSealImages, sealPixels } from './rival-stamp.js';
+import { bossName } from './rival-variant.js';
+import { t } from '../shared/i18n.js';
 
 export const CARD_W = 270;
 export const CARD_H = 480;
@@ -135,7 +137,7 @@ export function headerLines(model, hasTrainer) {
     cx: box.cx,
     w: box.w,
     title: fitText(model.title, box.w, [2, 1]),
-    versus: fitText(model.boss ? `VICTORIA CONTRA ${model.boss}` : 'VICTORIA', box.w, [1]),
+    versus: fitText(model.boss ? t('tarjeta.versus', { boss: model.boss }) : t('tarjeta.victory'), box.w, [1]),
     date: fitText(model.date, box.w, [1]),
   };
 }
@@ -190,7 +192,7 @@ export function darkenColor([r, g, b], amount = ROOM_DARKEN, base = [0x20, 0x30,
   return [mix(r, base[0]), mix(g, base[1]), mix(b, base[2])];
 }
 
-const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const MONTHS = t('tarjeta.months').split(' ');
 
 /** «12 DIC 2026» desde «2026-12-12». */
 export function cardDate(date) {
@@ -213,7 +215,7 @@ export function battleLine({ final, team }) {
   const total = team?.length ?? 0;
   if (!Number.isInteger(turns) || turns <= 0) return null;
   if (!total || !Array.isArray(hp) || hp.length !== total || !hp.every((m) => Number.isInteger(m?.hp))) return null;
-  return `${turns} ${turns === 1 ? 'TURNO' : 'TURNOS'} · ${hp.filter((m) => m.hp > 0).length}/${total} EN PIE`;
+  return t('tarjeta.turns', { turns, standing: hp.filter((m) => m.hp > 0).length, total });
 }
 
 /**
@@ -243,25 +245,25 @@ export function cardModel(entry, { game, instagram = null, final = null }) {
   const battle = battleLine({ final, team: entry.team });
   // Modo llorón: el cartel lo dice. La tarjeta de daily no cambia.
   const banner = lloron
-    ? 'MODO LLORÓN'
-    : (Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? `DÍA ${entry.dayNumber}` : 'VICTORIA');
+    ? t('tarjeta.crybaby')
+    : (Number.isInteger(entry.dayNumber) && entry.dayNumber > 0 ? t('tarjeta.day', { n: entry.dayNumber }) : t('tarjeta.victory'));
   return {
     gameId: game.id,
     title: (game.name || game.id).toUpperCase(),
-    boss: (game.boss || '').toUpperCase(),
+    boss: (bossName(game.boss) || '').toUpperCase(),
     banner,
     date: cardDate(entry.date),
     // El @ del jugador; si es el mismo que la firma de la serie, no se repite.
     instagram: instagram && !sameHandle(instagram, SERIES_HANDLE) ? `@${instagram}` : null,
     series: SERIES_HANDLE,
     streak: Number.isInteger(entry.streak) && entry.streak > 0
-      ? `RACHA DE DÍAS: ${entry.streak}`
+      ? t('tarjeta.streak', { n: entry.streak })
       : null,
     firstWin: Boolean(entry.firstWin),
     ...(battle ? { battle } : {}),
     team: entry.team.slice(0, 6).map((m) => ({
       name: m.species,
-      level: Number.isInteger(m.level) ? `NV. ${m.level}` : '',
+      level: Number.isInteger(m.level) ? t('tarjeta.level', { n: m.level }) : '',
       sprite: m.sprite,
       spinda: m.spinda,
       reader: m.reader,
@@ -529,7 +531,7 @@ export async function renderShareCard(model, { doc = globalThis.document, resolv
 export function downloadCard(canvas, filename, doc = globalThis.document) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (!blob) { reject(new Error('No se pudo crear la imagen')); return; }
+      if (!blob) { reject(new Error(t('tarjeta.imageError'))); return; }
       const url = URL.createObjectURL(blob);
       const a = doc.createElement('a');
       a.href = url;

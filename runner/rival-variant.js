@@ -20,6 +20,7 @@
 
 import { boxMonIdentity, MON_BYTES } from './mon-identity.js';
 import { RIVAL_VARIANTS_BY_ROM, OPPONENT_PARTIES_BY_READER } from './legacy/rival-variants.js';
+import { tData } from '../shared/i18n.js';
 import { isPackV2, packForGame, packForRom, packOpponentParties, packRivalVariants } from './pack-v2.js';
 
 const PARTY_SIZE = 6;
@@ -64,6 +65,12 @@ function validVariants(raw) {
   if (new Set(raw.map((v) => key(v.species))).size !== raw.length) return null;
   return raw;
 }
+
+/** Nombre del jefe en el idioma de la página (se busca por el propio nombre; sin entrada, el dado). */
+export const bossName = (boss) => tData(`rival.boss.${String(boss ?? '').toLowerCase()}`, boss);
+
+/** Etiqueta de una variante en el idioma de la página (por id; sin entrada, la del manifiesto). */
+export const variantLabel = (id, label) => tData(`rival.variant.${id}`, label);
 
 export function isVariantId(id) {
   return typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,23}$/.test(id);

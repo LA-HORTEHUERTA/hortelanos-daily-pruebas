@@ -21,7 +21,11 @@
       var err = document.getElementById('error-text');
       var app = document.querySelector('.app');
       if (title && title.textContent.trim() === '…' && app && app.dataset.state === 'title') {
-        if (err) err.textContent = 'No se pudo cargar el runner (JS). Cierra y vuelve a abrir la app, o usa «Reintentar».';
+        var en = false;
+        try { en = localStorage.getItem('hortelano:lang') === 'en'; } catch (e) { /* sin almacenamiento */ }
+        if (err) err.textContent = en
+          ? 'The game screen (JS) failed to load. Close the app and open it again, or hit Retry.'
+          : 'No se pudo cargar el runner (JS). Cierra y vuelve a abrir la app, o usa «Reintentar».'; // i18n-ok: sin módulos el texto va aquí en los dos idiomas
         if (app) app.dataset.state = 'error';
       }
     }, 4000);
@@ -32,26 +36,26 @@
   <main class="app" data-state="title">
     <header class="masthead">
       <div id="lang-switch"></div>
-      <p class="back"><a id="back-menu" href="../shell/?from=game">← Menú Hortelano</a></p>
+      <p class="back"><a id="back-menu" href="../shell/?from=game" data-i18n="runner.backMenu">← Menú Hortelano</a></p>
       <h1 class="title" id="game-title">…</h1>
     </header>
 
     <div class="slow-note" id="slow-note" role="status" hidden>
-      <p>¿Va lento? Quita el ahorro de batería y abre esta página en Chrome o Safari</p>
-      <button class="slow-note-close" id="slow-note-close" type="button" aria-label="Cerrar aviso">✕</button>
+      <p data-i18n="runner.slowNote">¿Va lento? Quita el ahorro de batería y abre esta página en Chrome o Safari</p>
+      <button class="slow-note-close" id="slow-note-close" type="button" aria-label="Cerrar aviso" data-i18n-attr="aria-label:runner.closeNotice">✕</button>
     </div>
 
-    <section class="console" id="console" aria-label="Juego">
+    <section class="console" id="console" aria-label="Juego" data-i18n-attr="aria-label:runner.gameRegion">
       <!-- Dentro de la consola para que también se vea en pantalla completa. -->
       <div class="slow-note speed-note" id="speed-note" role="status" hidden>
-        <p>Este dispositivo no llega a x2: sigues a velocidad normal</p>
-        <button class="slow-note-close" id="speed-note-close" type="button" aria-label="Cerrar aviso">✕</button>
+        <p data-i18n="runner.speedNote">Este dispositivo no llega a x2: sigues a velocidad normal</p>
+        <button class="slow-note-close" id="speed-note-close" type="button" aria-label="Cerrar aviso" data-i18n-attr="aria-label:runner.closeNotice">✕</button>
       </div>
 
       <div class="stage">
-        <div class="toolbar" role="group" aria-label="Controles de pantalla">
+        <div class="toolbar" role="group" aria-label="Controles de pantalla" data-i18n-attr="aria-label:runner.screenControls">
           <div class="sound-control">
-            <button class="icon-button" id="sound" type="button" aria-label="Volumen" aria-expanded="false" aria-controls="volume-panel" disabled>
+            <button class="icon-button" id="sound" type="button" aria-label="Volumen" data-i18n-attr="aria-label:runner.volume" aria-expanded="false" aria-controls="volume-panel" disabled>
               <svg class="icon icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 9v6h3l5 4V5L7 9H4zm11.5 3a3.5 3.5 0 0 0-1.8-3.1v6.2A3.5 3.5 0 0 0 15.5 12zm-1.8-7.4v2.1a5.5 5.5 0 0 1 0 10.6v2.1a7.5 7.5 0 0 0 0-14.8z"/>
               </svg>
@@ -61,21 +65,21 @@
             </button>
             <div class="volume-panel" id="volume-panel">
               <label class="volume-label" for="volume">
-                <span class="visually-hidden">Volumen</span>
+                <span class="visually-hidden" data-i18n="runner.volume">Volumen</span>
                 <input class="volume-slider" id="volume" type="range" min="0" max="100" step="1" value="25">
               </label>
               <output class="volume-value" id="volume-value" for="volume">25</output>
             </div>
           </div>
-          <button class="icon-button speed-button" id="speed" type="button" aria-label="Velocidad doble" aria-pressed="false" title="Velocidad doble">x1</button>
-          <button class="icon-button" id="fullscreen" type="button" aria-label="Pantalla completa" disabled>
+          <button class="icon-button speed-button" id="speed" type="button" aria-label="Velocidad doble" aria-pressed="false" title="Velocidad doble" data-i18n-attr="aria-label:runner.doubleSpeed;title:runner.doubleSpeed">x1</button>
+          <button class="icon-button" id="fullscreen" type="button" aria-label="Pantalla completa" data-i18n-attr="aria-label:runner.fullscreen" disabled>
             <svg class="icon icon-fs-enter" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
             </svg>
             <svg class="icon icon-fs-exit" viewBox="0 0 24 24" aria-hidden="true" hidden>
               <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/>
             </svg>
-            <span class="fs-label" id="fs-label">Pantalla completa</span>
+            <span class="fs-label" id="fs-label" data-i18n="runner.fullscreen">Pantalla completa</span>
           </button>
         </div>
 
@@ -85,50 +89,50 @@
               <div class="snow" aria-hidden="true"></div>
               <img class="red-sprite" id="boss-sprite" width="64" height="64" alt="">
               <dl class="stats">
-                <div><dt>Victorias</dt><dd id="stat-wins">0</dd></div>
-                <div><dt>Derrotas</dt><dd id="stat-losses">0</dd></div>
-                <div><dt>Racha de victorias</dt><dd id="stat-win-streak">0</dd></div>
-                <div><dt>Racha diaria</dt><dd id="stat-day-streak">0</dd></div>
+                <div><dt data-i18n="runner.statWins">Victorias</dt><dd id="stat-wins">0</dd></div>
+                <div><dt data-i18n="runner.statLosses">Derrotas</dt><dd id="stat-losses">0</dd></div>
+                <div><dt data-i18n="runner.statWinStreak">Racha de victorias</dt><dd id="stat-win-streak">0</dd></div>
+                <div><dt data-i18n="runner.statDayStreak">Racha diaria</dt><dd id="stat-day-streak">0</dd></div>
               </dl>
-              <div class="mode-picker" id="mode-picker" role="radiogroup" aria-label="Modo de juego" hidden></div>
-              <button class="button button-play" id="play" type="button">Jugar</button>
+              <div class="mode-picker" id="mode-picker" role="radiogroup" aria-label="Modo de juego" data-i18n-attr="aria-label:runner.modeGroup" hidden></div>
+              <button class="button button-play" id="play" type="button" data-i18n="runner.play">Jugar</button>
               <p class="download-note" id="download-note" hidden></p>
               <p class="download-note offline-note" id="offline-note" role="status" hidden></p>
               <div class="played" id="played" hidden>
                 <p class="played-result" id="played-result"></p>
                 <p class="played-next" id="played-next"></p>
-                <button class="button button-quiet button-card" id="share-card" type="button" hidden>Tarjeta para compartir</button>
+                <button class="button button-quiet button-card" id="share-card" type="button" hidden data-i18n="runner.shareCard">Tarjeta para compartir</button>
               </div>
-              <p class="card-note" id="practice-note" hidden>Partida de práctica: no se guardan los resultados.</p>
+              <p class="card-note" id="practice-note" hidden data-i18n="runner.practiceNote">Partida de práctica: no se guardan los resultados.</p>
             </div>
             <div class="card card-loading" role="status" aria-live="polite">
-              <p class="card-heading" id="loading-text">Descargando el juego</p>
+              <p class="card-heading" id="loading-text" data-i18n="runner.loadingDownload">Descargando el juego</p>
               <div class="meter"><div class="meter-fill" id="meter"></div></div>
               <p class="card-note" id="loading-detail"></p>
             </div>
             <div class="card card-error" role="alert">
-              <p class="card-heading">No se ha podido iniciar el juego</p>
+              <p class="card-heading" data-i18n="runner.startFailed">No se ha podido iniciar el juego</p>
               <p class="card-note" id="error-text"></p>
-              <button class="button button-play" id="retry" type="button">Reintentar</button>
+              <button class="button button-play" id="retry" type="button" data-i18n="runner.retry">Reintentar</button>
             </div>
           </div>
         </div>
 
-        <aside class="guide" aria-label="Teclado">
-          <h2 class="guide-heading">Teclado</h2>
+        <aside class="guide" aria-label="Teclado" data-i18n-attr="aria-label:runner.keyboard">
+          <h2 class="guide-heading" data-i18n="runner.keyboard">Teclado</h2>
           <dl class="keys">
-            <div><dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>Mover</dd></div>
-            <div><dt><kbd>X</kbd></dt><dd>A · confirmar</dd></div>
-            <div><dt><kbd>Z</kbd></dt><dd>B · cancelar</dd></div>
-            <div><dt><kbd>Enter</kbd></dt><dd>Inicio</dd></div>
-            <div><dt><kbd>⇧</kbd></dt><dd>Seleccionar</dd></div>
+            <div><dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd data-i18n="runner.keyMove">Mover</dd></div>
+            <div><dt><kbd>X</kbd></dt><dd data-i18n="runner.keyA">A · confirmar</dd></div>
+            <div><dt><kbd>Z</kbd></dt><dd data-i18n="runner.keyB">B · cancelar</dd></div>
+            <div><dt><kbd>Enter</kbd></dt><dd data-i18n="runner.keyStart">Inicio</dd></div>
+            <div><dt><kbd>⇧</kbd></dt><dd data-i18n="runner.keySelect">Seleccionar</dd></div>
           </dl>
-          <p class="guide-note">En móvil, usa los botones bajo la pantalla.</p>
+          <p class="guide-note" data-i18n="runner.mobileNote">En móvil, usa los botones bajo la pantalla.</p>
         </aside>
       </div>
 
-      <div class="pad" aria-label="Controles táctiles">
-        <div class="dpad" aria-label="Cruceta de dirección" role="group">
+      <div class="pad" aria-label="Controles táctiles" data-i18n-attr="aria-label:runner.touchControls">
+        <div class="dpad" aria-label="Cruceta de dirección" data-i18n-attr="aria-label:runner.dpad" role="group">
           <span class="dpad-arm dpad-up"></span>
           <span class="dpad-arm dpad-left"></span>
           <span class="dpad-arm dpad-center"></span>
@@ -140,55 +144,55 @@
           <button class="pad-button pad-a" type="button" data-button="a">A</button>
         </div>
         <div class="meta">
-          <button class="pad-pill" type="button" data-button="select" aria-label="Seleccionar">SELECT</button>
-          <button class="pad-pill" type="button" data-button="start" aria-label="Inicio">START</button>
+          <button class="pad-pill" type="button" data-button="select" aria-label="Seleccionar" data-i18n-attr="aria-label:runner.keySelect">SELECT</button>
+          <button class="pad-pill" type="button" data-button="start" aria-label="Inicio" data-i18n-attr="aria-label:runner.keyStart">START</button>
         </div>
       </div>
     </section>
 
     <details class="rival-teams" id="rival-teams" hidden>
-      <summary class="rival-summary guide-heading">Equipos posibles del rival</summary>
+      <summary class="rival-summary guide-heading" data-i18n="runner.rivalTeams">Equipos posibles del rival</summary>
       <div class="rival-body"></div>
     </details>
 
-    <section class="archive" id="archive" aria-label="Equipos pasados" hidden>
-      <h2 class="guide-heading">Equipos pasados</h2>
-      <p class="archive-lead">El equipo de hoy solo está en el emulador de arriba. Aquí puedes ver y practicar con fechas ya cerradas (hasta ayer). Esas partidas no gastan el intento diario ni guardan resultado.</p>
+    <section class="archive" id="archive" aria-label="Equipos pasados" data-i18n-attr="aria-label:runner.pastTeams" hidden>
+      <h2 class="guide-heading" data-i18n="runner.pastTeams">Equipos pasados</h2>
+      <p class="archive-lead" data-i18n="runner.archiveLead">El equipo de hoy solo está en el emulador de arriba. Aquí puedes ver y practicar con fechas ya cerradas (hasta ayer). Esas partidas no gastan el intento diario ni guardan resultado.</p>
       <div class="archive-controls">
-        <label class="archive-date-label" for="archive-date">Fecha</label>
+        <label class="archive-date-label" for="archive-date" data-i18n="runner.archiveDate">Fecha</label>
         <input class="archive-date" id="archive-date" type="date" required>
-        <button class="button button-quiet" id="archive-preview" type="button">Ver equipo</button>
-        <button class="button button-run" id="archive-fight" type="button" disabled>Luchar</button>
+        <button class="button button-quiet" id="archive-preview" type="button" data-i18n="runner.archiveView">Ver equipo</button>
+        <button class="button button-run" id="archive-fight" type="button" disabled data-i18n="runner.archiveFight">Luchar</button>
       </div>
       <p class="archive-status" id="archive-status" hidden></p>
       <ul class="archive-team" id="archive-team" hidden></ul>
     </section>
 
     <dialog class="exit-dialog" id="exit-dialog" aria-labelledby="exit-dialog-text">
-      <p class="exit-dialog-text" id="exit-dialog-text">Si sales ahora, el combate de hoy contará como derrota.</p>
+      <p class="exit-dialog-text" id="exit-dialog-text" data-i18n="runner.exitWarning">Si sales ahora, el combate de hoy contará como derrota.</p>
       <div class="exit-dialog-actions">
-        <button class="exit-dialog-button exit-dialog-stay" id="exit-stay" type="button" autofocus>Seguir jugando</button>
-        <button class="exit-dialog-button" id="exit-leave" type="button">Salir</button>
+        <button class="exit-dialog-button exit-dialog-stay" id="exit-stay" type="button" autofocus data-i18n="runner.exitStay">Seguir jugando</button>
+        <button class="exit-dialog-button" id="exit-leave" type="button" data-i18n="runner.exitLeave">Salir</button>
       </div>
     </dialog>
 
     <dialog class="card-modal" id="card-modal" aria-labelledby="card-modal-title">
       <div class="card-modal-window">
-        <h2 class="card-modal-title" id="card-modal-title">¡VICTORIA!</h2>
+        <h2 class="card-modal-title" id="card-modal-title" data-i18n="runner.victory">¡VICTORIA!</h2>
         <div class="card-modal-preview" id="card-modal-preview"></div>
         <p class="card-modal-status" id="card-modal-status" role="status"></p>
         <div class="card-modal-actions">
-          <button class="card-modal-button card-modal-primary" id="card-modal-share" type="button" hidden>Compartir</button>
-          <button class="card-modal-button" id="card-modal-copy" type="button" hidden>Copiar imagen</button>
-          <button class="card-modal-button card-modal-primary" id="card-modal-save" type="button">Guardar PNG</button>
-          <button class="card-modal-button" id="card-modal-close" type="button">Cerrar</button>
+          <button class="card-modal-button card-modal-primary" id="card-modal-share" type="button" hidden data-i18n="runner.cardShare">Compartir</button>
+          <button class="card-modal-button" id="card-modal-copy" type="button" data-i18n="runner.cardCopy" hidden>Copiar imagen</button>
+          <button class="card-modal-button card-modal-primary" id="card-modal-save" type="button" data-i18n="runner.cardSave">Guardar PNG</button>
+          <button class="card-modal-button" id="card-modal-close" type="button" data-i18n="runner.cardClose">Cerrar</button>
         </div>
       </div>
     </dialog>
 
     <footer class="footer">
-      <p>Hortelano's Daily agrupa proyectos fan no oficiales. No afiliado a Nintendo, Creatures, GAME FREAK ni The Pokémon Company.</p>
-      <p><a href="licenses.txt">Licencias</a> · <a href="../docs/PROTOCOL.md">Protocolo</a></p>
+      <p data-i18n="runner.footer">Hortelano's Daily agrupa proyectos fan no oficiales. No afiliado a Nintendo, Creatures, GAME FREAK ni The Pokémon Company.</p>
+      <p><a href="licenses.txt" data-i18n="runner.licenses">Licencias</a> · <a href="../docs/PROTOCOL.md" data-i18n="runner.protocol">Protocolo</a></p>
     </footer>
   </main>
 </body>

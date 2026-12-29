@@ -7,6 +7,7 @@
 // se dice que no está disponible.
 
 import { daysOf, isValidDate } from './history.js';
+import { t } from '../shared/i18n.js';
 import { legacyReaderFor, teamReaderFor, teamReaderForDay } from './history-team.js';
 
 /**
@@ -31,10 +32,8 @@ export function isFromPreviousRom(date, { history = null, manifest, since = null
 
 /** Lo que se dice en pantalla de una fecha de la ROM anterior. `saved`: hay equipo en el historial. */
 export function previousRomText(date, gameName, saved) {
-  const gone = `la versión anterior de ${gameName}, que ya no está disponible`;
-  return saved
-    ? `Tu equipo del ${date}, guardado en tu historial. Se jugó con ${gone}: no se puede repetir el combate.`
-    : `El combate del ${date} es de ${gone}: no se puede recuperar el equipo de ese día ni repetirlo.`;
+  const gone = t('runner.oldRom', { game: gameName });
+  return t(saved ? 'runner.oldRomSaved' : 'runner.oldRomGone', { date, gone });
 }
 
 const CACHE_PREFIX = (gameId) => `hortelano:${gameId}:archive-party-`;

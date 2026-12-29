@@ -4,9 +4,11 @@
 // El texto usa siempre el nombre base del rival y del daily (nunca la variante del día).
 
 import { MODE_LLORON } from './game-mode.js';
+import { bossName } from './rival-variant.js';
+import { t } from '../shared/i18n.js';
 
 export const SHARE_URL = 'https://elhortelanoo.github.io/hortelanos-daily/';
-export const SHARE_FAILED = 'No se pudo compartir. Puedes guardarla con GUARDAR PNG.';
+export const SHARE_FAILED = t('tarjeta.shareFailed');
 
 /** «RED» → «Red». */
 function properName(name) {
@@ -15,8 +17,8 @@ function properName(name) {
 
 /** Mensaje con el enlace dentro: con archivo adjunto, muchas apps ignoran el campo `url`. */
 export function shareText({ boss, name, mode }) {
-  const where = mode === MODE_LLORON ? `modo llorón del ${name}` : name;
-  return `He ganado a ${properName(boss)} en el ${where}. ¿Puedes tú?\n${SHARE_URL}`;
+  const where = mode === MODE_LLORON ? t('tarjeta.shareCrybaby', { name }) : name;
+  return `${t('tarjeta.shareText', { boss: properName(bossName(boss)), where })}\n${SHARE_URL}`;
 }
 
 /** Lo que se pasará a navigator.share, o null si este navegador no comparte ese archivo. */
@@ -68,8 +70,8 @@ export async function pressShare({ data, button, saveButton, status }, nav = glo
   return result;
 }
 
-export const COPY_DONE = 'Imagen copiada.';
-export const COPY_FAILED = 'No se pudo copiar. Puedes guardarla con GUARDAR PNG.';
+export const COPY_DONE = t('tarjeta.copyDone');
+export const COPY_FAILED = t('tarjeta.copyFailed');
 
 /** ¿Se puede copiar un PNG al portapapeles aquí? Solo en contexto seguro. */
 export function canCopyImage(env = globalThis) {
@@ -89,7 +91,7 @@ export function canCopyImage(env = globalThis) {
 export async function copyCard(canvas, env = globalThis) {
   try {
     const blob = new Promise((resolve, reject) => {
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo crear la imagen'))), 'image/png');
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('tarjeta.imageError')))), 'image/png');
     });
     blob.catch(() => {}); // si falla antes de que nadie la lea, no queda como error suelto
     await env.navigator.clipboard.write([new env.ClipboardItem({ 'image/png': blob })]);

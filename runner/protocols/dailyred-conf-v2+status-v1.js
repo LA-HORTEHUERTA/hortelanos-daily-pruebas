@@ -2,6 +2,7 @@
 // Contrato compartido por Daily Gold y Daily Red actuales.
 
 import { CONFIG_MODE_OFFSET, DEFAULT_MODE, STATUS_MODE_OFFSET, modeToByte } from '../game-mode.js';
+import { t } from '../../shared/i18n.js';
 
 const confMagic = new TextEncoder().encode('DAILYRED-CONF-V2');
 const statusMagicWords = new Uint32Array(new TextEncoder().encode('DAILYRED-STATUS1').buffer);
@@ -27,9 +28,7 @@ export function findConfigOffset(rom) {
 export function injectConfig(rom, { seed, wins = 0, battles = 0, daily = false, mode = DEFAULT_MODE }) {
   const offset = findConfigOffset(rom);
   if (offset < 0) {
-    throw new Error(
-      `Esta ROM no contiene ${CONFIG_MAGIC}. ¿Content pack incorrecto o protocolId desfasado?`,
-    );
+    throw new Error(t('runner.wrongRom', { magic: CONFIG_MAGIC }));
   }
   const patched = rom.slice();
   const view = new DataView(patched.buffer);
