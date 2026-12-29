@@ -9,7 +9,7 @@
  * `--write` apunta en scripts/rival-teams-rom.json la versión de pack y el SHA de la ROM (solo de
  * los juegos sin diferencias); después hay que repetir gen-rival-teams.
  * El sexo solo se compara si el .party lo dice: si no, la ROM lo sortea en cada partida.
- * Los combates que no son de ningún equipo de los datos se saltan.
+ * Solo compara los equipos que están en los datos.
  */
 
 import puppeteer from 'puppeteer-core';

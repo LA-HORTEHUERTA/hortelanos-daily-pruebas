@@ -5,7 +5,7 @@
  *
  *   node scripts/gen-rival-teams.mjs <ruta hortelanos-rooms> [--ref origin/main]
  *
- * - Lista cerrada de archivos y bloques (GAMES): de cada .party no se mira ningún otro bloque.
+ * - Lista cerrada de archivos y bloques (GAMES).
  * - Con variantes en el manifiesto, cada equipo tiene que coincidir por especies con una variante
  *   visible (y cada variante visible con un equipo); si no, falla.
  * - Nombres en español: especies, movimientos y objetos, los de games/<id>/archive/names-es.json

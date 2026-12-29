@@ -27,7 +27,7 @@ export function hiddenPowerType(ivs) {
   return { en, es };
 }
 
-/** El equipo entero (todos sus grupos) como lo exporta Showdown, en inglés y sin cabecera. */
+/** El equipo, o uno solo de sus grupos (`{ groups: [grupo] }`), como lo exporta Showdown, en inglés y sin cabecera. */
 export function showdownPaste(team) {
   return `${team.groups.flatMap((g) => g.pokemon).map((mon) => {
     const evs = STATS.filter((k) => mon.evs[k]).map((k) => `${mon.evs[k]} ${STAT_EN[k]}`);
@@ -110,7 +110,7 @@ function monCard(doc, mon, spriteSet) {
 }
 
 /** Fila de «Copiar paste». Si no se puede copiar, deja el texto a la vista y marcado. */
-function copyRow(doc, team, gen) {
+function copyRow(doc, team, gen, name) {
   const row = element(doc, 'div', 'rival-copy');
   const button = element(doc, 'button', 'button button-quiet rival-copy-button', 'Copiar paste');
   button.type = 'button';
@@ -120,7 +120,7 @@ function copyRow(doc, team, gen) {
   manual.readOnly = true;
   manual.hidden = true;
   manual.rows = 8;
-  manual.setAttribute('aria-label', `Paste del equipo de ${team.title}`);
+  manual.setAttribute('aria-label', `Paste del equipo de ${name}`);
   button.addEventListener('click', async () => {
     const text = showdownPaste(team);
     const select = () => {
@@ -134,7 +134,11 @@ function copyRow(doc, team, gen) {
       clipboard: doc.defaultView.navigator.clipboard,
       legacyCopy: () => { select(); return doc.execCommand('copy'); },
     });
-    if (copied) manual.hidden = true;
+    if (copied) {
+      const hadFocus = doc.activeElement === manual;
+      manual.hidden = true;
+      if (hadFocus) button.focus();
+    }
     else select();
     status.textContent = copied ? copiedText(gen) : MANUAL_COPY_TEXT;
   });
@@ -155,12 +159,16 @@ export function mountRivalTeams(root, gameId, spriteSet) {
   const body = root.querySelector('.rival-body');
   const paint = () => {
     if (!root.open || body.childElementCount) return;
-    if (several) body.append(element(doc, 'p', 'rival-lead', 'Estos son los que te pueden tocar. Cuál sale hoy, lo ves en el combate.'));
+    if (several) body.append(element(doc, 'p', 'rival-lead', 'Equipos que te pueden tocar. Cuál sale hoy, lo ves en el combate.'));
     for (const team of data.teams) {
       const section = element(doc, 'section', 'rival-team');
-      section.append(element(doc, 'h3', 'rival-title', team.title), copyRow(doc, team, data.gen));
+      section.append(element(doc, 'h3', 'rival-title', team.title));
+      // Con varios grupos nunca salen juntos: cada uno se copia por separado.
+      const split = team.groups.length > 1;
+      if (!split) section.append(copyRow(doc, team, data.gen, team.title));
       for (const group of team.groups) {
         if (group.title) section.append(element(doc, 'h4', 'rival-group', group.title));
+        if (split) section.append(copyRow(doc, { groups: [group] }, data.gen, `${team.title} (${group.title})`));
         const list = element(doc, 'ul', 'rival-mons');
         list.append(...group.pokemon.map((mon) => monCard(doc, mon, spriteSet)));
         section.append(list);
@@ -169,6 +177,8 @@ export function mountRivalTeams(root, gameId, spriteSet) {
     }
   };
   root.addEventListener('toggle', paint);
+  // Con la partida abierta el emulador se queda con las teclas: aquí dentro, Tab, Enter y Espacio son de la página.
+  for (const type of ['keydown', 'keypress', 'keyup']) root.addEventListener(type, (e) => e.stopPropagation());
   root.hidden = false;
   paint();
 }

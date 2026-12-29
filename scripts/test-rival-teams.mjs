@@ -37,7 +37,7 @@ for (const [id, game] of Object.entries(RIVAL_TEAMS)) {
   }
 }
 
-// --- Lo reservado no sale por ningún lado (los valores salen del manifiesto y no se escriben) ---
+// --- Solo se enseña lo que el manifiesto deja enseñar ----------------------------------------
 const UI_FILES = ['runner/rival-teams-data.js', 'runner/rival-teams.js', 'runner/index.html', 'runner/app.js'];
 const sources = UI_FILES.map((path) => [path, read(path)]);
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -96,7 +96,9 @@ assert.equal(copiedText(3), 'Copiado. En Showdown, elige un formato de 3.ª gene
 const expected = (path) => read(`tests/fixtures/rival-teams/${path}`).replace(/\r\n/g, '\n');
 assert.equal(showdownPaste(rivalTeamsFor('dailygold').teams[0]), expected('gen3.txt'));
 assert.equal(showdownPaste(rivalTeamsFor('dailycintia').teams[0]), expected('gen4.txt'));
-assert.equal(showdownPaste(rivalTeamsFor('dailysteven').teams[0]).trim().split('\n\n').length, 6);
+for (const group of rivalTeamsFor('dailysteven').teams[0].groups) {
+  assert.equal(showdownPaste({ groups: [group] }).trim().split('\n\n').length, 3);
+}
 for (const game of Object.values(RIVAL_TEAMS)) {
   for (const team of game.teams) assert.ok(!showdownPaste(team).includes('==='), team.id);
 }
@@ -108,5 +110,14 @@ for (const id of ['otro', 'constructor', '__proto__', null]) {
 }
 const details = /<details class="rival-teams"[^>]*>/.exec(read('runner/index.html'))[0];
 assert.ok(details.includes('hidden') && !/\bopen\b/.test(details), 'cerrado y oculto de entrada');
+
+// --- Teclado: con la partida abierta, las teclas del desplegable no llegan al emulador ---------
+assert.match(read('runner/rival-teams.js'), /'keydown', 'keypress', 'keyup'\]\) root\.addEventListener\(type, \(e\) => e\.stopPropagation\(\)\)/);
+
+// --- Pack nuevo: avisa (sin fallar) de que hay que repetir el contraste con la ROM -------------
+for (const [id, game] of Object.entries(RIVAL_TEAMS)) {
+  const { contentVersion } = json(`games/${id}/game.manifest.json`);
+  if (game.verified !== contentVersion) console.warn(`AVISO ${id}: equipos contrastados con ${game.verified} y el pack es ${contentVersion}; repite gen-rival-teams y verify-rival-teams.`);
+}
 
 console.log('rival-teams: equipos, variantes, formato Showdown y textos, bien.');
