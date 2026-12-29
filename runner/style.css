@@ -124,10 +124,13 @@ a:hover { color: var(--gold); }
 }
 
 .today {
-  margin: 18px 0 0;
+  width: fit-content;
+  margin: 16px 0 0 -10px;
+  padding: 4px 10px 6px;
+  border-radius: 6px;
+  background: rgba(7, 8, 24, 0.82); /* la luna queda detrás en algunos anchos */
   font: 600 22px/1.2 var(--font-pixel);
   color: var(--gold);
-  text-shadow: 0 2px 0 var(--page);
 }
 
 /* Escritorio: título a la izquierda, sobre la hoguera, y la consola a la derecha. */
@@ -278,6 +281,10 @@ a:hover { color: var(--gold); }
 /* «CARGANDO PARTIDA» --------------------------------------------------------- */
 
 .card-loading { gap: 0; background: #080a2a; }
+
+/* El juego ya corre debajo: sigue tapado hasta que dibuja algo (runner/first-frame.js). */
+.app[data-state="playing"][data-cover] .card-loading { display: flex; pointer-events: none; }
+.app[data-cover="out"] .card-loading { opacity: 0; transition: opacity 0.25s linear; }
 .loading-arrows { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .loading-title {

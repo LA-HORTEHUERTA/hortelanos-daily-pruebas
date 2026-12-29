@@ -40,7 +40,8 @@ export function mountLangSwitch(root, { beforeReload } = {}) {
   root.classList.add('lang-switch');
   // El menú lanza el juego con Intro: aquí dentro, Intro y Espacio solo pulsan el botón.
   root.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
-  root.replaceChildren(element('p', 'lang-note', t('comun.battleNote')), group);
+  // El aviso solo hace falta en inglés: en español, el combate ya va en el idioma de la página.
+  root.replaceChildren(...(lang() === 'en' ? [element('p', 'lang-note', t('comun.battleNote'))] : []), group);
   return {
     setDisabled(disabled, reason = 'comun.langLocked') {
       for (const button of buttons) button.disabled = disabled;

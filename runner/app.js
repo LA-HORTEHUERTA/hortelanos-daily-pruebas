@@ -7,6 +7,7 @@ import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleM
 import { createPlayGate } from './play-gate.js';
 import { POLL_MS, SPEED_CONFIG, createSpeedControl, createSpeedWatchdog, loadSpeed, saveSpeed } from './game-speed.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
+import { onFirstFrame } from './first-frame.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
 import { OFFLINE_NOTE, showOfflineNote } from './offline-note.js';
 import { downloadedKey, formatMegabytes, measureDownload, needsDownloadNote } from './download-size.js';
@@ -270,8 +271,31 @@ function volumeKey() {
   return manifest?.client?.volumeKey || `hortelano:${gameId}:volume`;
 }
 
+// Jugando, pero con «CARGANDO PARTIDA» encima hasta que el juego dibuja algo (runner/first-frame.js).
+let stopCover = null;
+
+function uncover() {
+  stopCover?.();
+  stopCover = null;
+  delete app.dataset.cover;
+}
+
+function coverUntilDrawn(canvas) {
+  uncover();
+  try {
+    app.dataset.cover = 'on';
+    const stopLooking = onFirstFrame(canvas, () => {
+      app.dataset.cover = 'out'; // fundido corto (CSS)
+      const timer = setTimeout(uncover, 300);
+      stopCover = () => clearTimeout(timer);
+    });
+    if (app.dataset.cover === 'on') stopCover = stopLooking;
+  } catch { uncover(); } // solo es la portada: el juego ya está en marcha
+}
+
 function setState(state) {
   app.dataset.state = state;
+  if (state !== 'playing') uncover();
   const playing = state === 'playing';
   // Cambiar de idioma recarga: con una partida en marcha (o cargando) sería abandonarla.
   langSwitch.setDisabled(playing || state === 'loading');
@@ -770,6 +794,7 @@ async function startRun() {
     startPoll();
     applySpeed(speedChoice === 'x2');
     setState('playing');
+    coverUntilDrawn(canvas);
     applyVolume();
     showVolume();
     startSlowWatch();
@@ -1551,8 +1576,6 @@ async function boot() {
   ui.bossSprite.src = new URL(manifest.client.titleAsset, packBase).href;
   ui.bossSprite.alt = bossName();
   mountRivalTeams($('rival-teams'), gameId, manifest.archive?.spriteSet);
-  // En escritorio hay sitio al lado de «Equipos pasados»: sale abierto.
-  if (!touchQuery.matches && window.innerWidth >= 1100) $('rival-teams').open = true;
 
   renderTitle();
   setState('title');

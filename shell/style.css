@@ -3545,6 +3545,7 @@ body {
     justify-content: space-between;
   }
   .lang-anchor .lang-note { max-width: 106px; font-size: 10px; line-height: 1.2; text-align: left; }
+  .lang-anchor .lang-buttons { margin-left: auto; } /* en español no hay aviso a la izquierda */
 }
 @media (pointer: coarse) and (orientation: landscape) {
   .lang-anchor { width: min(100%, 760px); }
