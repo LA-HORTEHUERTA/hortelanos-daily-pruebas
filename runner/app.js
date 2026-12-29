@@ -151,7 +151,7 @@ function showPlayGate() {
   ui.play.disabled = closed;
   ui.play.textContent = closed ? 'Preparando…' : 'Jugar';
   ui.retry.disabled = closed;
-  ui.archiveFight.disabled = closed || !fightReady;
+  showArchiveLock();
 }
 
 function setFightReady(ready) {
@@ -159,8 +159,8 @@ function setFightReady(ready) {
   showPlayGate();
 }
 
-// Y al revés: con una partida en marcha no se generan equipos pasados. La fecha y «Ver equipo» se
-// desactivan al empezar y vuelven solos al terminar.
+// Y al revés: con una partida en marcha no se generan equipos pasados ni se empieza otra. La fecha,
+// «Ver equipo» y «Luchar» se desactivan al empezar y vuelven solos al terminar.
 let previewBusy = false;
 
 function gameRunning() {
@@ -171,6 +171,7 @@ function showArchiveLock() {
   const locked = gameRunning();
   ui.archiveDate.disabled = locked;
   ui.archivePreview.disabled = locked || previewBusy;
+  ui.archiveFight.disabled = locked || playGate.closed || !fightReady;
   ui.archiveLock.hidden = !locked;
 }
 
@@ -1094,6 +1095,7 @@ async function showArchivePreview() {
 }
 
 function fightArchiveTeam() {
+  if (gameRunning()) return; // abandonaría la partida en marcha
   if (!archiveSeed || starting || playGate.closed || !offersArchive(selectedMode)) return;
   practiceSeed = archiveSeed;
   const url = new URL(location.href);
