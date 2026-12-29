@@ -400,7 +400,7 @@ function renderStats(game) {
   }
   if (!model.total.wins) return;
   const since = model.since ? `desde el ${prettyDate(model.since, shortFmt).toLowerCase()}, cuando el launcher empezó a guardar el historial` : 'desde que el launcher guarda el historial';
-  ui.list.append(el('p', 'hof-pstats-empty', `Las victorias salen de tus contadores. Las mejores rachas, los turnos y los Pokémon cuentan ${since}.`));
+  ui.list.append(el('p', 'hof-pstats-empty', `Las victorias son las de tus contadores, o las del historial si son más. Las mejores rachas, los turnos y los Pokémon cuentan ${since}; una racha en marcha, desde su primer día.`));
 }
 
 /** Aviso de logros nuevos: se calcula una vez por apertura de la ventana y se repinta igual. */
