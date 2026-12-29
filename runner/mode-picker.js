@@ -15,7 +15,7 @@ const STATE_TEXT = {
 
 /**
  * @param {{ modes: string[], selected: string, statuses: Record<string, string> }} input
- * @returns {null | Array<{ mode: string, label: string, blurb: string, state: string, stateText: string, selected: boolean }>}
+ * @returns {null | Array<{ mode: string, label: string, blurb: string, short: string, state: string, stateText: string, selected: boolean }>}
  */
 export function modePickerView({ modes, selected, statuses = {} }) {
   if (!Array.isArray(modes) || modes.length < 2) return null;
@@ -26,6 +26,7 @@ export function modePickerView({ modes, selected, statuses = {} }) {
       mode,
       label: MODE_INFO[mode].label,
       blurb: MODE_INFO[mode].blurb,
+      short: MODE_INFO[mode].short,
       state,
       stateText: STATE_TEXT[state] ?? STATE_TEXT[STATUS.FREE],
       selected: mode === current,

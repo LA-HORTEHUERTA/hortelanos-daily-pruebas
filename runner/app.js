@@ -7,6 +7,7 @@ import { DEFAULT_VOLUME, createLongPress, initialVolume, rememberVolume, toggleM
 import { createPlayGate } from './play-gate.js';
 import { POLL_MS, SPEED_CONFIG, createSpeedControl, createSpeedWatchdog, loadSpeed, saveSpeed } from './game-speed.js';
 import { gameFileUrls, loadGameFiles } from './game-files.js';
+import { onFirstFrame } from './first-frame.js';
 import { registerServiceWorker } from '../shared/sw-register.js';
 import { OFFLINE_NOTE, showOfflineNote } from './offline-note.js';
 import { downloadedKey, formatMegabytes, measureDownload, needsDownloadNote } from './download-size.js';
@@ -36,7 +37,8 @@ import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
 import { archiveCacheKey, dropOldArchiveCaches, isFromPreviousRom, previousRomText } from './archive-origin.js';
 import { teamView } from './history-view.js';
 import { summaryInLang } from './names-es.js';
-import { applyI18n, t, tData } from '../shared/i18n.js';
+import { CAMP_LAYERS, campRival, crearCampamento } from './campamento.js';
+import { applyI18n, lang, t, tData } from '../shared/i18n.js';
 import { mountLangSwitch } from '../shared/lang-switch.js';
 import { mountRivalTeams } from './rival-teams.js';
 import { spindaPixels } from './sprite-variant.js';
@@ -85,6 +87,9 @@ const ui = {
   errorText: $('error-text'),
   gameTitle: $('game-title'),
   bossSprite: $('boss-sprite'),
+  today: $('today'),
+  modeHeading: $('mode-heading'),
+  stats: $('stats'),
   archive: $('archive'),
   archiveDate: $('archive-date'),
   archivePreview: $('archive-preview'),
@@ -115,6 +120,57 @@ const session = {
 // ocupando toda la página (clase is-fs). El estado del emulador no se toca en ningún caso.
 const touchQuery = window.matchMedia('(pointer: coarse)');
 registerServiceWorker({ touch: touchQuery.matches }); // copia para jugar sin conexión (solo táctil)
+
+// Fondo «Campamento» (runner/campamento.js). Es un adorno: si falla, la app sigue sin él. Desde que se
+// pulsa «Jugar» hasta que se vuelve a la portada está parado del todo, sin temporizador.
+const portraitQuery = window.matchMedia('(pointer: coarse) and (orientation: portrait)');
+const landscapeQuery = window.matchMedia('(pointer: coarse) and (orientation: landscape)');
+let camp = null;
+
+function frameCamp() {
+  const narrow = portraitQuery.matches || window.innerWidth <= 640;
+  // El mismo encuadre en cualquier alto: si no, en móviles bajos la luna queda detrás del título.
+  return { foco: narrow ? 62 : 34, minEscala: narrow ? $('camp').offsetHeight / 313 : 0 };
+}
+
+try {
+  camp = crearCampamento($('camp-canvas'), { ...CAMP_LAYERS, ...frameCamp(), rival: campRival(gameId), ritmo: 25 });
+} catch (err) {
+  console.warn('Fondo no disponible', err);
+}
+
+function updateCamp() {
+  const still = gameRunning() || landscapeQuery.matches; // en horizontal el fondo es liso
+  try { camp?.pausa(still); } catch { /* solo es el fondo */ }
+}
+
+// Móvil en vertical: detrás del mando va una foto fija del fondo (en pantalla completa solo se ve la consola).
+function paintPadScene() {
+  if (!portraitQuery.matches) return;
+  const from = $('camp-canvas');
+  const to = $('pad-scene');
+  try {
+    to.width = from.width;
+    to.height = from.height;
+    to.getContext('2d').drawImage(from, 0, 0);
+  } catch { /* sin foto: fondo liso */ }
+}
+
+// Las cifras van bajo la pantalla; en móvil horizontal, dentro de la portada, como siempre.
+function placeStats() {
+  if (landscapeQuery.matches) ui.bossSprite.after(ui.stats);
+  else $('frame').append(ui.stats);
+}
+placeStats();
+for (const query of [portraitQuery, landscapeQuery]) {
+  query.addEventListener('change', () => {
+    placeStats();
+    const { foco, minEscala } = frameCamp();
+    camp?.encuadre(foco, minEscala);
+    updateCamp();
+  });
+}
+
 let pseudoFullscreen = false;
 const canFullscreen = () => Boolean(document.fullscreenEnabled) || touchQuery.matches;
 const fullscreenActive = () => Boolean(document.fullscreenElement) || pseudoFullscreen;
@@ -215,13 +271,38 @@ function volumeKey() {
   return manifest?.client?.volumeKey || `hortelano:${gameId}:volume`;
 }
 
+// Jugando, pero con «CARGANDO PARTIDA» encima hasta que el juego dibuja algo (runner/first-frame.js).
+let stopCover = null;
+
+function uncover() {
+  stopCover?.();
+  stopCover = null;
+  delete app.dataset.cover;
+}
+
+function coverUntilDrawn(canvas) {
+  uncover();
+  try {
+    app.dataset.cover = 'on';
+    const stopLooking = onFirstFrame(canvas, () => {
+      app.dataset.cover = 'out'; // fundido corto (CSS)
+      const timer = setTimeout(uncover, 300);
+      stopCover = () => clearTimeout(timer);
+    });
+    if (app.dataset.cover === 'on') stopCover = stopLooking;
+  } catch { uncover(); } // solo es la portada: el juego ya está en marcha
+}
+
 function setState(state) {
   app.dataset.state = state;
+  if (state !== 'playing') uncover();
   const playing = state === 'playing';
   // Cambiar de idioma recarga: con una partida en marcha (o cargando) sería abandonarla.
   langSwitch.setDisabled(playing || state === 'loading');
   document.documentElement.classList.toggle('is-playing', playing); // bloquea el scroll en táctil (CSS)
   showArchiveLock();
+  if (state === 'loading') paintPadScene();
+  updateCamp();
   ui.sound.disabled = !playing;
   if (ui.volume) ui.volume.disabled = !playing;
   ui.fullscreen.disabled = !playing || !canFullscreen();
@@ -335,6 +416,7 @@ onClick(ui.speed, () => {
 });
 onClick($('speed-note-close'), () => { ui.speedNote.hidden = true; });
 document.addEventListener('visibilitychange', () => speedWatchdog.reset());
+ui.speed.dataset.label = t('runner.speedLabel');
 showSpeed();
 
 function stopEmulator() {
@@ -396,6 +478,7 @@ function renderModePicker() {
     statuses: Object.fromEntries(modes.map((m) => [m, statusFor(m, titleDate)])),
   });
   ui.modePicker.hidden = !view;
+  ui.modeHeading.hidden = !view;
   if (!view) {
     ui.modePicker.replaceChildren();
     return;
@@ -417,14 +500,25 @@ function renderModePicker() {
     const blurb = document.createElement('span');
     blurb.className = 'mode-blurb';
     blurb.textContent = opt.blurb;
-    button.append(name, state, blurb);
+    const short = document.createElement('span'); // móvil en vertical: el CSS enseña uno de los dos
+    short.className = 'mode-short';
+    short.textContent = opt.short;
+    button.append(name, blurb, short, state);
     button.addEventListener('click', (event) => { event.preventDefault(); button.blur(); selectMode(opt.mode); });
     return button;
   }));
 }
 
+/** «Martes, 29 de diciembre» / «Tuesday 29 December». */
+function longDate(date) {
+  const text = new Intl.DateTimeFormat(lang() === 'en' ? 'en-GB' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) // i18n-ok: códigos de idioma
+    .format(new Date(`${date}T12:00:00`));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function renderTitle() {
   titleDate = today();
+  ui.today.textContent = longDate(titleDate);
   const { winStreak, dayStreak } = currentStreaks(stats, titleDate);
   ui.wins.textContent = stats.wins;
   ui.losses.textContent = stats.losses;
@@ -635,7 +729,7 @@ async function startRun() {
     const files = await loadGameFiles(packBase, manifest.rom.path, (loaded, total) => {
       ui.meter.style.width = total ? `${Math.min(100, (loaded / total) * 100)}%` : '50%';
       ui.loadingDetail.textContent = total
-        ? `${megabytes(loaded)} of ${megabytes(total)} MB`
+        ? `${megabytes(loaded)} / ${megabytes(total)} MB`
         : `${megabytes(loaded)} MB`;
     });
 
@@ -700,6 +794,7 @@ async function startRun() {
     startPoll();
     applySpeed(speedChoice === 'x2');
     setState('playing');
+    coverUntilDrawn(canvas);
     applyVolume();
     showVolume();
     startSlowWatch();
@@ -732,9 +827,11 @@ const exitGuard = createExitGuard({
     try { emu?.pause(); } catch { /* sin emulador */ } // juego y sonido en pausa mientras se decide
   },
 });
-$('back-menu').addEventListener('click', (event) => {
-  if (exitGuard.interceptLink()) event.preventDefault();
-});
+for (const id of ['back-menu', 'back-game']) {
+  $(id).addEventListener('click', (event) => {
+    if (exitGuard.interceptLink()) event.preventDefault();
+  });
+}
 window.addEventListener('popstate', () => { exitGuard.onPopState(); });
 let leavingFromDialog = false;
 // «Seguir jugando», Esc o gesto de cerrar: se reanuda el juego donde estaba.
@@ -1217,7 +1314,6 @@ for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
 }
 ui.sound.addEventListener('contextmenu', (event) => { if (touchQuery.matches) event.preventDefault(); });
 ui.sound.addEventListener('click', () => {
-  if (!touchQuery.matches) return; // escritorio: el botón no hace nada por sí mismo
   if (soundPress.consume()) return; // era una pulsación larga: ya abrió el volumen
   const next = toggleMute(volume, lastVolume);
   lastVolume = next.lastVolume;
@@ -1227,27 +1323,19 @@ document.addEventListener('pointerdown', (event) => {
   if (touchQuery.matches && ui.soundControl && !ui.soundControl.contains(event.target)) setVolumePanel(false);
 });
 
-if (ui.soundControl) {
-  ui.soundControl.addEventListener('mouseenter', () => {
-    if (touchQuery.matches) return; // en táctil el volumen se abre con pulsación larga
-    if (!ui.sound.disabled) ui.sound.setAttribute('aria-expanded', 'true');
-  });
-  ui.soundControl.addEventListener('mouseleave', () => {
-    if (touchQuery.matches) return;
-    ui.sound.setAttribute('aria-expanded', 'false');
-  });
-}
+// Escritorio: el deslizador está siempre a la vista, no hay nada que desplegar.
+if (!touchQuery.matches) ui.sound.removeAttribute('aria-expanded');
 
 function showVolume() {
   const silent = volume <= 0;
   if (ui.volume) ui.volume.value = String(volume);
   if (ui.volumeValue) ui.volumeValue.textContent = String(volume);
   ui.sound.setAttribute('aria-pressed', String(silent));
-  if (touchQuery.matches) ui.sound.setAttribute('aria-label', t(silent ? 'runner.soundOn' : 'runner.soundOff'));
+  ui.sound.setAttribute('aria-label', t(silent ? 'runner.soundOn' : 'runner.soundOff'));
   const on = ui.sound.querySelector('.icon-sound-on');
   const off = ui.sound.querySelector('.icon-sound-off');
-  if (on) on.hidden = silent;
-  if (off) off.hidden = !silent;
+  on?.toggleAttribute('hidden', silent);
+  off?.toggleAttribute('hidden', !silent);
 }
 
 function showFullscreen() {
@@ -1259,8 +1347,8 @@ function showFullscreen() {
   ui.fullscreen.setAttribute('aria-label', t(active ? 'runner.fullscreenExit' : 'runner.fullscreen'));
   const enter = ui.fullscreen.querySelector('.icon-fs-enter');
   const exit = ui.fullscreen.querySelector('.icon-fs-exit');
-  if (enter) enter.hidden = active;
-  if (exit) exit.hidden = !active;
+  enter?.toggleAttribute('hidden', active);
+  exit?.toggleAttribute('hidden', !active);
 }
 
 // Entra en pantalla completa: la real si se puede; si no (iPhone, o la rechaza), la simulada.

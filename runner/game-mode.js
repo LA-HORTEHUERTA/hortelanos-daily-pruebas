@@ -54,10 +54,12 @@ export const MODE_INFO = {
   [MODE_DAILY]: {
     label: t('runner.modeDaily'),
     blurb: t('runner.modeDailyBlurb'),
+    short: t('runner.modeDailyShort'),
   },
   [MODE_LLORON]: {
     label: t('runner.modeLloron'),
     blurb: t('runner.modeLloronBlurb'),
+    short: t('runner.modeLloronShort'), // móvil en vertical
   },
 };
 
