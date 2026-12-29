@@ -80,9 +80,9 @@ Antes de publicar un pack nuevo, ejecuta `npm run check:roms -- --zip dist/conte
 
 El flujo es el mismo (botón «Run workflow» de `publish-pack`, siempre pull request hacia `web`), con tres diferencias:
 
-- La release se busca por `content.tagPrefix` en `content.repo`: la versión más alta que no sea borrador y cuya etiqueta sea el prefijo seguido de x.y.z (con el catálogo v2, `dailysteven` y `dailycintia` usan `<id>-v0.3.0` en `elhortelanoo/hortelanos-rooms`; `dailyred` y `dailygold` siguen con `content-v`).
+- La release se busca por `content.tagPrefix` en `content.repo`: la versión más alta que no sea borrador y cuya etiqueta sea el prefijo seguido de x.y.z (con el catálogo v2, `dailysteven` y `dailycintia` usan `<id>-v0.3.0` en `elhortelanoo/hortelanos-rooms`; `dailyred` y `dailygold` siguen con `content-v` hasta que se activen).
 - Un pack v2 no pasa por las tablas por SHA (están congeladas en `runner/legacy/`): `checkPack` comprueba el manifiesto contra `docs/pack-v2.schema.json`, los símbolos, los archivos que nombra, el conjunto de sprites y que el pack no exija un lanzador anterior a la 3.2.0 ni más nuevo que la web.
 - Al subir la versión, `publish-pack` regenera también `catalog/catalog-v2.preview.json`, en el mismo cambio.
 - Al aplicar, las tablas de nombres de las versiones anteriores quedan en `games/<id>/names/<hash>.json` (ver `docs/PACK-V2.md`).
 
-`dailycintia` y `dailysteven` están **activados** en el catálogo v2: sus packs salen de `elhortelanoo/hortelanos-rooms`. `dailyred` y `dailygold` siguen en sus repos (docs/PACK-V2.md).
+`dailycintia` y `dailysteven` están **activados** en el catálogo v2: sus packs salen de `elhortelanoo/hortelanos-rooms`. `dailyred` y `dailygold` siguen en sus repos hasta que se activen (docs/ENTREGA-3.2.1.md).

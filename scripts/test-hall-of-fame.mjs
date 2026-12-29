@@ -10,7 +10,7 @@ const { cardModel, cardDate, cardFileName, CARD_W, CARD_H, CARD_SCALE, PAL, STAM
 const { hofRoomFor, HOF_ROOMS, ROOM_SCALE } = await import('../runner/hof-backgrounds.js');
 const { trainerPicFor } = await import('../runner/trainer-pics.js');
 const { existsSync } = await import('node:fs');
-const { teamReaderFor } = await import('../runner/history-team.js');
+const { teamReaderFor, teamReaderForDay } = await import('../runner/history-team.js');
 const { HISTORY_VERSION } = await import('../runner/history.js');
 
 let passed = 0;
@@ -62,7 +62,7 @@ for (const manifest of games) {
     // Equipo listo para mostrar, con sprite.
     const view = hof.entries[0].team;
     assert.equal(view.length, 6);
-    assert.ok(view.every((m) => m.sprite && m.species && m.reader === teamReaderFor(manifest)));
+    assert.ok(view.every((m) => m.sprite && m.species && m.reader === teamReaderForDay({}, manifest)));
   });
 
   await test(`[${g}] tarjeta: juego, fecha, equipo 2×3, @ y racha; nunca una derrota`, () => {

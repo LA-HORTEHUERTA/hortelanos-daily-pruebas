@@ -12,9 +12,15 @@
 // Si cambia a propósito algo de lo que se ve de un historial antiguo, se regenera con
 //   node scripts/test-history-legacy.mjs --write
 // y el cambio del archivo esperado se revisa en la PR. Un lector v2 nunca debería tocarlo.
+// (3.2.1: en la Pokédex de Red y Gold, el Nº de los Pokémon de Hoenn pasa a ser el nacional, el
+// mismo en las dos ROM; antes era el interno de Rojo Fuego: Blaziken, Nº 282 → Nº 257.)
+//
+// Se comprueba tres veces, porque lo que se ve de un día no depende del pack instalado: con los packs
+// v1 de entonces, con los de games/ y con Red y Gold ya en su motor nuevo.
 
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { expansionNames, MIXED_GAMES, NAMES_HASH, newPack } from './lib-mixed-roms.mjs';
 
 const { normalizeHistory, dailyOnly } = await import('../runner/history.js');
 const { teamView } = await import('../runner/history-view.js');
@@ -28,6 +34,7 @@ const { cardModel } = await import('../runner/share-card.js');
 const { teamReaderFor } = await import('../runner/history-team.js');
 const { trainerPicFor } = await import('../runner/trainer-pics.js');
 const { hofRoomFor } = await import('../runner/hof-backgrounds.js');
+const { registerPack } = await import('../runner/pack-v2.js');
 
 const GAMES = ['dailyred', 'dailygold', 'dailysteven', 'dailycintia'];
 const TODAY = '2026-12-21';
@@ -35,7 +42,8 @@ const root = new URL('../', import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 const expectedUrl = new URL('tests/fixtures/history-real/expected-view.json', root);
 
-const manifests = Object.fromEntries(GAMES.map((id) => [id, read(`games/${id}/game.manifest.json`)]));
+const oldManifests = Object.fromEntries(GAMES.map((id) => [id, read(`tests/fixtures/pack-v1/${id}/game.manifest.json`)]));
+const repoManifests = Object.fromEntries(GAMES.map((id) => [id, read(`games/${id}/game.manifest.json`)]));
 const rawHistories = Object.fromEntries(GAMES.map((id) => [id, read(`tests/fixtures/history-real/${id}.json`)]));
 const histories = Object.fromEntries(GAMES.map((id) => [id, normalizeHistory(rawHistories[id], id)]));
 
@@ -58,7 +66,7 @@ function withWins(history) {
 const winHistories = Object.fromEntries(GAMES.map((id) => [id, withWins(histories[id])]));
 
 // Lo que se ve de un historial, en una forma que se pueda comparar y guardar.
-function viewOf(histories) {
+function viewOf(histories, manifests) {
   const out = {};
   for (const id of GAMES) {
     const manifest = manifests[id];
@@ -99,7 +107,8 @@ function viewOf(histories) {
 // JSON estable: sin undefined, con el mismo orden de claves siempre.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-const actual = plain({ real: viewOf(histories), wins: viewOf(winHistories) });
+const allViews = (manifests) => plain({ real: viewOf(histories, manifests), wins: viewOf(winHistories, manifests) });
+const actual = allViews(oldManifests);
 
 if (process.argv.includes('--write')) {
   writeFileSync(expectedUrl, `${JSON.stringify(actual, null, 1)}\n`);
@@ -141,6 +150,20 @@ for (const scenario of ['real', 'wins']) {
     assert.deepEqual(actual[scenario].achievements, expected[scenario].achievements);
   });
 }
+
+// Lo mismo con otros packs instalados. `reader` es el del pack instalado, no el de los días.
+function sameWith(label, manifests) {
+  test(`${label}: lo que se ve del historial antiguo no cambia`, () => {
+    const views = allViews(manifests);
+    for (const scenario of ['real', 'wins']) {
+      for (const id of GAMES) views[scenario][id].reader = expected[scenario][id].reader;
+      assert.deepEqual(views[scenario], expected[scenario], scenario);
+    }
+  });
+}
+sameWith('packs de games/', repoManifests);
+for (const id of MIXED_GAMES) registerPack({ ...newPack(id), names: expansionNames(), namesHash: NAMES_HASH });
+sameWith('Red y Gold en el motor nuevo', { ...oldManifests, ...Object.fromEntries(MIXED_GAMES.map((id) => [id, newPack(id).manifest])) });
 
 test('los casos de prueba no son triviales: hay equipos con nombre y sprite, sellos y victorias', () => {
   const days = GAMES.flatMap((id) => Object.values(actual.real[id].days));

@@ -9,6 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { MIXED_GAMES, oldPack } from './lib-mixed-roms.mjs';
 
 const { namesTableFor, speciesNameEs, moveNameEs, itemNameEs, monNamesEs } = await import('../runner/names-es.js');
 const { GEN3_NAMES_ES, EXPANSION_NAMES_ES } = await import('../runner/legacy/names-es-data.js');
@@ -30,9 +31,12 @@ async function test(name, fn) {
 }
 
 const gamesDir = new URL('../games/', import.meta.url);
-const manifests = Object.fromEntries(readdirSync(gamesDir, { withFileTypes: true })
+const repoManifests = Object.fromEntries(readdirSync(gamesDir, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => [d.name, JSON.parse(readFileSync(new URL(`${d.name}/game.manifest.json`, gamesDir), 'utf8'))]));
+// Red y Gold, con su pack v1: aquí se prueba la tabla legada de Rojo Fuego (la de los packs v2 se prueba en
+// test-pack-v2-reader.mjs, y las dos juntas en test-mixed-history.mjs).
+const manifests = { ...repoManifests, ...Object.fromEntries(MIXED_GAMES.map((id) => [id, oldPack(id).manifest])) };
 // Packs publicados de Steven y Cintia (los del repo están en «awaiting-content-pack»).
 const PUBLISHED = {
   dailysteven: { content: '0.1.11', romSha256: 'e17e37919fbd9b613b49e024ab4cac2aa62ac44ab2b6ca8bf3473c447d939ab5' },

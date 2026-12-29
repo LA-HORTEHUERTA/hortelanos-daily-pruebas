@@ -27,6 +27,7 @@ async function test(name, fn) {
   }
 }
 
+const { MIXED_GAMES, newPack, oldPack } = await import('./lib-mixed-roms.mjs');
 const gamesDir = new URL('../games/', import.meta.url);
 const manifests = Object.fromEntries(readdirSync(gamesDir, { withFileTypes: true })
   .filter((d) => d.isDirectory())
@@ -138,9 +139,12 @@ const stevenTeam = [
 
 // --- Selección del lector en los cuatro juegos
 
-await test('Daily Red y Daily Gold usan el lector de pokefirered', () => {
-  assert.equal(teamReaderFor(manifests.dailyred), 'gen3-party');
-  assert.equal(teamReaderFor(manifests.dailygold), 'gen3-party');
+await test('Daily Red y Daily Gold: los packs v1 usan el lector de pokefirered; los del motor nuevo, el de expansion', () => {
+  for (const game of MIXED_GAMES) {
+    assert.equal(teamReaderFor(oldPack(game).manifest), 'gen3-party');
+    assert.equal(teamReaderFor(newPack(game).manifest), 'steven-archive');
+    assert.equal(teamReaderFor(manifests[game]), manifests[game].engine?.family === 'hol-expansion' ? 'steven-archive' : 'gen3-party', 'el pack de games/');
+  }
 });
 
 await test('Daily Steven y Daily Cintia usan el bloque de archivo de expansion', () => {
@@ -166,7 +170,7 @@ await test('un daily nuevo con un formato conocido entra sin código; uno descon
 
 for (const game of ['dailyred', 'dailygold']) {
   await test(`[${game}] lee especie, nivel, objeto y movimientos`, () => {
-    const team = readTeamFromMemory(gen3Memory(gen3Team), { reader: teamReaderFor(manifests[game]), symbols: GEN3, seed: 1 });
+    const team = readTeamFromMemory(gen3Memory(gen3Team), { reader: teamReaderFor(oldPack(game).manifest), symbols: GEN3, seed: 1 });
     assert.equal(team.length, 6);
     // Esquema v2: solo ids (los nombres se calculan al mostrar).
     assert.deepEqual(team[0], {

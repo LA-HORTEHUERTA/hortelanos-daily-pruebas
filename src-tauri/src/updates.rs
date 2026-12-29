@@ -854,7 +854,7 @@ mod tests {
 
     const ROOMS: &str = "elhortelanoo/hortelanos-rooms";
 
-    /// Cada juego está en su repo de siempre con `content-v` o, solo Steven y Cintia, en rooms.
+    /// Cada juego está en su repo de siempre con `content-v` o en rooms con `<juego>-v`.
     /// Devuelve los juegos que están en rooms.
     fn check_pointers(catalog: &packs::Catalog) -> Vec<String> {
         let ids: Vec<&str> = catalog.games.iter().map(|g| g.id.as_str()).collect();
@@ -864,7 +864,6 @@ mod tests {
             let c = g.content.as_ref().unwrap();
             let id = g.id.as_str();
             let (repo, prefix) = if c.repo == ROOMS {
-                assert!(["dailysteven", "dailycintia"].contains(&id), "{id} no puede estar en rooms");
                 in_rooms.push(g.id.clone());
                 (ROOMS.to_string(), format!("{id}-v"))
             } else if id == "dailycintia" {
@@ -890,7 +889,7 @@ mod tests {
         let v2: packs::Catalog =
             serde_json::from_str(include_str!("../../catalog/catalog-v2.preview.json")).unwrap();
         assert_eq!(v2.schema_version, Some(2));
-        assert_eq!(check_pointers(&v2), ["dailysteven", "dailycintia"]);
+        assert_eq!(check_pointers(&v2), ["dailygold", "dailyred", "dailysteven", "dailycintia"]);
     }
 
     const PROTOCOL: &str = "dailymax-conf-v1+status-v1";
@@ -927,7 +926,12 @@ mod tests {
         }
 
         fn run(&self) -> AppResult<()> {
-            replace_pack(&self.zip, &self.staging, &self.dest, "3.2.0", &[PROTOCOL.into()], |old, new| {
+            self.run_as("3.2.0")
+        }
+
+        /// Instala el zip como lo haría la versión `launcher` del lanzador.
+        fn run_as(&self, launcher: &str) -> AppResult<()> {
+            replace_pack(&self.zip, &self.staging, &self.dest, launcher, &[PROTOCOL.into()], |old, new| {
                 assert!(old.join("rom/old.gba.gz").is_file(), "la carpeta actual aún no se ha tocado");
                 assert!(new.join("rom/new.gba.gz").is_file());
             })
@@ -988,6 +992,25 @@ mod tests {
         for (i, min) in ["3.2.1", "3.3.0", "4.0.0", "3.10.0", "pronto"].into_iter().enumerate() {
             Swap::new(&format!("nuevo{i}"), manifest(PROTOCOL, Some(min))).assert_rejected();
         }
+    }
+
+    #[test]
+    fn the_same_pack_is_rejected_by_3_2_0_and_installed_by_3_2_1() {
+        Swap::new("rechazo-320", manifest(PROTOCOL, Some("3.2.1"))).assert_rejected();
+        let swap = Swap::new("acepta-321", manifest(PROTOCOL, Some("3.2.1")));
+        swap.run_as("3.2.1").unwrap();
+        swap.assert_installed();
+    }
+
+    /// La 3.2.0 busca Red y Gold en sus repos de siempre con `content-v`: las releases nuevas salen en
+    /// hortelanos-rooms con `<juego>-v`, así que ni las ve. Se queda con lo que tiene instalado.
+    #[test]
+    fn launcher_3_2_0_never_sees_the_new_red_and_gold() {
+        let rooms = [release("dailyred-v0.3.0", false), release("dailygold-v0.2.0", false)];
+        assert!(pick_release(&rooms, "content-v").is_none());
+        let red = pick_release(&rooms, "dailyred-v").unwrap();
+        assert_eq!((red.0.tag_name.as_str(), red.1.as_str()), ("dailyred-v0.3.0", "0.3.0"));
+        assert!(is_newer("0.3.0", "0.2.3").unwrap() && is_newer("0.2.0", "0.1.18").unwrap());
     }
 
     #[test]

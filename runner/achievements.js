@@ -23,6 +23,7 @@ import { rivalStampView } from './rival-stamp.js';
 import { dexFor, streaksFor } from './daily-dex.js';
 import { dailyOnly } from './history.js';
 import { teamView } from './history-view.js';
+import { speciesKey } from './species-id.js';
 // Umbrales de los logros que dependen del tamaño del pool de equipos (especies distintas, victorias
 // con la misma especie), calibrados con el tamaño de los pools de hoy (unas 400-500 especies por daily).
 // FIJADOS: el umbral forma parte de la clave (`dex:<daily>:<n>`), así que no se cambian.
@@ -102,7 +103,7 @@ const fullHouseDates = (ctx) => (ctx.games.length > 0
 /**
  * Por especie, las fechas de las victorias en que estaba en el equipo (una por día, aunque el
  * equipo la repita). Misma lectura que dexFor: teamView con el manifest; un día sin equipo leído no
- * aporta nada. Devuelve { byId: Map id → fechas, dexDates, loyalDates }:
+ * aporta nada. El id es el común a las dos ROM de Red y Gold (species-id.js). Devuelve { byId: Map id → fechas, dexDates, loyalDates }:
  * - dexDates: fecha en que cada especie nueva se gana por primera vez (ordenada; sirve con dateAtCount);
  * - loyalDates: el elemento k-1 es el primer día en que alguna especie llega a k victorias.
  */
@@ -111,7 +112,7 @@ function speciesWins(days, wonDates, manifest) {
   for (const date of wonDates) {
     const team = teamView(days[date], manifest);
     if (!team) continue;
-    for (const id of new Set(team.map((m) => m.id))) {
+    for (const id of new Set(team.map((m) => speciesKey(m.reader, m.id)))) {
       if (!byId.has(id)) byId.set(id, []);
       byId.get(id).push(date);
     }

@@ -1,5 +1,8 @@
-// Lectura del equipo del día desde la RAM del emulador, para el historial.
-// Igual en los cuatro dailies: se elige el lector según el manifest, sin casos por id.
+// Lectura del equipo del día desde la RAM del emulador, para el historial, y qué lector (familia de
+// ROM) le toca a cada cosa. Hay dos preguntas distintas:
+// - teamReaderFor(manifest): cómo leer la RAM de la ROM instalada AHORA. Sale del manifest.
+// - teamReaderForDay(day, manifest): de qué ROM son los ids de un día YA GUARDADO. Sale del día,
+//   porque Daily Red y Daily Gold cambiaron de ROM: el mismo id es otro Pokémon en cada una.
 // - "gen3-party": pokefirered (Daily Red, Daily Gold). gPlayerParty, struct Pokemon de 100 bytes.
 // - "steven-archive": pokeemerald-expansion (Daily Steven, Daily Cintia). Bloque gDailyMaxArchive
 //   que escribe la ROM, con la semilla delante (archive.format "steven-expansion-v1").
@@ -10,6 +13,9 @@ import { decodeParty } from './party-decode.js';
 import { STEVEN_ARCHIVE_FORMAT, readStevenParty } from './steven-archive.js';
 import { normalizeTeam } from './history.js';
 import { MON_BYTES, partyIdentities } from './mon-identity.js';
+import { readerOfSpriteSet } from './front-sprites.js';
+import { LEGACY_EXPANSION_GAMES, MIN_TEAM_BASE_STAT_TOTAL } from './legacy/games.js';
+import { isPackV2, packForRom } from './pack-v2.js';
 
 const GEN3_PROTOCOLS = new Set(['dailyred-conf-v2+status-v1']);
 const PARTY_SIZE = 6;
@@ -19,6 +25,31 @@ export function teamReaderFor(manifest) {
   if (manifest?.archive?.format === STEVEN_ARCHIVE_FORMAT) return 'steven-archive';
   if (!manifest?.archive?.format && GEN3_PROTOCOLS.has(manifest?.protocolId)) return 'gen3-party';
   return null;
+}
+
+const READER_BY_FAMILY = { pokefirered: 'gen3-party', 'hol-expansion': 'steven-archive' };
+
+/**
+ * Lector de los packs v1 de un daily, o null si nunca los tuvo. No cambia nunca, aunque el juego
+ * pase a otro motor: es el de los días que se guardaron sin referencia `pack`.
+ */
+export function legacyReaderFor(gameId) {
+  if (typeof gameId !== 'string') return null;
+  if (LEGACY_EXPANSION_GAMES.has(gameId)) return 'steven-archive';
+  return Object.hasOwn(MIN_TEAM_BASE_STAT_TOTAL, gameId) ? 'gen3-party' : null;
+}
+
+/**
+ * Lector de un día guardado (o de un pendiente), o null si no se puede saber. Por orden:
+ *   1. la ROM exacta (`day.rom`), si es la de un pack v2 cargado;
+ *   2. la referencia `pack` del día: su conjunto de sprites dice la familia;
+ *   3. sin `pack`, el día es de un pack v1: el lector que tenía ese daily entonces.
+ */
+export function teamReaderForDay(day, manifest) {
+  const exact = READER_BY_FAMILY[packForRom(day?.rom)?.family];
+  if (exact) return exact;
+  if (day?.pack) return readerOfSpriteSet(day.pack.spriteSet) ?? (isPackV2(manifest) ? teamReaderFor(manifest) : null);
+  return legacyReaderFor(manifest?.id) ?? teamReaderFor(manifest);
 }
 
 function itemOf(id) {

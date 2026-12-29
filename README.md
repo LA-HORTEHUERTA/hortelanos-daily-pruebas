@@ -35,7 +35,7 @@ Stats y semillas van **aisladas por juego** (`hortelano:dailygold:stats`, `daily
 
 ## Protocolo ROM
 
-Ver [docs/PROTOCOL.md](docs/PROTOCOL.md). Hoy: `dailyred-conf-v2+status-v1`.
+Ver [docs/PROTOCOL.md](docs/PROTOCOL.md). Hoy: `dailymax-conf-v1+status-v1` y, en los packs antiguos de Daily Red y Daily Gold, `dailyred-conf-v2+status-v1`.
 
 ## Ranking diario
 

@@ -3,7 +3,7 @@
   "launcher": {
     "id": "hortelanos-daily",
     "name": "Hortelano's Daily",
-    "version": "3.2.0",
+    "version": "3.2.1",
     "minProtocolAdapters": [
       "dailyred-conf-v2+status-v1",
       "dailymax-conf-v1+status-v1"
@@ -16,7 +16,7 @@
       "boss": "GOLD",
       "blurb": "Un combate al d\u00eda contra GOLD.",
       "contentVersion": "0.1.18",
-      "protocolId": "dailyred-conf-v2+status-v1",
+      "protocolId": "dailymax-conf-v1+status-v1",
       "packPath": "games/dailygold",
       "menu": {
         "accent": "#f0c050",
@@ -25,9 +25,9 @@
         "mascot": "GOLD (Ethan)"
       },
       "content": {
-        "repo": "elhortelanoo/dailygold",
+        "repo": "elhortelanoo/hortelanos-rooms",
         "asset": "dailygold-content.zip",
-        "tagPrefix": "content-v"
+        "tagPrefix": "dailygold-v"
       }
     },
     {
@@ -36,7 +36,7 @@
       "boss": "RED",
       "blurb": "Un combate al d\u00eda contra RED en la cima del monte.",
       "contentVersion": "0.2.3",
-      "protocolId": "dailyred-conf-v2+status-v1",
+      "protocolId": "dailymax-conf-v1+status-v1",
       "packPath": "games/dailyred",
       "menu": {
         "accent": "#e85d5d",
@@ -45,9 +45,9 @@
         "mascot": "RED"
       },
       "content": {
-        "repo": "elhortelanoo/dailyred",
+        "repo": "elhortelanoo/hortelanos-rooms",
         "asset": "dailyred-content.zip",
-        "tagPrefix": "content-v"
+        "tagPrefix": "dailyred-v"
       }
     },
     {

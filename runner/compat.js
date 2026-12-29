@@ -1,9 +1,20 @@
 import { hasProtocolAdapter } from './protocols/index.js';
 
-export async function getLauncherVersion() {
+async function loadCatalog() {
   const response = await fetch(new URL('../catalog/catalog.json', import.meta.url));
   if (!response.ok) throw new Error('No se pudo cargar el catálogo del lanzador.');
-  const { launcher } = await response.json();
+  return response.json();
+}
+
+/** Entrada de un juego en el catálogo, o null si no está o no se puede leer. */
+export async function getCatalogGame(gameId) {
+  try {
+    return (await loadCatalog()).games?.find((g) => g.id === gameId) ?? null;
+  } catch { return null; }
+}
+
+export async function getLauncherVersion() {
+  const { launcher } = await loadCatalog();
   if (!launcher?.version) throw new Error('El catálogo no declara la versión del lanzador.');
   return launcher.version;
 }
