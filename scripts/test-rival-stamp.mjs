@@ -191,19 +191,69 @@ await test('el sello no pisa nada: ni «DÍA N» (hasta 9999), ni el entrenador,
 await test('cardModel: con el dato lleva el sello; sin él (Red, Gold, día viejo) no', () => {
   const team = [{ species: 'X', level: 100, sprite: null }];
   const entry = (rival, extra = {}) => ({ date: '2026-12-13', dayNumber: 3, streak: 3, team, rival, ...extra });
-  const view = S.rivalStampView(dayWith(STEVEN, 'aura'), steven);
-  const model = C.cardModel(entry(view), { game: { id: 'dailysteven', name: 'Daily Steven', boss: 'STEVEN' } });
+  const view = S.rivalStampView(dayWith(CINTIA, 'pt'), cintia);
+  const model = C.cardModel(entry(view), { game: { id: 'dailycintia', name: 'Daily Cintia', boss: 'CINTIA' } });
   assert.equal(model.rivalStamp.view, view);
   assert.equal(model.rivalStamp.cx, C.RIVAL_SEAL.cx);
-  assert.notEqual(model.rivalStamp.seed, model.stamp.seed, 'desgaste distinto al del logo');
+  assert.equal(model.partner, null, 'CINTIA va sola en la cabecera');
   for (const none of [null, undefined]) {
     assert.equal(C.cardModel(entry(none), { game: { id: 'dailyred', name: 'Daily Red', boss: 'RED' } }).rivalStamp, null);
   }
-  const big = C.cardModel(entry(view, { dayNumber: 12345 }), { game: { id: 'dailysteven', name: 'x', boss: 'x' } });
+  const big = C.cardModel(entry(view, { dayNumber: 12345 }), { game: { id: 'dailycintia', name: 'x', boss: 'x' } });
   assert.equal(big.rivalStamp, null, 'si pisara el cartel, no se dibuja');
   assert.equal(big.banner, 'DÍA 12345', 'y el cartel sigue entero');
-  const first = C.cardModel(entry(view, { dayNumber: null }), { game: { id: 'dailysteven', name: 'x', boss: 'x' } });
+  const first = C.cardModel(entry(view, { dayNumber: null }), { game: { id: 'dailycintia', name: 'x', boss: 'x' } });
   assert.ok(first.rivalStamp, 'con «VICTORIA» en vez de «DÍA N» también cabe');
+});
+
+const STEVEN_GAME = { id: 'dailysteven', name: 'Daily Steven', boss: 'STEVEN' };
+const stevenCard = (v, extra = {}) => C.cardModel(
+  { date: '2026-12-13', dayNumber: 3, streak: 3, team: [{ species: 'X', level: 100, sprite: null }], rival: S.rivalStampView(dayWith(STEVEN, v), steven), ...extra },
+  { game: STEVEN_GAME },
+);
+
+await test('STEVEN: la tarjeta lleva al compañero del día como sprite, y no el sello', () => {
+  for (const v of ['aura', 'blasco']) {
+    for (const extra of [{}, { mode: 'lloron' }, { dayNumber: null }, { dayNumber: 12345 }]) {
+      const m = stevenCard(v, extra);
+      assert.equal(m.partner, `sprites/trainers/dailysteven-${v}.png`);
+      assert.equal(m.trainer, 'sprites/trainers/dailysteven.png');
+      assert.equal(m.rivalStamp, null);
+    }
+  }
+});
+
+await test('STEVEN sin compañero registrado (o desconocido): solo STEVEN, sin inventar', () => {
+  for (const v of [null, 'xx', 'dp']) {
+    const m = stevenCard(v);
+    assert.deepEqual([m.partner, m.rivalStamp, m.trainer], [null, null, 'sprites/trainers/dailysteven.png'], String(v));
+  }
+  const view = S.rivalStampView(dayWith(STEVEN, 'aura'), steven);
+  assert.equal(C.partnerPicFor({ ...view, onCard: false }, 'dailysteven'), null, 'variante que no se enseña en la tarjeta');
+  assert.equal(C.partnerPicFor({ ...view, parts: view.parts.slice(0, 1) }, 'dailysteven'), null, 'solo el jefe');
+  assert.equal(C.partnerPicFor(undefined, 'dailysteven'), null);
+});
+
+await test('STEVEN con compañero: mismo margen y mismos pies que STEVEN, y el título entre los dos sin tocarlos', () => {
+  const boss = S.opaqueBox(readPng('sprites/trainers/dailysteven.png'));
+  for (const v of ['aura', 'blasco']) {
+    const m = stevenCard(v);
+    const box = S.opaqueBox(readPng(m.partner));
+    const L = C.pairLayout(boss, box);
+    assert.equal(C.CARD_W - (L.partnerX + box.x + box.w), 14 + boss.x, `${v}: mismo margen`);
+    assert.equal(L.partnerDy + box.y + box.h, boss.y + boss.h, `${v}: pies en la misma línea`);
+    const lines = C.headerLines(m, true, L.text);
+    assert.deepEqual([lines.title.text, lines.title.scale], ['DAILY STEVEN', 2], `${v}: título entero y grande`);
+    assert.equal(lines.versus.text, 'VICTORIA CONTRA STEVEN');
+    for (const line of [lines.title, lines.versus, lines.date]) {
+      const w = textWidth(line.text) * line.scale;
+      assert.ok(lines.cx - w / 2 > 14 + boss.x + boss.w, `${v}: «${line.text}» no toca a STEVEN`);
+      assert.ok(lines.cx + w / 2 < L.partnerX + box.x, `${v}: «${line.text}» no toca al compañero`);
+    }
+    // Un nombre más largo encoge el título, no las figuras.
+    const long = C.headerLines({ ...m, title: 'DAILY STEVEN ESPECIAL' }, true, L.text);
+    assert.deepEqual([long.title.text, long.title.scale], ['DAILY STEVEN ESPECIAL', 1]);
+  }
 });
 
 await test('variante reservada `ev`: sello de Arceus solo en el Hall of Fame; las demás siguen saliendo en la tarjeta', () => {
@@ -267,9 +317,8 @@ await test('Hall of Fame: cada victoria lleva su sello si tiene el dato; las dem
   assert.equal(red.entries[0].rival, null, 'Red no tiene variantes');
 });
 
-await test('la tarjeta dibuja el sello después del logo y el Hall of Fame pone la miniatura en la lista', () => {
+await test('la tarjeta dibuja el sello del rival sin tumbarse si falla y el Hall of Fame pone la miniatura en la lista', () => {
   const card = readFileSync(new URL('../runner/share-card.js', import.meta.url), 'utf8');
-  assert.ok(card.indexOf('drawRivalSeal(ctx, doc, model.rivalStamp') > card.indexOf('drawStamp(ctx, doc, model.stamp'), 'sello del rival tras el logo');
   assert.match(card, /if \(!plate\) return;/, 'sin todas las imágenes no se dibuja a medias');
   assert.match(card, /try \{ await drawRivalSeal\([^)]*\); \} catch/, 'un fallo del sello no tumba la tarjeta');
   // el cartel dibujado y el que mide bannerRect usan las mismas constantes

@@ -3063,7 +3063,7 @@ body {
   max-width: 100%;
   height: auto !important; /* en móviles estrechos encoge sin deformarse */
   display: block;
-  image-rendering: pixelated;
+  image-rendering: auto; /* el logo va sin pixelar; a 1/4 exacto el resto sigue nítido */
   box-shadow: 0 0 0 2px var(--hof-ink);
 }
 

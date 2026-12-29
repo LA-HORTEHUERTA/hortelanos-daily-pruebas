@@ -6022,13 +6022,14 @@
       "height": 208
      },
      "trainer": "sprites/trainers/dailyred.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261216
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": null,
      "filename": "hortelanos-daily-dailyred-2026-12-16.png"
@@ -6094,13 +6095,14 @@
       "height": 208
      },
      "trainer": "sprites/trainers/dailyred.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261214
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": null,
      "filename": "hortelanos-daily-dailyred-2026-12-14.png"
@@ -7087,13 +7089,14 @@
       "height": 224
      },
      "trainer": "sprites/trainers/dailygold.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261217
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": null,
      "filename": "hortelanos-daily-dailygold-2026-12-17.png"
@@ -7159,13 +7162,14 @@
       "height": 224
      },
      "trainer": "sprites/trainers/dailygold.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261214
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": null,
      "filename": "hortelanos-daily-dailygold-2026-12-14.png"
@@ -10173,13 +10177,14 @@
       "height": 192
      },
      "trainer": "sprites/trainers/dailycintia.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261220
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": {
       "view": {
@@ -10262,13 +10267,14 @@
       "height": 192
      },
      "trainer": "sprites/trainers/dailycintia.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261219
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": {
       "view": {
@@ -10351,13 +10357,14 @@
       "height": 192
      },
      "trainer": "sprites/trainers/dailycintia.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261218
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": {
       "view": {
@@ -10440,13 +10447,14 @@
       "height": 192
      },
      "trainer": "sprites/trainers/dailycintia.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261217
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": null,
      "filename": "hortelanos-daily-dailycintia-2026-12-17.png"
@@ -10512,13 +10520,14 @@
       "height": 192
      },
      "trainer": "sprites/trainers/dailycintia.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261215
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": {
       "view": {
@@ -10601,13 +10610,14 @@
       "height": 192
      },
      "trainer": "sprites/trainers/dailycintia.png",
+     "partner": null,
      "stamp": {
-      "path": "brand/logo-stamp.png",
+      "path": "../shell/assets/logo-hortelano.png",
       "cx": 228,
-      "cy": 441,
+      "cy": 438.5,
       "angle": -7,
-      "wear": 0.07,
-      "seed": 20261214
+      "height": 56,
+      "border": 1.25
      },
      "rivalStamp": {
       "view": {
