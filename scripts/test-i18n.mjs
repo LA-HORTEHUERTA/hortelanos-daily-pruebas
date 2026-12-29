@@ -302,3 +302,8 @@ if (shownFailures.length) {
 }
 const count = SPACES.reduce((n, s) => n + Object.keys(DICTS.es[s]).length, 0);
 console.log(`i18n: ${count} claves en los dos idiomas; ${pending.size} archivos pendientes de traducir.`);
+
+// El modo «lloron» (id interno) se llama Modo Chill / Chill mode: el nombre antiguo no se enseña en ningún sitio.
+for (const [lang, spaces] of Object.entries(DICTS)) for (const [space, dict] of Object.entries(spaces)) for (const [key, text] of Object.entries(dict)) {
+  assert.doesNotMatch(String(text), /llor[oó]n|crybab/i, `${lang} ${space}.${key}`);
+}

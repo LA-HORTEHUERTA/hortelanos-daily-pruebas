@@ -176,7 +176,7 @@ export default {
   etiquetaIndividual: 'Single',
   etiquetaDoble: 'Double',
   etiquetaGen: 'Gen {n}',
-  etiquetaLloron: 'Crybaby',
+  etiquetaLloron: 'Chill',
   hoyDosPuntos: 'Today:',
   intentoLibre: 'not played',
   intentoGanado: 'won ✓',

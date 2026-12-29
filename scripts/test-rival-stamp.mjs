@@ -259,7 +259,7 @@ await test('STEVEN con compañero: mismo margen y mismos pies que STEVEN, y el t
 await test('el cartel sube solo si sus letras caen encima del entrenador, y la cabeza no las pisa', () => {
   for (const text of ['DÍA 1', 'DÍA 27', 'DÍA 9999', 'DAY 9999', 'VICTORIA', 'VICTORY']) assert.equal(C.bannerLift(text), 0, text);
   const headBottom = C.cardLayout().winY - 4; // borde inferior del panel de la cabecera, donde pisan
-  for (const text of ['MODO LLORÓN', 'CRYBABY MODE']) {
+  for (const text of ['MODO CHILL', 'CHILL MODE']) {
     const lift = C.bannerLift(text);
     assert.ok(lift > 0 && C.bannerRect(text).top - lift >= 0, `${text}: sube sin salirse`);
     for (const id of ['dailyred', 'dailygold', 'dailysteven', 'dailycintia']) {
