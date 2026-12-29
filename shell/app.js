@@ -45,6 +45,7 @@ import {
   isInstalled,
 } from './install-notice.js';
 import { initHallOfFame, hallOfFameOpen } from './hall-of-fame-ui.js';
+import { initWorldVideo } from './world-video.js';
 import { initFeedback, feedbackOpen } from './feedback-ui.js';
 import { applyI18n, formatDate, lang, t, tData } from '../shared/i18n.js';
 import { mountLangSwitch } from '../shared/lang-switch.js';
@@ -1365,6 +1366,10 @@ function onKey(event) {
   if (progressModalOpen() || hallOfFameOpen() || feedbackOpen()) return;
   // Don't steal U / arrows / Enter while editing Instagram (or any field).
   if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
+  // Con un botón de «Tu progreso» enfocado, Intro lo abre; las flechas sueltan el foco y vuelven al selector.
+  const tile = document.activeElement?.closest('[data-hof-view]');
+  if (tile && event.key === 'Enter') return;
+  if (tile && event.key.startsWith('Arrow')) tile.blur();
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
     event.preventDefault();
     selected = (selected + 1) % games.length;
@@ -1514,6 +1519,8 @@ if (skipBoot) {
   setBootHint(t('shell.cargandoCartuchos'));
   bootLog.textContent = 'Loading catalog.json ..\n';
 }
+
+initWorldVideo(document.querySelector('.world-loop'));
 
 initHallOfFame({ catalog: () => (catalogReady ? games : []) });
 

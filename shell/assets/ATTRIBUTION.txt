@@ -23,7 +23,15 @@ Battle / intro background
 shell/assets/bg/emerald-intro.{mp4,webm} (+ poster) — Pokémon Emerald opening
 meadow bicycle segment (trainer on bike with Pokémon in the prairie), trimmed
 and muted for local fan-project backdrop use.
+shell/assets/bg/menu-vertical.png — portrait version of that scene, shown on
+phones while the video is not running (640x1200, 4x pixels).
 shell/assets/bg/bg-gen3*.png — Pokémon Showdown Gen3 plates (fallback/poster lineage).
+
+"Your progress" icons (shell/assets/progress/)
+----------------------------------------------
+- hall-of-fame.png, logros.png — pret/pokeemerald `graphics/pokenav/ribbons/icons_big.png` (32x32)
+- pokedex.png — pret/pokefirered `graphics/object_events/pics/misc/pokedex.png` (16x16)
+- estadisticas.png — drawn for this project (16x16)
 
 Logo
 ----

@@ -74,9 +74,9 @@ async function until(what, fn) {
   throw new Error(`sin respuesta: ${what}`);
 }
 /** Abre el Hall of Fame y espera a que su carga quede retenida. */
-async function openHof({ page, held }) {
+async function openHof({ page, held }, v = 'hof') {
   const before = held.length;
-  await page.evaluate(() => document.querySelector('#hof-open').click());
+  await click(page, `[data-hof-view="${v}"]`);
   await until('la carga retenida', () => held.length > before);
 }
 const release = (req) => req.respond({ contentType: 'application/json', body: JSON.stringify({ species: {}, moves: {}, items: {} }) });
@@ -145,7 +145,7 @@ try {
     await click(t.page, '#hof-close');
     release(t.held[0]);
     await wait(1000);
-    await openHof(t);
+    await openHof(t, 'ach');
     release(t.held[1]);
     await loaded(t.page);
     assert.deepEqual([(await screen(t.page)).title, (await screen(t.page)).view], ['LOGROS', 'ach']);

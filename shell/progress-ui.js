@@ -1,4 +1,4 @@
-// Panel «Tu progreso» del menú: exportar, importar (con resumen y confirmación) y deshacer
+// Panel «Pasar tu progreso» del menú: exportar, importar (con resumen y confirmación) y deshacer
 // la última importación. La lógica está en runner/progress-transfer.js y el guardado en
 // ./progress-store.js.
 

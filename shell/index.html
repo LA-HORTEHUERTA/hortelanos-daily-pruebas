@@ -57,7 +57,6 @@
       muted
       loop
       playsinline
-      poster="assets/bg/emerald-intro-poster.jpg?v=3"
     >
       <source src="assets/bg/emerald-intro.webm?v=3" type="video/webm">
       <source src="assets/bg/emerald-intro.mp4?v=3" type="video/mp4">
@@ -400,6 +399,27 @@
 
           <ul class="trainer-rail" id="game-list" role="listbox" aria-label="Entrenadores" data-i18n-attr="aria-label:shell.entrenadores"></ul>
           <button type="button" class="play-btn" id="play-btn" data-i18n="shell.jugar">Jugar</button>
+          <section class="progress-nav" aria-labelledby="progress-nav-title">
+            <h3 class="progress-nav-title" id="progress-nav-title" data-i18n="shell.tuProgreso">Tu progreso</h3>
+            <div class="progress-tiles">
+              <button type="button" class="progress-tile" data-hof-view="hof" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/hall-of-fame.png" width="32" height="32" alt="">
+                <span class="progress-tile-label">Hall of Fame</span>
+              </button>
+              <button type="button" class="progress-tile" data-hof-view="dex" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/pokedex.png" width="16" height="16" alt="">
+                <span class="progress-tile-label">Pokédex</span>
+              </button>
+              <button type="button" class="progress-tile" data-hof-view="ach" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/logros.png" width="32" height="32" alt="">
+                <span class="progress-tile-label" data-i18n="shell.logros">Logros</span>
+              </button>
+              <button type="button" class="progress-tile" data-hof-view="stats" aria-haspopup="dialog" aria-controls="hof-modal">
+                <img class="progress-tile-icon" src="assets/progress/estadisticas.png" width="16" height="16" alt="">
+                <span class="progress-tile-label" data-i18n="shell.estadisticasBoton">Estadísticas</span>
+              </button>
+            </div>
+          </section>
         </div>
 
         <aside class="rank-stage" aria-label="Usuario y ranking" data-i18n-attr="aria-label:shell.usuarioYRanking">
@@ -442,10 +462,9 @@
 
           <section class="ranking-panel progress-panel" id="progress-panel" aria-labelledby="progress-title">
             <header class="ranking-head">
-              <h3 class="ranking-title" id="progress-title" data-i18n="shell.tuProgreso">Tu progreso</h3>
+              <h3 class="ranking-title" id="progress-title" data-i18n="shell.pasarProgreso">Pasar tu progreso</h3>
               <p class="ranking-status" data-device-text data-i18n="shell.guardadoPc">Guardado en este PC</p>
             </header>
-            <button type="button" class="ranking-tab hof-open" id="hof-open" aria-haspopup="dialog" aria-controls="hof-modal" data-i18n="shell.abrirHof">Hall of Fame · Pokédex · Logros · Estadísticas</button>
             <p class="progress-copy" data-device-text data-i18n="shell.pasarPc">Pásalo a otro PC con un archivo: estadísticas e historial de cada daily.</p>
             <p class="progress-copy progress-export-warning" data-device-text data-i18n="shell.noExportes">No exportes con un combate en marcha: en el otro PC contaría como derrota por abandono.</p>
             <div class="ranking-tabs progress-actions">
