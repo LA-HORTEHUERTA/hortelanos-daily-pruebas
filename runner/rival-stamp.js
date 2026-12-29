@@ -14,7 +14,7 @@ import { variantInfo } from './rival-variant.js';
 import { frontSpritePath } from './front-sprites.js';
 import { packAssetUrl, packForGame, packForRom } from './pack-v2.js';
 import { trainerStampPic } from './trainer-pics.js';
-import { teamReaderFor } from './history-team.js';
+import { teamReaderForDay } from './history-team.js';
 
 /** Lado de la placa del sello (px de la tarjeta, sin girar). */
 export const SEAL_SIZE = 45;
@@ -28,7 +28,7 @@ const SEAL_COLORS = {
 /**
  * Qué dibuja el sello de un día, o null si no hay sello.
  * @param {object} day  día del historial ({ rival: { v }, rom })
- * @param {object} manifest manifest del daily (para el lector de sprites)
+ * @param {object} manifest manifest del daily (para los días sin referencia `pack`)
  * @returns {{ id: string, label: string, onCard: boolean, parts: Array<{ kind: 'species'|'trainer'|'image', path: string }> } | null}
  */
 export function rivalStampView(day, manifest) {
@@ -39,7 +39,7 @@ export function rivalStampView(day, manifest) {
   if (!stamp) return null;
   const parts = [];
   if (Number.isInteger(stamp.species)) {
-    const reader = teamReaderFor(manifest);
+    const reader = teamReaderForDay(day, manifest);
     const spriteSet = day.pack?.spriteSet ?? packForRom(day.rom)?.spriteSet ?? packForGame(manifest?.id)?.spriteSet ?? null;
     const path = reader ? frontSpritePath(reader, stamp.species, spriteSet) : null;
     if (!path) return null;

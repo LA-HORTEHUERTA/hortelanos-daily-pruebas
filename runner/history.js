@@ -415,7 +415,9 @@ export function completeTeam(history, date, team, teamSource, rom = null, mode =
   const key = dayKey(date, mode);
   const day = history.days[key];
   const clean = normalizeTeam(team);
-  if (!day || day.team || !clean || !TEAM_SOURCES.has(teamSource)) return { history, changed: false };
+  if (!day || day.team || !clean || !TEAM_SOURCES.has(teamSource) || otherRom(day, { rom: normalizeRom(rom), pack })) {
+    return { history, changed: false };
+  }
   const next = { ...day, team: clean, teamSource, rom: normalizeRom(rom) ?? day.rom, ...(day.pack ? {} : packEntry(pack)) };
   return { history: { ...history, days: { ...history.days, [key]: next } }, changed: true };
 }
@@ -450,6 +452,17 @@ function sameAttempt(a, b) {
   return a.at !== null && a.at === b.at && a.result === b.result && sameContent(a, b);
 }
 
+/**
+ * ¿Consta que son de ROM distintas (otro SHA u otra versión del pack)? Entonces el equipo de una no
+ * vale para la otra: en Daily Red y Daily Gold el mismo id es otro Pokémon. Lo que no se sabe no
+ * contradice a nadie.
+ */
+function otherRom(a, b) {
+  if (a.rom && b.rom && a.rom !== b.rom) return true;
+  const [va, vb] = [a, b].map((x) => x.pack?.contentVersion ?? x.content ?? null);
+  return va !== null && vb !== null && va !== vb;
+}
+
 function teamKey(team) {
   return Array.isArray(team) ? JSON.stringify(team.map((m) => [m?.species ?? null, m?.personality ?? null, m?.level ?? null])) : null;
 }
@@ -464,7 +477,8 @@ function newestPending(a, b) {
   if (b.date > a.date) return b;
   if (b.date === a.date && !a.team && b.team) return a.rival && !b.rival ? { ...b, rival: a.rival } : b;
   if (b.date === a.date && !a.rival && b.rival) {
-    const pack = a.pack ?? b.pack;
+    // Si `a` ya tiene equipo, su ROM es la de ese equipo: no se le cambia por la referencia de `b`.
+    const pack = a.pack ?? (a.team ? null : b.pack);
     return { ...a, rival: b.rival, rom: a.rom ?? b.rom, ...(pack ? { pack } : {}) };
   }
   return a;
@@ -473,7 +487,7 @@ function newestPending(a, b) {
 /**
  * Unión por fecha de dos historiales del mismo juego.
  * Conflicto: se queda el primer intento (`at` más antiguo); si el otro tiene el mismo
- * resultado, la misma versión de contenido y un equipo que al primero le falta, se completa.
+ * resultado, un equipo que al primero le falta y no consta que sea de otra ROM, se completa.
  * Pendiente: `pending: "ours"` (por defecto, importar de otro PC) conserva el de `a`;
  * `pending: "newest"` (disco ↔ localStorage del mismo PC) se queda con el más reciente.
  */
@@ -490,7 +504,7 @@ export function mergeHistory(a, b, { pending = 'ours' } = {}) {
     }
     const winner = firstAttempt(ours, theirs);
     const loser = winner === ours ? theirs : ours;
-    if (!winner.team && loser.team && winner.result === loser.result && sameContent(winner, loser)) {
+    if (!winner.team && loser.team && winner.result === loser.result && !otherRom(winner, loser)) {
       // El equipo es de la versión del pack del otro intento: si el ganador no la sabía, se copia.
       days[date] = {
         ...winner,
@@ -579,7 +593,8 @@ export function completePendingTeam(history, date, team, teamSource, rom = null,
   const m = normalizeMode(mode);
   const current = pendingOf(history, m);
   const clean = normalizeTeam(team);
-  if (!current || current.date !== date || current.team || !clean || !TEAM_SOURCES.has(teamSource)) {
+  if (!current || current.date !== date || current.team || !clean || !TEAM_SOURCES.has(teamSource)
+    || otherRom(current, { rom: normalizeRom(rom), pack })) {
     return { history, changed: false };
   }
   const next = { ...current, team: clean, teamSource, rom: normalizeRom(rom) ?? current.rom, ...(current.pack ? {} : packEntry(pack)) };
@@ -606,7 +621,9 @@ export function recordDay(history, date, entry) {
       ? { team: pending.team, teamSource: pending.teamSource, rom: pending.rom }
       : { rom: entry?.rom ?? pending?.rom ?? null }),
     rival: pending?.rival ?? entry?.rival ?? null,
-    pack: pending?.pack ?? entry?.pack ?? null,
+    // Con pendiente manda el suyo, también si no tiene (se empezó con un pack v1): si el juego se
+    // actualizó entre medias, `entry.pack` es el del pack nuevo y no el del equipo guardado.
+    pack: (pending ? pending.pack : entry?.pack) ?? null,
   };
   const { history: next, added } = addDay(history, date, merged);
   const cleaned = withoutStalePending(next);

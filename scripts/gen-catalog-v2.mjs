@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Catálogo v2 (schemaVersion 2): el mismo catalog/catalog.json, activable juego a juego. Los juegos
 // de V2_GAMES pasan a elhortelanoo/hortelanos-rooms (público), etiqueta `<id>-v<versión>` y asset
-// `<id>-content.zip`. El resto (dailyred, dailygold) siguen en sus repos con `content-v`.
+// `<id>-content.zip`. Hasta que se activan siguen en su repo con `content-v`.
 //
 //   node scripts/gen-catalog-v2.mjs                     escribe catalog/catalog-v2.preview.json
 //   node scripts/gen-catalog-v2.mjs --check             falla si la vista previa no es la que sale de catalog.json
 //   node scripts/gen-catalog-v2.mjs --stdout            imprime la vista previa
 //   node scripts/gen-catalog-v2.mjs --activate <juego>  cambia SOLO ese juego en catalog/catalog.json
 //                                                       (varios, separados por comas)
+//   … --since AAAA-MM-DD   obligatorio al activar dailyred o dailygold: primer día con la ROM nueva en
+//                          la web (`archiveSince`). El archivo de días pasados no enseña equipos de antes
+//                          (runner/archive-origin.js), porque la ROM nueva daría otros Pokémon.
 //
 // La vista previa NO está activa: ni el lanzador de escritorio ni la web la leen, los dos leen
 // catalog/catalog.json (el escritorio, el que lleva empaquetado; ver docs/CONTENT_RELEASES.md).
@@ -19,14 +22,23 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOMS_REPO = 'elhortelanoo/hortelanos-rooms';
 
-/** Los únicos juegos que pueden pasar a hortelanos-rooms. */
-export const V2_GAMES = ['dailysteven', 'dailycintia'];
+/** Los juegos que pueden pasar a hortelanos-rooms (en el orden del catálogo). */
+export const V2_GAMES = ['dailygold', 'dailyred', 'dailysteven', 'dailycintia'];
+
+/** Los que al pasar cambian además de motor: su protocolo nuevo. Steven y Cintia ya lo usaban. */
+export const NEW_PROTOCOL = {
+  dailygold: 'dailymax-conf-v1+status-v1',
+  dailyred: 'dailymax-conf-v1+status-v1',
+};
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Catálogo (v1, o v2 con algún juego ya activado) -> catálogo v2 con `games` en rooms. No toca el
- * original ni los juegos que no se piden, así que activar de uno en uno se va sumando.
+ * original ni los juegos que no se piden, así que activar de uno en uno se va sumando. `since`: el
+ * `archiveSince` de los que cambian de motor; sin él (vista previa) no se escribe ni se inventa.
  */
-export function toCatalogV2(catalog, games = V2_GAMES) {
+export function toCatalogV2(catalog, games = V2_GAMES, { since = null } = {}) {
   const out = JSON.parse(JSON.stringify(catalog));
   out.schemaVersion = 2;
   for (const id of games) {
@@ -34,6 +46,10 @@ export function toCatalogV2(catalog, games = V2_GAMES) {
     const game = out.games.find((g) => g.id === id);
     if (!game?.content) throw new Error(`El catálogo no tiene content para ${id}.`);
     game.content = { ...game.content, repo: ROOMS_REPO, tagPrefix: `${id}-v`, asset: `${id}-content.zip` };
+    if (NEW_PROTOCOL[id]) {
+      game.protocolId = NEW_PROTOCOL[id];
+      if (since) game.archiveSince = since;
+    }
   }
   return out;
 }
@@ -53,7 +69,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (activate >= 0) {
     const games = String(process.argv[activate + 1] ?? '').split(',').filter(Boolean);
     if (!games.length) { console.error(`Uso: --activate <juego>. Juegos: ${V2_GAMES.join(', ')}.`); process.exit(1); }
-    const next = toCatalogV2(catalog, games);
+    const sinceAt = process.argv.indexOf('--since');
+    const since = sinceAt >= 0 ? process.argv[sinceAt + 1] : null;
+    const moved = games.filter((id) => NEW_PROTOCOL[id]);
+    if (moved.length && !DATE_RE.test(since ?? '')) { console.error(`${moved.join(', ')} cambia de motor: hace falta --since AAAA-MM-DD (primer día con la ROM nueva en la web).`); process.exit(1); }
+    const next = toCatalogV2(catalog, games, { since });
     writeFileSync(catalogPath, catalogText(next));
     writeFileSync(PREVIEW_PATH, catalogText(toCatalogV2(next)));
     console.log(`Activado en catalog/catalog.json: ${games.join(', ')}.`);

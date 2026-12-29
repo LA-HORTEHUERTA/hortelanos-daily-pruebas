@@ -644,7 +644,7 @@
       "lastWin": null
      },
      {
-      "id": 282,
+      "id": 257,
       "name": "BLAZIKEN",
       "sprite": "sprites/front/pokefirered-037335f/282.png",
       "days": 1,
@@ -653,7 +653,7 @@
       "lastWin": null
      },
      {
-      "id": 307,
+      "id": 286,
       "name": "BRELOOM",
       "sprite": "sprites/front/pokefirered-037335f/307.png",
       "days": 1,
@@ -662,16 +662,16 @@
       "lastWin": null
      },
      {
-      "id": 324,
-      "name": "WHISCASH",
-      "sprite": "sprites/front/pokefirered-037335f/324.png",
+      "id": 310,
+      "name": "MANECTRIC",
+      "sprite": "sprites/front/pokefirered-037335f/338.png",
       "days": 1,
       "wins": 0,
       "first": "2026-12-16",
       "lastWin": null
      },
      {
-      "id": 334,
+      "id": 330,
       "name": "FLYGON",
       "sprite": "sprites/front/pokefirered-037335f/334.png",
       "days": 1,
@@ -680,9 +680,9 @@
       "lastWin": null
      },
      {
-      "id": 338,
-      "name": "MANECTRIC",
-      "sprite": "sprites/front/pokefirered-037335f/338.png",
+      "id": 340,
+      "name": "WHISCASH",
+      "sprite": "sprites/front/pokefirered-037335f/324.png",
       "days": 1,
       "wins": 0,
       "first": "2026-12-16",
@@ -1243,7 +1243,7 @@
       "lastWin": null
      },
      {
-      "id": 278,
+      "id": 253,
       "name": "GROVYLE",
       "sprite": "sprites/front/pokefirered-037335f/278.png",
       "days": 1,
@@ -1252,7 +1252,7 @@
       "lastWin": null
      },
      {
-      "id": 300,
+      "id": 275,
       "name": "SHIFTRY",
       "sprite": "sprites/front/pokefirered-037335f/300.png",
       "days": 1,
@@ -1261,16 +1261,16 @@
       "lastWin": null
      },
      {
-      "id": 347,
-      "name": "GLALIE",
-      "sprite": "sprites/front/pokefirered-037335f/347.png",
-      "days": 1,
+      "id": 289,
+      "name": "SLAKING",
+      "sprite": "sprites/front/pokefirered-037335f/366.png",
+      "days": 2,
       "wins": 0,
       "first": "2026-12-14",
       "lastWin": null
      },
      {
-      "id": 359,
+      "id": 334,
       "name": "ALTARIA",
       "sprite": "sprites/front/pokefirered-037335f/359.png",
       "days": 1,
@@ -1279,10 +1279,10 @@
       "lastWin": null
      },
      {
-      "id": 366,
-      "name": "SLAKING",
-      "sprite": "sprites/front/pokefirered-037335f/366.png",
-      "days": 2,
+      "id": 362,
+      "name": "GLALIE",
+      "sprite": "sprites/front/pokefirered-037335f/347.png",
+      "days": 1,
       "wins": 0,
       "first": "2026-12-14",
       "lastWin": null
@@ -5909,7 +5909,7 @@
       "lastWin": "2026-12-16"
      },
      {
-      "id": 282,
+      "id": 257,
       "name": "BLAZIKEN",
       "sprite": "sprites/front/pokefirered-037335f/282.png",
       "days": 1,
@@ -5918,7 +5918,7 @@
       "lastWin": "2026-12-14"
      },
      {
-      "id": 307,
+      "id": 286,
       "name": "BRELOOM",
       "sprite": "sprites/front/pokefirered-037335f/307.png",
       "days": 1,
@@ -5927,16 +5927,16 @@
       "lastWin": "2026-12-14"
      },
      {
-      "id": 324,
-      "name": "WHISCASH",
-      "sprite": "sprites/front/pokefirered-037335f/324.png",
+      "id": 310,
+      "name": "MANECTRIC",
+      "sprite": "sprites/front/pokefirered-037335f/338.png",
       "days": 1,
       "wins": 1,
       "first": "2026-12-16",
       "lastWin": "2026-12-16"
      },
      {
-      "id": 334,
+      "id": 330,
       "name": "FLYGON",
       "sprite": "sprites/front/pokefirered-037335f/334.png",
       "days": 1,
@@ -5945,9 +5945,9 @@
       "lastWin": "2026-12-14"
      },
      {
-      "id": 338,
-      "name": "MANECTRIC",
-      "sprite": "sprites/front/pokefirered-037335f/338.png",
+      "id": 340,
+      "name": "WHISCASH",
+      "sprite": "sprites/front/pokefirered-037335f/324.png",
       "days": 1,
       "wins": 1,
       "first": "2026-12-16",
@@ -6974,7 +6974,7 @@
       "lastWin": "2026-12-17"
      },
      {
-      "id": 278,
+      "id": 253,
       "name": "GROVYLE",
       "sprite": "sprites/front/pokefirered-037335f/278.png",
       "days": 1,
@@ -6983,7 +6983,7 @@
       "lastWin": "2026-12-17"
      },
      {
-      "id": 300,
+      "id": 275,
       "name": "SHIFTRY",
       "sprite": "sprites/front/pokefirered-037335f/300.png",
       "days": 1,
@@ -6992,16 +6992,16 @@
       "lastWin": "2026-12-14"
      },
      {
-      "id": 347,
-      "name": "GLALIE",
-      "sprite": "sprites/front/pokefirered-037335f/347.png",
-      "days": 1,
-      "wins": 1,
+      "id": 289,
+      "name": "SLAKING",
+      "sprite": "sprites/front/pokefirered-037335f/366.png",
+      "days": 2,
+      "wins": 2,
       "first": "2026-12-14",
-      "lastWin": "2026-12-14"
+      "lastWin": "2026-12-17"
      },
      {
-      "id": 359,
+      "id": 334,
       "name": "ALTARIA",
       "sprite": "sprites/front/pokefirered-037335f/359.png",
       "days": 1,
@@ -7010,13 +7010,13 @@
       "lastWin": "2026-12-14"
      },
      {
-      "id": 366,
-      "name": "SLAKING",
-      "sprite": "sprites/front/pokefirered-037335f/366.png",
-      "days": 2,
-      "wins": 2,
+      "id": 362,
+      "name": "GLALIE",
+      "sprite": "sprites/front/pokefirered-037335f/347.png",
+      "days": 1,
+      "wins": 1,
       "first": "2026-12-14",
-      "lastWin": "2026-12-17"
+      "lastWin": "2026-12-14"
      }
     ],
     "seen": 11,

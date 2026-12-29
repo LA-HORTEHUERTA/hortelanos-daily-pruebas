@@ -1,12 +1,13 @@
 // Pokédex del daily y rachas visibles (paso 11), calculadas solo desde el historial: cuentan desde
 // el primer día que guarda el historial, no desde antes (los contadores de stats no se usan).
-// Igual en los cuatro dailies: el lector, los nombres y los sprites salen del manifest.
+// Igual en los cuatro dailies: el lector, los nombres y los sprites salen de cada día (history-view.js).
+// Las especies se cuentan por su número común (species-id.js): en Daily Red y Daily Gold, el mismo
+// Pokémon tiene otro id según la ROM con la que se jugó el día.
 
-import { teamView } from './history-view.js';
+import { spriteSetForDay, teamView } from './history-view.js';
 import { dailyOnly, historySince } from './history.js';
-import { teamReaderFor } from './history-team.js';
 import { frontSpriteFor } from './sprite-variant.js';
-import { packForGame } from './pack-v2.js';
+import { speciesKey } from './species-id.js';
 
 function addDays(date, days) {
   const d = new Date(`${date}T12:00:00Z`);
@@ -50,12 +51,11 @@ export function withPendingDay(allHistory, stats) {
 
 /**
  * Especies que te han tocado en el equipo del daily (días con equipo guardado) y con cuáles has
- * ganado. `entries`, por número de especie: { id, name, sprite, days, wins, first, lastWin }.
+ * ganado. `entries`, por número (común) de especie: { id, name, sprite, days, wins, first, lastWin }.
  */
 export function dexFor(allHistory, manifest) {
   const history = dailyOnly(allHistory);
   const dates = Object.keys(history?.days ?? {}).sort();
-  const reader = teamReaderFor(manifest);
   const byId = new Map();
   let daysWithTeam = 0;
   for (const date of dates) {
@@ -64,14 +64,16 @@ export function dexFor(allHistory, manifest) {
     if (!team) continue;
     daysWithTeam += 1;
     const won = day.result === 'won';
-    for (const mon of new Map(team.map((m) => [m.id, m])).values()) {
-      let e = byId.get(mon.id);
+    for (const [id, mon] of new Map(team.map((m) => [speciesKey(m.reader, m.id), m]))) {
+      let e = byId.get(id);
       if (!e) {
-        // Sprite normal de la especie (sin shiny ni variantes): es la ficha de la Pokédex.
-        const plain = reader ? frontSpriteFor(reader, { id: mon.id, personality: null, otId: null, shiny: null }, packForGame(manifest?.id)?.spriteSet ?? null) : null;
-        e = { id: mon.id, name: mon.species, sprite: plain?.path ?? null, days: 0, wins: 0, first: date, lastWin: null };
-        byId.set(mon.id, e);
+        e = { id, name: mon.species, sprite: null, days: 0, wins: 0, first: date, lastWin: null };
+        byId.set(id, e);
       }
+      // Sprite normal de la especie (sin shiny ni variantes): es la ficha de la Pokédex. Nombre y
+      // sprite son los del último día, con el id y el conjunto de sprites de ese día.
+      const plain = mon.reader ? frontSpriteFor(mon.reader, { id: mon.id, personality: null, otId: null, shiny: null }, spriteSetForDay(day)) : null;
+      e.sprite = plain?.path ?? e.sprite;
       e.name = mon.species || e.name;
       e.days += 1;
       if (won) { e.wins += 1; e.lastWin = date; }

@@ -12,7 +12,7 @@ import { getProtocolAdapter } from './protocols/index.js';
 import { DEFAULT_MODE, MODE_DAILY, MODE_LLORON, modeMatches, resolveModes } from './game-mode.js';
 import { STATUS, attemptStatus, canPlay, canPublishToRanking, offersArchive } from './mode-state.js';
 import { modePickerView } from './mode-picker.js';
-import { checkGameCompat, getLauncherVersion } from './compat.js';
+import { checkGameCompat, getCatalogGame, getLauncherVersion } from './compat.js';
 import {
   configureDaily, today, addDays, dailySeed, msUntilTomorrow, loadStats, hydrateStatsFromDisk,
   resultFor, currentStreaks, markBattleStarted, recordResult, settleAbandonedGame,
@@ -24,13 +24,17 @@ import { isExpansionPack, isPackV2 } from './pack-v2.js';
 import { loadPackV2 } from './pack-loader.js';
 import { prefetchNames, useNamesDisk } from './names-cache.js';
 import { createCardTrigger } from './card-trigger.js';
-import { historyKeyFor } from './history.js';
+import { dayOf, historyKeyFor } from './history.js';
 import { loadHistory, attachTeam } from './history-store.js';
 import { hallOfFame } from './hall-of-fame.js';
 import { cardModel, renderShareCard, downloadCard, CARD_W, CARD_H } from './share-card.js';
 import { prepareShare, pressShare, shareText } from './card-share.js';
 import { configureArchiveParty, loadArchiveParty, peekArchiveParty } from './archive-party.js';
 import { STEVEN_ARCHIVE_FORMAT } from './steven-archive.js';
+import { archiveCacheKey, dropOldArchiveCaches, isFromPreviousRom, previousRomText } from './archive-origin.js';
+import { teamView } from './history-view.js';
+import { spindaPixels } from './sprite-variant.js';
+import { LEGACY_EXPANSION_GAMES } from './legacy/games.js';
 import { loadInstagram, loadInstagramDeclined } from '../shared/player-profile.js';
 import {
   promptInstagramIfNeeded,
@@ -125,6 +129,7 @@ let otherModeStarted = false; // en modos distintos de daily: el combate ya se a
 let otherModeRecorded = false;
 let historyRecorder = null;
 let archiveAvailable = false; // el pack tiene archivo de días pasados (initArchive)
+let archiveSince = null; // primer día con la ROM actual (catálogo), si el juego cambió de motor
 let simulating = false; // victoria simulada (dev/simulate.js): no publicar en el ranking
 let volume = 25;
 let lastVolume = DEFAULT_VOLUME; // último volumen con sonido (para reactivarlo tras silenciar)
@@ -439,7 +444,9 @@ let winSubmitPending = null;
 async function publishWinIfNeeded(date, won) {
   // El ranking solo recibe victorias del daily: lloron nunca (ni /win ni nada del ranking-api).
   if (!canPublishToRanking({ won, mode: runMode, practice: Boolean(practiceSeed), simulating }) || !gameId) return;
-  if (isExpansionGame()) {
+  // Por juego, no por motor: Red y Gold publican como siempre aunque ahora usen la expansión.
+  const sameDayOnly = LEGACY_EXPANSION_GAMES.has(gameId);
+  if (sameDayOnly) {
     if (date !== today() || (loadInstagramDeclined() && !loadInstagram())) return;
   }
   if (!(await rankingEnabled(gameId))) return;
@@ -447,7 +454,7 @@ async function publishWinIfNeeded(date, won) {
   winSubmitPending = date;
   try {
     const handle = await promptInstagramIfNeeded();
-    if (!handle || (isExpansionGame() && date !== today())) return;
+    if (!handle || (sameDayOnly && date !== today())) return;
     // Turnos, vivos y equipo (opcionales): si algo falla, la victoria se envía igualmente sin ellos.
     let extra = {};
     try {
@@ -839,6 +846,61 @@ function renderArchiveTeam(party) {
   }));
 }
 
+// Equipo guardado de un día que se jugó con la ROM anterior: lo que hay en el historial (nivel, objeto
+// y movimientos), con los nombres y sprites de aquella ROM. Sin estadísticas: no se guardan.
+function renderSavedTeam(team) {
+  ui.archiveTeam.hidden = false;
+  ui.archiveTeam.replaceChildren(...team.map((mon) => {
+    const li = document.createElement('li');
+    li.className = 'archive-mon';
+    li.tabIndex = 0;
+    if (mon.shiny) li.classList.add('is-shiny');
+    const px = mon.spinda ? spindaPixels(mon.reader, mon.spinda.personality, mon.spinda.shiny) : null;
+    let pic = archiveSpriteFallback();
+    if (px) {
+      pic = document.createElement('canvas');
+      pic.width = 64;
+      pic.height = 64;
+      pic.getContext('2d').putImageData(new ImageData(px, 64, 64), 0, 0);
+      pic.setAttribute('role', 'img');
+      pic.setAttribute('aria-label', mon.species);
+    } else if (mon.sprite) {
+      pic = document.createElement('img');
+      pic.width = 64;
+      pic.height = 64;
+      pic.alt = mon.species;
+      pic.src = new URL(mon.sprite, import.meta.url).href;
+    }
+    pic.classList.add('archive-mon-sprite');
+    const name = document.createElement('span');
+    name.className = 'archive-mon-name';
+    name.textContent = mon.species;
+
+    const tip = document.createElement('div');
+    tip.className = 'archive-tip';
+    tip.setAttribute('role', 'tooltip');
+    const title = document.createElement('p');
+    title.className = 'archive-tip-title';
+    title.textContent = `${mon.species}${mon.shiny ? ' ✦' : ''}`;
+    const meta = document.createElement('p');
+    meta.className = 'archive-tip-meta';
+    meta.textContent = [
+      Number.isInteger(mon.level) ? `Nv. ${mon.level}` : null,
+      mon.item === false ? 'Sin objeto' : mon.item,
+    ].filter(Boolean).join(' · ');
+    const moves = document.createElement('ol');
+    moves.className = 'archive-tip-moves';
+    for (const move of mon.moves ?? []) {
+      const item = document.createElement('li');
+      item.textContent = move;
+      moves.appendChild(item);
+    }
+    tip.append(title, meta, moves);
+    li.append(pic, name, tip);
+    return li;
+  }));
+}
+
 let archiveRequest = 0;
 
 async function showArchivePreview() {
@@ -854,10 +916,21 @@ async function showArchivePreview() {
     return;
   }
 
-  archiveSeed = dailySeed(date);
   ui.archiveFight.disabled = true;
   ui.archiveStatus.hidden = false;
+  const played = readHistory();
+  if (isFromPreviousRom(date, { history: played, manifest, since: archiveSince })) {
+    // La ROM instalada daría otros Pokémon: ni se genera el equipo ni se ofrece el combate.
+    archiveSeed = null;
+    const team = teamView(dayOf(played, date), manifest);
+    if (team) renderSavedTeam(team);
+    else ui.archiveTeam.hidden = true;
+    ui.archiveStatus.textContent = previousRomText(date, manifest.name, Boolean(team));
+    ui.archivePreview.disabled = false;
+    return;
+  }
 
+  archiveSeed = dailySeed(date);
   const statusText = `Equipo del ${date} · práctica (no cuenta para el diario). Pasa el ratón por un Pokémon para ver el summary.`;
   const cached = peekArchiveParty(archiveSeed);
   if (cached) {
@@ -926,7 +999,7 @@ async function findArchiveSymbols() {
   for (const url of candidates) {
     try {
       const res = await fetch(url);
-      if (res.ok) return url;
+      if (res.ok) return { url, symbols: await res.json() };
     } catch { /* try the next one */ }
   }
   return null;
@@ -937,16 +1010,19 @@ async function initArchive() {
   const isSteven = isExpansionGame();
   if (isSteven && manifest?.archive?.format !== STEVEN_ARCHIVE_FORMAT) return;
   try {
-    const symbolsUrl = await findArchiveSymbols();
-    if (!symbolsUrl) throw new Error('sin archive');
+    const found = await findArchiveSymbols();
+    if (!found) throw new Error('sin archive');
+    archiveSince = (await getCatalogGame(gameId))?.archiveSince ?? null;
+    const cacheKey = archiveCacheKey(manifest, found.symbols);
+    dropOldArchiveCaches(gameId, cacheKey);
     configureArchiveParty({
       format: manifest.archive?.format,
-      symbolsUrl: symbolsUrl.href,
+      symbolsUrl: found.url.href,
       loadFiles: () => loadGameFiles(packBase, manifest.rom.path),
       injectConfig: (rom, opts) => protocol.injectConfig(rom, opts),
       createGameLink: (emulator, seed) => protocol.createGameLink(emulator, seed),
       romFileName: `${manifest.id}.gba`,
-      cacheKey: `hortelano:${gameId}:archive-party-v2`,
+      cacheKey,
     });
     archiveAvailable = true;
     ui.archive.hidden = !offersArchive(selectedMode);
@@ -1227,12 +1303,7 @@ async function boot() {
     manifest,
     getEmulator: () => emu,
     seedFor: (date) => dailySeed(date),
-    loadSymbols: async () => {
-      const url = await findArchiveSymbols();
-      if (!url) return null;
-      const res = await fetch(url);
-      return res.ok ? res.json() : null;
-    },
+    loadSymbols: async () => (await findArchiveSymbols())?.symbols ?? null,
     diskMirror: await createStatsDiskMirror(historyKeyFor(manifest)),
     getPackRef: () => packEntry?.ref ?? null,
     onTeamSaved: ({ date }) => { if (date === titleDate) cardTrigger.teamSaved(date); },
